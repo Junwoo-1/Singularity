@@ -1,0 +1,64 @@
+using UnityEngine;
+
+namespace StarForger.Core
+{
+    /// <summary>
+    /// 모바일 세로 화면(9:16 기준)에서 기기 해상도 비율이 달라져도
+    /// 설정한 가로 월드 폭이 항상 유지되도록 카메라의 orthographicSize를 자동 보정합니다.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    public class CameraViewportFitter : MonoBehaviour
+    {
+        [Header("뷰포트 설정")]
+        [Tooltip("화면 가로 전체에 표시할 월드 단위 폭 (9:16 세로 화면 기준 기본값: 6)")]
+        [SerializeField, Min(0.1f)] private float _targetWorldWidth = 6f;
+
+        private Camera _camera;
+
+        private void Awake()
+        {
+            _camera = GetComponent<Camera>();
+            ApplyViewportFit();
+        }
+
+        /// <summary>
+        /// 현재 카메라 종횡비에 맞춰 orthographicSize를 재계산해 적용합니다.
+        /// </summary>
+        public void ApplyViewportFit()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+
+            if (!_camera.orthographic)
+            {
+                _camera.orthographic = true;
+            }
+
+            float aspect = _camera.pixelHeight > 0
+                ? (float)_camera.pixelWidth / _camera.pixelHeight
+                : (float)Screen.width / Mathf.Max(1, Screen.height);
+
+            if (aspect <= Mathf.Epsilon)
+            {
+                return;
+            }
+
+            // 가로 월드 폭 = 2 * orthographicSize * aspect
+            _camera.orthographicSize = _targetWorldWidth / (2f * aspect);
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            _targetWorldWidth = Mathf.Max(0.1f, _targetWorldWidth);
+
+            if (Application.isPlaying && _camera != null)
+            {
+                ApplyViewportFit();
+            }
+        }
+#endif
+    }
+}

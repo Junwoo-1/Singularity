@@ -1,0 +1,67 @@
+using StarForger.Core;
+using UnityEngine;
+
+namespace StarForger.Celestial
+{
+    /// <summary>
+    /// 중심 별 및 공전 행성에 부착하여 주변 발사체에 만유인력(역제곱 법칙)을 가하는 중력원 컴포넌트입니다.
+    /// 활성화/비활성화 시 GravitySimulator에 자동으로 등록 및 해제됩니다.
+    /// </summary>
+    public class GravitySource : MonoBehaviour
+    {
+        private static readonly Color InfluenceGizmoColor = new Color(0.3f, 0.85f, 1f, 0.75f);
+        private static readonly Color MinDistanceGizmoColor = new Color(1f, 0.4f, 0.2f, 0.9f);
+
+        [Header("중력 물리 설정")]
+        [Tooltip("중력 세기 (G * 천체 질량에 해당하는 값)")]
+        [SerializeField, Min(0f)] private float _gravityStrength = 25f;
+
+        [Tooltip("중력이 적용되는 최대 영향 반경 (월드 단위)")]
+        [SerializeField, Min(0.1f)] private float _influenceRadius = 6f;
+
+        [Tooltip("천체 중심 부근 무한 가속을 방지하기 위한 최소 거리 클램핑 값")]
+        [SerializeField, Min(0.05f)] private float _minDistance = 0.5f;
+
+        /// <summary>중력 세기 (G * M)</summary>
+        public float GravityStrength => _gravityStrength;
+
+        /// <summary>중력 영향 반경</summary>
+        public float InfluenceRadius => _influenceRadius;
+
+        /// <summary>무한 가속 방지용 최소 거리</summary>
+        public float MinDistance => _minDistance;
+
+        /// <summary>현재 천체의 2D 월드 좌표</summary>
+        public Vector2 Position => transform.position;
+
+        private void OnEnable()
+        {
+            GravitySimulator.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            GravitySimulator.Unregister(this);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Vector3 center = transform.position;
+
+            Gizmos.color = InfluenceGizmoColor;
+            Gizmos.DrawWireSphere(center, _influenceRadius);
+
+            Gizmos.color = MinDistanceGizmoColor;
+            Gizmos.DrawWireSphere(center, _minDistance);
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            _gravityStrength = Mathf.Max(0f, _gravityStrength);
+            _minDistance = Mathf.Max(0.05f, _minDistance);
+            _influenceRadius = Mathf.Max(_minDistance, _influenceRadius);
+        }
+#endif
+    }
+}
