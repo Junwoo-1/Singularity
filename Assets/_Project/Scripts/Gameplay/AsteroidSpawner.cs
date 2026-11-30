@@ -1,0 +1,211 @@
+using System;
+using UnityEngine;
+using UnityEngine.Pool;
+
+namespace StarForger.Gameplay
+{
+    /// <summary>
+    /// SlingshotController의 발사 이벤트를 구독하여 ObjectPool 기반으로 운석 발사체를 생성·발사하고,
+    /// 현재 비행 중인 활성 운석 개수 및 전량 소멸 이벤트를 관리합니다.
+    /// </summary>
+    public class AsteroidSpawner : MonoBehaviour
+    {
+        [Header("참조 설정")]
+        [Tooltip("발사 이벤트를 구독할 SlingshotController (비워 두면 Awake에서 자동 탐색)")]
+        [SerializeField] private SlingshotController _slingshotController;
+
+        [Tooltip("운석이 생성되어 발사될 기준 위치 Transform (비워 두면 SlingshotController의 LaunchOrigin 사용)")]
+        [SerializeField] private Transform _launchOrigin;
+
+        [Tooltip("오브젝트 풀로 관리할 운석 발사체(AsteroidProjectile) 프리팹")]
+        [SerializeField] private AsteroidProjectile _asteroidPrefab;
+
+        [Tooltip("생성된 운석 인스턴스들을 정리할 부모 Transform (선택 사항)")]
+        [SerializeField] private Transform _projectileContainer;
+
+        [Header("발사체 및 풀링 설정")]
+        [Tooltip("발사되는 운석의 기본 질량 점수")]
+        [SerializeField, Min(0.1f)] private float _defaultMassScore = 10f;
+
+        [Tooltip("오브젝트 풀 초기 기본 용량")]
+        [SerializeField, Min(1)] private int _defaultPoolCapacity = 10;
+
+        [Tooltip("오브젝트 풀에 유지할 최대 비활성 운석 개수")]
+        [SerializeField, Min(1)] private int _maxPoolSize = 30;
+
+        [Tooltip("풀에 동일 오브젝트가 중복 반환되는지 검사할지 여부 (개발 중 안전 검증 권장)")]
+        [SerializeField] private bool _collectionCheck = true;
+
+        private ObjectPool<AsteroidProjectile> _pool;
+        private int _activeProjectileCount;
+        private float _currentMassScore;
+        private bool _isDisposed;
+
+        /// <summary>현재 화면에 날아가고 있는 활성 운석 개수</summary>
+        public int ActiveProjectileCount => _activeProjectileCount;
+
+        /// <summary>현재 스포너가 부여하는 운석 1발당 질량 점수</summary>
+        public float CurrentMassScore => _currentMassScore;
+
+        /// <summary>활성 운석이 모두 소멸하여 풀로 반환되었을 때 호출됩니다.</summary>
+        public event Action OnAllProjectilesCleared;
+
+        private void Awake()
+        {
+            _currentMassScore = _defaultMassScore;
+
+            if (_slingshotController == null)
+            {
+                _slingshotController = GetComponent<SlingshotController>();
+                if (_slingshotController == null)
+                {
+                    _slingshotController = FindFirstObjectByType<SlingshotController>();
+                }
+            }
+
+            if (_slingshotController == null)
+            {
+                Debug.LogWarning($"[{nameof(AsteroidSpawner)}] SlingshotController를 찾을 수 없어 운석이 자동 발사되지 않습니다.", this);
+            }
+
+            if (_launchOrigin == null && _slingshotController != null)
+            {
+                _launchOrigin = _slingshotController.LaunchOrigin;
+            }
+
+            if (_asteroidPrefab == null)
+            {
+                Debug.LogError($"[{nameof(AsteroidSpawner)}] _asteroidPrefab이 할당되지 않았습니다.", this);
+                return;
+            }
+
+            _pool = new ObjectPool<AsteroidProjectile>(
+                createFunc: CreateProjectile,
+                actionOnGet: OnGetFromPool,
+                actionOnRelease: OnReleaseToPool,
+                actionOnDestroy: OnDestroyPoolObject,
+                collectionCheck: _collectionCheck,
+                defaultCapacity: _defaultPoolCapacity,
+                maxSize: _maxPoolSize);
+        }
+
+        private void OnEnable()
+        {
+            if (_slingshotController != null)
+            {
+                _slingshotController.OnLaunched += HandleLaunched;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_slingshotController != null)
+            {
+                _slingshotController.OnLaunched -= HandleLaunched;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            _isDisposed = true;
+            _pool?.Dispose();
+            _pool = null;
+        }
+
+        /// <summary>
+        /// 업그레이드 및 스테이지 설정에 따라 이후 발사될 운석의 질량 점수를 변경합니다.
+        /// </summary>
+        public void SetMassScore(float massScore)
+        {
+            _currentMassScore = Mathf.Max(0.1f, massScore);
+        }
+
+        /// <summary>
+        /// 풀에서 운석을 꺼내 지정된 위치와 속도로 발사합니다.
+        /// </summary>
+        public AsteroidProjectile SpawnProjectile(Vector2 launchPosition, Vector2 launchVelocity, float massScore)
+        {
+            if (_pool == null)
+            {
+                return null;
+            }
+
+            AsteroidProjectile projectile = _pool.Get();
+            projectile.Launch(launchPosition, launchVelocity, massScore);
+            return projectile;
+        }
+
+        private void HandleLaunched(Vector2 launchVelocity)
+        {
+            Vector2 spawnPosition = ResolveLaunchPosition();
+            SpawnProjectile(spawnPosition, launchVelocity, _currentMassScore);
+        }
+
+        private Vector2 ResolveLaunchPosition()
+        {
+            if (_launchOrigin != null)
+            {
+                return _launchOrigin.position;
+            }
+
+            if (_slingshotController != null)
+            {
+                return _slingshotController.LaunchPosition;
+            }
+
+            return transform.position;
+        }
+
+        private AsteroidProjectile CreateProjectile()
+        {
+            AsteroidProjectile projectile = Instantiate(_asteroidPrefab, _projectileContainer);
+            projectile.SetPool(_pool);
+            projectile.gameObject.SetActive(false);
+            return projectile;
+        }
+
+        private void OnGetFromPool(AsteroidProjectile projectile)
+        {
+            _activeProjectileCount++;
+        }
+
+        private void OnReleaseToPool(AsteroidProjectile projectile)
+        {
+            if (projectile != null)
+            {
+                projectile.gameObject.SetActive(false);
+            }
+
+            if (_activeProjectileCount > 0)
+            {
+                _activeProjectileCount--;
+                if (!_isDisposed && _activeProjectileCount == 0)
+                {
+                    OnAllProjectilesCleared?.Invoke();
+                }
+            }
+        }
+
+        private void OnDestroyPoolObject(AsteroidProjectile projectile)
+        {
+            if (projectile != null)
+            {
+                Destroy(projectile.gameObject);
+            }
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            _defaultMassScore = Mathf.Max(0.1f, _defaultMassScore);
+            _defaultPoolCapacity = Mathf.Max(1, _defaultPoolCapacity);
+            _maxPoolSize = Mathf.Max(_defaultPoolCapacity, _maxPoolSize);
+
+            if (Application.isPlaying)
+            {
+                _currentMassScore = _defaultMassScore;
+            }
+        }
+#endif
+    }
+}

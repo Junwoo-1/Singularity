@@ -530,6 +530,8 @@ GameObject:
   - component: {fileID: 971618466}
   - component: {fileID: 971618465}
   - component: {fileID: 971618467}
+  - component: {fileID: 971618469}
+  - component: {fileID: 971618468}
   m_Layer: 0
   m_Name: TestStar
   m_TagString: Untagged
@@ -626,6 +628,59 @@ MonoBehaviour:
   _gravityStrength: 25
   _influenceRadius: 6
   _minDistance: 0.5
+--- !u!114 &971618468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 971618464}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf2cb8811dea6f94fb334051de1b95c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Celestial.TargetStar
+  _targetMassScore: 100
+  _baseScale: 1
+  _maxScaleMultiplier: 1.5
+  _punchScaleAmount: 0.15
+  _scaleLerpSpeed: 12
+--- !u!58 &971618469
+CircleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 971618464}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_Radius: 0.5
 --- !u!1 &2099820344
 GameObject:
   m_ObjectHideFlags: 0
@@ -636,6 +691,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2099820345}
   - component: {fileID: 2099820346}
+  - component: {fileID: 2099820347}
   m_Layer: 0
   m_Name: GameplaySystems
   m_TagString: Untagged
@@ -677,6 +733,26 @@ MonoBehaviour:
   _maxDragDistance: 2.5
   _launchForceMultiplier: 5
   _mainCamera: {fileID: 407283871}
+--- !u!114 &2099820347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099820344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eea2f5fb69d7a394d90e3c843005d584, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Gameplay.AsteroidSpawner
+  _slingshotController: {fileID: 2099820346}
+  _launchOrigin: {fileID: 192281626}
+  _asteroidPrefab: {fileID: 6422658433293871211, guid: 41f12e5665b7a03438eb27e24ce281ac, type: 3}
+  _projectileContainer: {fileID: 0}
+  _defaultMassScore: 10
+  _defaultPoolCapacity: 10
+  _maxPoolSize: 30
+  _collectionCheck: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
