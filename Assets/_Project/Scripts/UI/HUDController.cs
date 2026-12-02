@@ -45,6 +45,13 @@ namespace StarForger.UI
         [Tooltip("별 현재 질량/목표 질량 점수를 표시할 TextMeshPro 텍스트 (예: 30 / 100)")]
         [SerializeField] private TMP_Text _massScoreText = null;
 
+        [Header("도감 UI 연결")]
+        [Tooltip("상단 HUD에서 천체 도감 팝업을 열 [도감] 버튼")]
+        [SerializeField] private Button _encyclopediaButton = null;
+
+        [Tooltip("열고 닫을 천체 도감 패널 UI (비워 두면 Awake에서 비활성 자식 포함 탐색)")]
+        [SerializeField] private EncyclopediaPanelUI _encyclopediaPanel = null;
+
         [Header("결과 팝업 및 업그레이드 UI 요소")]
         [Tooltip("스테이지 클리어 또는 실패 시 활성화할 결과 패널 오브젝트")]
         [SerializeField] private GameObject _resultPanel = null;
@@ -119,6 +126,15 @@ namespace StarForger.UI
                 _upgradePanel = GetComponentInChildren<UpgradePanelUI>(true);
             }
 
+            if (_encyclopediaPanel == null)
+            {
+                _encyclopediaPanel = GetComponentInChildren<EncyclopediaPanelUI>(true);
+                if (_encyclopediaPanel == null)
+                {
+                    _encyclopediaPanel = FindFirstObjectByType<EncyclopediaPanelUI>(FindObjectsInactive.Include);
+                }
+            }
+
             if (_massSlider != null)
             {
                 _massSlider.minValue = 0f;
@@ -155,6 +171,16 @@ namespace StarForger.UI
             {
                 _retryButton.onClick.AddListener(HandleRetryButtonClicked);
             }
+
+            if (_encyclopediaButton != null)
+            {
+                _encyclopediaButton.onClick.AddListener(HandleEncyclopediaButtonClicked);
+            }
+
+            if (_encyclopediaPanel != null)
+            {
+                _encyclopediaPanel.OnClosed += HandleEncyclopediaClosed;
+            }
         }
 
         private void OnDisable()
@@ -184,6 +210,16 @@ namespace StarForger.UI
             if (_retryButton != null)
             {
                 _retryButton.onClick.RemoveListener(HandleRetryButtonClicked);
+            }
+
+            if (_encyclopediaButton != null)
+            {
+                _encyclopediaButton.onClick.RemoveListener(HandleEncyclopediaButtonClicked);
+            }
+
+            if (_encyclopediaPanel != null)
+            {
+                _encyclopediaPanel.OnClosed -= HandleEncyclopediaClosed;
             }
         }
 
@@ -332,6 +368,27 @@ namespace StarForger.UI
             if (_gameManager != null)
             {
                 _gameManager.RestartStage();
+            }
+        }
+
+        private void HandleEncyclopediaButtonClicked()
+        {
+            if (_encyclopediaPanel != null)
+            {
+                _encyclopediaPanel.Open();
+            }
+
+            if (_gameManager != null)
+            {
+                _gameManager.SetGameplayInputLocked(true);
+            }
+        }
+
+        private void HandleEncyclopediaClosed()
+        {
+            if (_gameManager != null)
+            {
+                _gameManager.SetGameplayInputLocked(false);
             }
         }
 

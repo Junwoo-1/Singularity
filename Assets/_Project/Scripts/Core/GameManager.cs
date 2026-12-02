@@ -56,7 +56,9 @@ namespace StarForger.Core
         private int _currentStageIndex;
         private int _currentAmmo;
         private int _maxAmmo;
+        private int _usedShotCount;
         private int _lastEarnedStarDust;
+        private bool _isGameplayInputLocked;
 
         /// <summary>현재 스테이지 상태</summary>
         public GameState CurrentState => _currentState;
@@ -78,8 +80,14 @@ namespace StarForger.Core
         /// <summary>현재 스테이지의 최대 제공 운석 수</summary>
         public int MaxAmmo => _maxAmmo;
 
+        /// <summary>이번 판에 플레이어가 실제로 발사한 운석 횟수</summary>
+        public int UsedShotCount => _usedShotCount;
+
         /// <summary>직전 판 클리어 또는 실패 시 획득한 StarDust 재화량</summary>
         public int LastEarnedStarDust => _lastEarnedStarDust;
+
+        /// <summary>모달 UI 등에 의해 게임플레이 입력이 잠겨 있는지 여부</summary>
+        public bool IsGameplayInputLocked => _isGameplayInputLocked;
 
         /// <summary>스테이지가 로드되거나 초기화되었을 때 (스테이지 데이터, 인덱스)를 전달합니다.</summary>
         public event Action<StarStageData, int> OnStageLoaded;
@@ -100,6 +108,7 @@ namespace StarForger.Core
             int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
             _maxAmmo = _startingAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _usedShotCount = 0;
             _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
         }
@@ -155,10 +164,7 @@ namespace StarForger.Core
                 return;
             }
 
-            if (_slingshotController != null)
-            {
-                _slingshotController.InputEnabled = (_currentState == GameState.Playing);
-            }
+            RefreshSlingshotInputState();
         }
 
         /// <summary>
@@ -178,13 +184,11 @@ namespace StarForger.Core
             int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
             _maxAmmo = baseAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _usedShotCount = 0;
             _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
 
-            if (_slingshotController != null)
-            {
-                _slingshotController.InputEnabled = true;
-            }
+            RefreshSlingshotInputState();
 
             OnStageLoaded?.Invoke(_currentStageData, _currentStageIndex);
             OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
@@ -214,6 +218,16 @@ namespace StarForger.Core
         public void RestartStage()
         {
             StartStage(_currentStageIndex);
+        }
+
+        /// <summary>
+        /// 도감 등 모달 UI가 열리거나 닫힐 때 배경 슬링샷 입력 잠금 상태를 제어합니다.
+        /// 잠금 해제는 게임 상태가 Playing일 때만 실제 입력을 허용합니다.
+        /// </summary>
+        public void SetGameplayInputLocked(bool isLocked)
+        {
+            _isGameplayInputLocked = isLocked;
+            RefreshSlingshotInputState();
         }
 
         /// <summary>
@@ -257,13 +271,11 @@ namespace StarForger.Core
             int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
             _maxAmmo = _startingAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _usedShotCount = 0;
             _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
 
-            if (_slingshotController != null)
-            {
-                _slingshotController.InputEnabled = true;
-            }
+            RefreshSlingshotInputState();
 
             OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
             OnGameStateChanged?.Invoke(_currentState);
@@ -310,11 +322,12 @@ namespace StarForger.Core
             }
 
             _currentAmmo--;
+            _usedShotCount++;
             OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
 
-            if (_currentAmmo <= 0 && _slingshotController != null)
+            if (_currentAmmo <= 0)
             {
-                _slingshotController.InputEnabled = false;
+                RefreshSlingshotInputState();
             }
         }
 
@@ -332,12 +345,9 @@ namespace StarForger.Core
 
             if (_upgradeManager != null)
             {
-                int totalStages = _stageLoader != null ? _stageLoader.TotalStages : 1;
-                int nextUnlockedIndex = Mathf.Min(_currentStageIndex + 1, Mathf.Max(0, totalStages - 1));
-                int usedAmmo = Mathf.Max(0, _maxAmmo - _currentAmmo);
                 int stageNumber = _currentStageData != null ? _currentStageData.stageNumber : _currentStageIndex + 1;
 
-                _upgradeManager.RecordStageClear(stageNumber, usedAmmo, nextUnlockedIndex);
+                _upgradeManager.RecordStageClear(_currentStageIndex, stageNumber, _usedShotCount);
                 _upgradeManager.AddStarDust(totalReward);
             }
 
@@ -367,13 +377,21 @@ namespace StarForger.Core
         private void TransitionToState(GameState newState)
         {
             _currentState = newState;
+            RefreshSlingshotInputState();
+            OnGameStateChanged?.Invoke(_currentState);
+        }
 
-            if (_slingshotController != null)
+        private void RefreshSlingshotInputState()
+        {
+            if (_slingshotController == null)
             {
-                _slingshotController.InputEnabled = (newState == GameState.Playing);
+                return;
             }
 
-            OnGameStateChanged?.Invoke(_currentState);
+            _slingshotController.InputEnabled =
+                !_isGameplayInputLocked
+                && _currentState == GameState.Playing
+                && _currentAmmo > 0;
         }
 
 #if UNITY_EDITOR

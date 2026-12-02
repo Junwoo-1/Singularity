@@ -62,6 +62,16 @@ namespace StarForger.Data
             if (stageRecords == null)
             {
                 stageRecords = new List<StageProgressRecord>();
+                return;
+            }
+
+            for (int i = 0; i < stageRecords.Count; i++)
+            {
+                StageProgressRecord record = stageRecords[i];
+                record.stageNumber = Mathf.Max(1, record.stageNumber);
+                record.clearCount = Mathf.Max(0, record.clearCount);
+                record.bestUsedAmmo = record.isCleared ? Mathf.Max(0, record.bestUsedAmmo) : 0;
+                stageRecords[i] = record;
             }
         }
     }

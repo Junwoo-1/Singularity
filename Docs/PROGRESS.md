@@ -29,18 +29,24 @@
 | `Assets/_Project/Scripts/Core/StageLoader.cs` | `StarForger.Core` | `StageDatabase`와 `OrbitingPlanet` 프리팹 풀링을 이용해 `LoadStage(int)` 시 행성 활성화/비활성화, `TargetStar`/`GravitySource` 설정 및 `GameManager` 초기화 수행 |
 | `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` | `StarForger.Editor` | 메뉴 `StarForger > Generate Alpha 5 Stages`로 Archetype 에셋, 알파 실제 별 5종, `StageDatabase.asset` 일괄 생성 (`#if UNITY_EDITOR`) |
 
-### Phase 3 — Step 1: 영구 업그레이드, StarDust 보상 루프, JSON 로컬 저장 및 업그레이드 UI *(방금 완료)*
+### Phase 3 — Step 1: 영구 업그레이드, StarDust 보상 루프, JSON 로컬 저장 및 업그레이드 UI (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Data/PlayerSaveData.cs` | `StarForger.Data` | 보유 재화(`starDust`), 해금 스테이지(`unlockedStageIndex`), 업그레이드 레벨(`massLevel`, `ammoLevel`, `multiShotLevel`), 스테이지 클리어 기록(`List<StageProgressRecord> stageRecords`) 직렬화 클래스 |
 | `Assets/_Project/Scripts/Data/SaveSystem.cs` | `StarForger.Data` | `Application.persistentDataPath/starforger_save.json` 경로 `JsonUtility` 저장/로드/삭제 및 손상 시 기본값 복구 유틸리티 |
-| `Assets/_Project/Scripts/Editor/SaveDataEditorTool.cs` | `StarForger.Editor` | 메뉴 `StarForger > Reset Save Data`, `StarForger > Add 1000 Test StarDust` 에디터 도구 (`#if UNITY_EDITOR`, 플레이 중 실시간 반영 지원) |
-| `Assets/_Project/Scripts/Core/UpgradeManager.cs` | `StarForger.Core` | `SaveSystem` 연동 재화 증감, 3종 업그레이드(질량·보유량·멀티샷) 구매/밸런스 계산, 스테이지 클리어 기록 저장 및 `OnUpgradeDataChanged` 이벤트 제공 |
+| `Assets/_Project/Scripts/Editor/SaveDataEditorTool.cs` | `StarForger.Editor` | 메뉴 `StarForger > Reset Save Data`, `Add 1000 Test StarDust`, `Unlock All Encyclopedia Stars` 에디터 도구 (`#if UNITY_EDITOR`, 플레이 중 실시간 반영 지원) |
+| `Assets/_Project/Scripts/Core/UpgradeManager.cs` | `StarForger.Core` | `SaveSystem` 연동 재화 증감, 3종 업그레이드 구매, `RecordStageClear(stageIndex, stageNumber, usedAmmo)`, `GetStageRecord`, `GetUnlockedCount`, `UnlockAllStages` 및 `OnUpgradeDataChanged` 이벤트 제공 |
 | `Assets/_Project/Scripts/Gameplay/AsteroidSpawner.cs` | `StarForger.Gameplay` | `UpgradeManager` 연동 멀티 샷 `N`발 풀 선할당(`ActiveProjectileCount == N` 보장) 후 중앙 대칭 각도 동시 발사 및 강화 질량 적용 |
 | `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` | `StarForger.Gameplay` | `Awake()`에서 최대 5개 `LineRenderer`·버퍼를 사전 할당해 멀티 샷 레벨에 맞춰 다중 중력 궤적을 GC 없이 동시 표시 |
-| `Assets/_Project/Scripts/Core/GameManager.cs` | `StarForger.Core` | `BonusAmmoCount` 반영 탄약 설정, `StageClear`/`StageFail` 시 차등 `StarDust` 지급 및 해금 기록 저장, `LastEarnedStarDust` 노출 |
+| `Assets/_Project/Scripts/Core/GameManager.cs` | `StarForger.Core` | `BonusAmmoCount` 반영 탄약 설정, 판당 실제 발사 횟수(`_usedShotCount`) 추적, `StageClear` 시 `RecordStageClear` 호출, 모달 UI용 `SetGameplayInputLocked(bool)` 제어 |
 | `Assets/_Project/Scripts/UI/UpgradePanelUI.cs` | `StarForger.UI` | 질량·보유량·멀티샷 3종 버튼의 레벨(`Lv.1`), 효과(`10 → 15`), 비용 및 버튼 활성화(`interactable`) 실시간 갱신 |
-| `Assets/_Project/Scripts/UI/HUDController.cs` | `StarForger.UI` | 상단 보유 `StarDust` 상시 표시, 결과 패널 내 획득 재화(`+75 StarDust`) 및 `UpgradePanelUI` 연동 |
+| `Assets/_Project/Scripts/UI/HUDController.cs` | `StarForger.UI` | 상단 보유 `StarDust` 상시 표시, 상단 `[도감]` 버튼 ↔ `EncyclopediaPanelUI` 연동, 결과 패널 내 획득 재화 및 `UpgradePanelUI` 연동 |
+
+### Phase 3 — Step 2: 천체 도감 UI, 별 해금/최고 기록 저장 및 도감 스테이지 선택 플레이 *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/UI/EncyclopediaSlotUI.cs` | `StarForger.UI` | 도감 그리드 개별 별 카드 UI. 해금 시 별 아이콘·고유 색상·이름·최고 기록 뱃지 출력, 미해금 시 실루엣(`0.12, 0.12, 0.15`) 및 `"???"` 마스킹 |
+| `Assets/_Project/Scripts/UI/EncyclopediaPanelUI.cs` | `StarForger.UI` | `StageDatabase` 기반 슬롯 1회 생성·캐싱(`Setup` 재사용), 상단 수집률(`천체 도감 (해금 / 전체)`), 상세 패널 천문 메타데이터(`catalogId`, `spectralType`, `distanceLightYears`, `tierDisplayName`, `최소 발사: N회`, 설명) 표시 및 **[이 별 도전하기]** 즉시 플레이 연동 |
 
 ---
 
@@ -77,18 +83,20 @@
 | ↳ **`LaunchOrigin`** | `SpriteRenderer` | 발사 기준점 `(0, -3.5, 0)` |
 | ↳ **`TrajectoryLine`** | `LineRenderer`, `TrajectoryPredictor` | `TrajectoryPredictor`: `_slingshotController`, `_upgradeManager`, `_linePrefab`(선택), `_stepCount = 30` |
 | **`TestStar`** | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | `StageLoader`가 스테이지별 데이터·아키타입으로 동적 초기화 |
-| **`HUDCanvas`** | `Canvas`, `CanvasScaler`, `GraphicRaycaster`, `HUDController` | `_gameManager`, `_targetStar`, `_upgradeManager`, `_starDustText`, `_earnedStarDustText`, `_upgradePanel` 연결 |
+| **`HUDCanvas`** | `Canvas`, `CanvasScaler`, `GraphicRaycaster`, `HUDController` | `_gameManager`, `_targetStar`, `_upgradeManager`, `_encyclopediaButton`, `_encyclopediaPanel`, `_starDustText`, `_earnedStarDustText`, `_upgradePanel` 연결 |
 | ↳ **`StageTitleText` / `StarTierText` / `StarDustText`** | `TextMeshProUGUI` | 상단 스테이지/별 이름, 천체 유형, 보유 StarDust 상시 표시 |
+| ↳ **`EncyclopediaButton`** *(Phase 3-2 추가)* | `Button`, `Image`, `TMP_Text` | 상단 `[도감]` 버튼 (`HUDController._encyclopediaButton` 연결) |
 | ↳ **`MassGaugeSlider` / `MassScoreText` / `AmmoText`** | `Slider`, `TextMeshProUGUI` | 별 진화 게이지, 질량 점수, 잔여 운석 표시 |
 | ↳ **`ResultPanel`** *(초기 비활성)* | `Image`, `ResultText`, `EarnedStarDustText`, `UpgradePanelUI`, `NextStageButton`, `RetryButton` | 결과 메시지, 이번 판 획득 재화, 3종 업그레이드 버튼 슬롯, 다음/재도전 버튼 |
+| ↳ **`EncyclopediaPanel`** *(Phase 3-2 추가, 초기 비활성)* | `EncyclopediaPanelUI`, `ScrollRect` (`GridLayoutGroup`), 상세 패널(`Image`, 7개 `TMP_Text`, `ChallengeButton`), `CloseButton` | `_stageDatabase`, `_upgradeManager`, `_gameManager`, `_slotPrefab`(`EncyclopediaSlotUI.prefab`), `_slotContainer` 및 상세 UI 연결 |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
+
+### 프로젝트 프리팹 추가 항목 (Phase 3-2)
+* `Assets/_Project/Prefabs/UI/EncyclopediaSlotUI.prefab` (`Button`, `Image`, `EncyclopediaSlotUI`: `_button`, `_starIcon`, `_numberText`, `_nameText`, `_bestRecordText`, `_bestRecordBadge`(선택))
 
 ---
 
 ## 3. 다음 진행 예정 사항 (Next Steps)
-
-### Phase 3 — Step 2: 천체 도감 UI (`EncyclopediaUI`)
-* `StageDatabase`와 `PlayerSaveData.stageRecords`를 연동해 해금된 별의 천문 정보(`catalogId`, `spectralType`, `distanceLightYears`, `encyclopediaDescription`) 및 최소 운석 클리어 기록(`bestUsedAmmo`)을 열람하는 도감 팝업 구현
 
 ### Phase 3 — Step 3: 진화 연출 및 타격감 폴리싱 (VFX / SFX / Juice)
 * 별 진화 단계별 발광 셰이더/컬러 전환, 흡수 파티클, 카메라 쉐이크, 히트스톱, BGM/SFX 사운드 시스템 추가

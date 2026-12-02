@@ -289,27 +289,21 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 스테이지 클리어 기록(해금 스테이지, 최소 사용 운석 수)을 갱신하고 저장합니다.
+        /// 스테이지 클리어 기록(해금 스테이지, 최초 해금, 최소 사용 운석 수)을 갱신하고 저장합니다.
         /// </summary>
-        public void RecordStageClear(int stageNumber, int usedAmmo, int unlockedStageIndex)
+        public void RecordStageClear(int stageIndex, int stageNumber, int usedAmmo)
         {
             EnsureLoaded();
 
-            if (unlockedStageIndex > _saveData.unlockedStageIndex)
+            int nextUnlockedIndex = Mathf.Max(0, stageIndex + 1);
+            if (nextUnlockedIndex > _saveData.unlockedStageIndex)
             {
-                _saveData.unlockedStageIndex = unlockedStageIndex;
+                _saveData.unlockedStageIndex = nextUnlockedIndex;
             }
 
+            int safeStageNumber = Mathf.Max(1, stageNumber);
             int safeUsedAmmo = Mathf.Max(1, usedAmmo);
-            int recordIndex = -1;
-            for (int i = 0; i < _saveData.stageRecords.Count; i++)
-            {
-                if (_saveData.stageRecords[i].stageNumber == stageNumber)
-                {
-                    recordIndex = i;
-                    break;
-                }
-            }
+            int recordIndex = FindStageRecordIndex(safeStageNumber);
 
             if (recordIndex >= 0)
             {
@@ -327,7 +321,7 @@ namespace StarForger.Core
             {
                 _saveData.stageRecords.Add(new StageProgressRecord
                 {
-                    stageNumber = stageNumber,
+                    stageNumber = safeStageNumber,
                     isCleared = true,
                     bestUsedAmmo = safeUsedAmmo,
                     clearCount = 1
@@ -335,6 +329,146 @@ namespace StarForger.Core
             }
 
             SaveAndNotify();
+        }
+
+        /// <summary>
+        /// 특정 스테이지 번호에 해당하는 도감 해금 및 최고 기록을 조회합니다.
+        /// 기록이 없으면 isCleared = false, bestUsedAmmo = 0인 기본값을 반환합니다.
+        /// </summary>
+        public StageProgressRecord GetStageRecord(int stageNumber)
+        {
+            EnsureLoaded();
+
+            int recordIndex = FindStageRecordIndex(stageNumber);
+            if (recordIndex >= 0)
+            {
+                return _saveData.stageRecords[recordIndex];
+            }
+
+            return new StageProgressRecord
+            {
+                stageNumber = stageNumber,
+                isCleared = false,
+                bestUsedAmmo = 0,
+                clearCount = 0
+            };
+        }
+
+        /// <summary>
+        /// 현재까지 클리어하여 도감에 해금된 전체 별 개수를 반환합니다.
+        /// </summary>
+        public int GetUnlockedCount()
+        {
+            EnsureLoaded();
+
+            int count = 0;
+            for (int i = 0; i < _saveData.stageRecords.Count; i++)
+            {
+                if (_saveData.stageRecords[i].isCleared)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 전달받은 StageDatabase의 모든 별을 해금 상태로 기록하고 저장합니다. (에디터 테스트용)
+        /// </summary>
+        public void UnlockAllStages(StageDatabase database)
+        {
+            if (database == null)
+            {
+                return;
+            }
+
+            EnsureLoaded();
+            ApplyUnlockAllRecords(_saveData, database);
+            SaveAndNotify();
+        }
+
+        /// <summary>
+        /// 세이브 데이터의 stageRecords에 데이터베이스 내 모든 스테이지를 해금 상태로 반영합니다.
+        /// </summary>
+        public static int ApplyUnlockAllRecords(PlayerSaveData saveData, StageDatabase database)
+        {
+            if (saveData == null || database == null || database.stages == null)
+            {
+                return 0;
+            }
+
+            saveData.Sanitize();
+
+            int unlockedCount = 0;
+            for (int i = 0; i < database.stages.Count; i++)
+            {
+                StarStageData stage = database.stages[i];
+                if (stage == null)
+                {
+                    continue;
+                }
+
+                int stageNumber = Mathf.Max(1, stage.stageNumber);
+                int sampleBestAmmo = Mathf.Max(1, Mathf.Min(stage.startingAmmo, 3));
+                int existingIndex = FindStageRecordIndex(saveData, stageNumber);
+
+                if (existingIndex >= 0)
+                {
+                    StageProgressRecord record = saveData.stageRecords[existingIndex];
+                    record.isCleared = true;
+                    record.clearCount = Mathf.Max(1, record.clearCount);
+                    if (record.bestUsedAmmo <= 0)
+                    {
+                        record.bestUsedAmmo = sampleBestAmmo;
+                    }
+
+                    saveData.stageRecords[existingIndex] = record;
+                }
+                else
+                {
+                    saveData.stageRecords.Add(new StageProgressRecord
+                    {
+                        stageNumber = stageNumber,
+                        isCleared = true,
+                        bestUsedAmmo = sampleBestAmmo,
+                        clearCount = 1
+                    });
+                }
+
+                unlockedCount++;
+            }
+
+            int lastStageIndex = Mathf.Max(0, database.TotalStages - 1);
+            if (lastStageIndex > saveData.unlockedStageIndex)
+            {
+                saveData.unlockedStageIndex = lastStageIndex;
+            }
+
+            return unlockedCount;
+        }
+
+        private int FindStageRecordIndex(int stageNumber)
+        {
+            return FindStageRecordIndex(_saveData, stageNumber);
+        }
+
+        private static int FindStageRecordIndex(PlayerSaveData saveData, int stageNumber)
+        {
+            if (saveData == null || saveData.stageRecords == null)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < saveData.stageRecords.Count; i++)
+            {
+                if (saveData.stageRecords[i].stageNumber == stageNumber)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>

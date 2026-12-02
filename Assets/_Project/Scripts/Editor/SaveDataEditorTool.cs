@@ -12,6 +12,7 @@ namespace StarForger.Editor
     public static class SaveDataEditorTool
     {
         private const int TestStarDustGrantAmount = 1000;
+        private const string DefaultStageDatabasePath = "Assets/_Project/Data/StageDatabase.asset";
 
         [MenuItem("StarForger/Reset Save Data")]
         public static void ResetSaveData()
@@ -49,6 +50,60 @@ namespace StarForger.Editor
             data.starDust += TestStarDustGrantAmount;
             SaveSystem.Save(data);
             Debug.Log($"[SaveDataEditorTool] 테스트 재화 +{TestStarDustGrantAmount} StarDust 저장 완료 (현재 보유: {data.starDust})");
+        }
+
+        [MenuItem("StarForger/Unlock All Encyclopedia Stars")]
+        public static void UnlockAllEncyclopediaStars()
+        {
+            StageDatabase database = FindStageDatabase();
+            if (database == null)
+            {
+                Debug.LogWarning("[SaveDataEditorTool] StageDatabase 에셋을 찾을 수 없어 도감 해금을 실행할 수 없습니다.");
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                UpgradeManager upgradeManager = Object.FindFirstObjectByType<UpgradeManager>();
+                if (upgradeManager != null)
+                {
+                    upgradeManager.UnlockAllStages(database);
+                    Debug.Log($"[SaveDataEditorTool] 플레이 중 도감 전체 별 해금 완료 ({upgradeManager.GetUnlockedCount()} / {database.TotalStages})");
+                    return;
+                }
+            }
+
+            PlayerSaveData data = SaveSystem.Load();
+            int unlockedCount = UpgradeManager.ApplyUnlockAllRecords(data, database);
+            SaveSystem.Save(data);
+            Debug.Log($"[SaveDataEditorTool] 도감 전체 별 해금 저장 완료 ({unlockedCount} / {database.TotalStages}): {SaveSystem.SaveFilePath}");
+        }
+
+        private static StageDatabase FindStageDatabase()
+        {
+            if (Application.isPlaying)
+            {
+                StageLoader stageLoader = Object.FindFirstObjectByType<StageLoader>();
+                if (stageLoader != null && stageLoader.Database != null)
+                {
+                    return stageLoader.Database;
+                }
+            }
+
+            StageDatabase database = AssetDatabase.LoadAssetAtPath<StageDatabase>(DefaultStageDatabasePath);
+            if (database != null)
+            {
+                return database;
+            }
+
+            string[] guids = AssetDatabase.FindAssets("t:StageDatabase");
+            if (guids != null && guids.Length > 0)
+            {
+                string assetPath = AssetDatabase.GUIDToAssetPath(guids[0]);
+                return AssetDatabase.LoadAssetAtPath<StageDatabase>(assetPath);
+            }
+
+            return null;
         }
     }
 }
