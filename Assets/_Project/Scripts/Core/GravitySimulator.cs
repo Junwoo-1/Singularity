@@ -58,6 +58,17 @@ namespace StarForger.Core
         /// <returns>합산된 2D 중력 가속도 벡터</returns>
         public static Vector2 CalculateAcceleration(Vector2 position)
         {
+            return CalculateAcceleration(position, 0f);
+        }
+
+        /// <summary>
+        /// 지정한 시간 오프셋(초) 시점의 천체 위치를 기준으로 특정 월드 위치에 작용하는 총 중력 가속도를 계산합니다.
+        /// </summary>
+        /// <param name="position">가속도를 계산할 2D 월드 좌표</param>
+        /// <param name="timeOffset">현재 시점으로부터의 미래 시간 오프셋(초). 0 이하이면 현재 위치 사용</param>
+        /// <returns>합산된 2D 중력 가속도 벡터</returns>
+        public static Vector2 CalculateAcceleration(Vector2 position, float timeOffset)
+        {
             Vector2 totalAcceleration = Vector2.zero;
 
             for (int i = 0; i < s_sources.Count; i++)
@@ -74,7 +85,11 @@ namespace StarForger.Core
                     continue;
                 }
 
-                Vector2 toSource = source.Position - position;
+                Vector2 sourcePosition = timeOffset > 0f
+                    ? source.GetPositionAtTime(timeOffset)
+                    : source.Position;
+
+                Vector2 toSource = sourcePosition - position;
                 float sqrDistance = toSource.sqrMagnitude;
                 float influenceRadius = source.InfluenceRadius;
 
@@ -147,12 +162,13 @@ namespace StarForger.Core
 
             outputPoints[0] = new Vector3(position.x, position.y, zPosition);
 
-            for (int i = 1; i < count; i++)
+            for (int step = 1; step < count; step++)
             {
-                Vector2 acceleration = CalculateAcceleration(position);
+                float timeOffset = step * dt;
+                Vector2 acceleration = CalculateAcceleration(position, timeOffset);
                 velocity += acceleration * dt;
                 position += velocity * dt;
-                outputPoints[i] = new Vector3(position.x, position.y, zPosition);
+                outputPoints[step] = new Vector3(position.x, position.y, zPosition);
             }
 
             return count;

@@ -41,6 +41,9 @@ namespace StarForger.Gameplay
         /// <summary>현재 운석이 지닌 질량 점수</summary>
         public float MassScore => _massScore;
 
+        /// <summary>이미 오브젝트 풀로 반환된 상태인지 여부</summary>
+        public bool IsReleased => _isReleased;
+
         private void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
@@ -165,7 +168,10 @@ namespace StarForger.Gameplay
             _outOfBoundsSqrRadius = _outOfBoundsRadius * _outOfBoundsRadius;
         }
 
-        private void ReleaseToPool()
+        /// <summary>
+        /// 운석을 즉시 오브젝트 풀로 반환하고 물리 속도를 초기화합니다.
+        /// </summary>
+        public void ReleaseToPool()
         {
             if (_isReleased)
             {

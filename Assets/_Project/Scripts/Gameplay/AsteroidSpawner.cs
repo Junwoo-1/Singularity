@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -36,9 +37,12 @@ namespace StarForger.Gameplay
         [Tooltip("풀에 동일 오브젝트가 중복 반환되는지 검사할지 여부 (개발 중 안전 검증 권장)")]
         [SerializeField] private bool _collectionCheck = true;
 
+        private readonly List<AsteroidProjectile> _activeProjectiles = new List<AsteroidProjectile>(16);
+
         private ObjectPool<AsteroidProjectile> _pool;
         private int _activeProjectileCount;
         private float _currentMassScore;
+        private bool _isClearingAll;
         private bool _isDisposed;
 
         /// <summary>현재 화면에 날아가고 있는 활성 운석 개수</summary>
@@ -135,6 +139,33 @@ namespace StarForger.Gameplay
             return projectile;
         }
 
+        /// <summary>
+        /// 현재 비행 중인 모든 활성 운석을 즉시 풀로 반환해 정리합니다. (스테이지 재시작 시 호출)
+        /// </summary>
+        public void ClearActiveProjectiles()
+        {
+            if (_activeProjectiles.Count == 0)
+            {
+                return;
+            }
+
+            _isClearingAll = true;
+            while (_activeProjectiles.Count > 0)
+            {
+                int lastIndex = _activeProjectiles.Count - 1;
+                AsteroidProjectile projectile = _activeProjectiles[lastIndex];
+                _activeProjectiles.RemoveAt(lastIndex);
+
+                if (projectile != null)
+                {
+                    projectile.ReleaseToPool();
+                }
+            }
+
+            _activeProjectileCount = 0;
+            _isClearingAll = false;
+        }
+
         private void HandleLaunched(Vector2 launchVelocity)
         {
             Vector2 spawnPosition = ResolveLaunchPosition();
@@ -166,7 +197,12 @@ namespace StarForger.Gameplay
 
         private void OnGetFromPool(AsteroidProjectile projectile)
         {
-            _activeProjectileCount++;
+            if (projectile != null && !_activeProjectiles.Contains(projectile))
+            {
+                _activeProjectiles.Add(projectile);
+            }
+
+            _activeProjectileCount = _activeProjectiles.Count;
         }
 
         private void OnReleaseToPool(AsteroidProjectile projectile)
@@ -174,15 +210,13 @@ namespace StarForger.Gameplay
             if (projectile != null)
             {
                 projectile.gameObject.SetActive(false);
+                _activeProjectiles.Remove(projectile);
             }
 
-            if (_activeProjectileCount > 0)
+            _activeProjectileCount = _activeProjectiles.Count;
+            if (!_isDisposed && !_isClearingAll && _activeProjectileCount == 0)
             {
-                _activeProjectileCount--;
-                if (!_isDisposed && _activeProjectileCount == 0)
-                {
-                    OnAllProjectilesCleared?.Invoke();
-                }
+                OnAllProjectilesCleared?.Invoke();
             }
         }
 

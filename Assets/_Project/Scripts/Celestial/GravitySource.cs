@@ -22,6 +22,9 @@ namespace StarForger.Celestial
         [Tooltip("천체 중심 부근 무한 가속을 방지하기 위한 최소 거리 클램핑 값")]
         [SerializeField, Min(0.05f)] private float _minDistance = 0.5f;
 
+        private OrbitingPlanet _orbitingPlanet;
+        private bool _hasOrbitingPlanet;
+
         /// <summary>중력 세기 (G * M)</summary>
         public float GravityStrength => _gravityStrength;
 
@@ -34,6 +37,14 @@ namespace StarForger.Celestial
         /// <summary>현재 천체의 2D 월드 좌표</summary>
         public Vector2 Position => transform.position;
 
+        private void Awake()
+        {
+            if (!_hasOrbitingPlanet)
+            {
+                _hasOrbitingPlanet = TryGetComponent(out _orbitingPlanet);
+            }
+        }
+
         private void OnEnable()
         {
             GravitySimulator.Register(this);
@@ -42,6 +53,28 @@ namespace StarForger.Celestial
         private void OnDisable()
         {
             GravitySimulator.Unregister(this);
+        }
+
+        /// <summary>
+        /// OrbitingPlanet 컴포넌트를 직접 연결해 궤적 예측 시 미래 공전 위치를 조회할 수 있도록 합니다.
+        /// </summary>
+        internal void BindOrbitingPlanet(OrbitingPlanet planet)
+        {
+            _orbitingPlanet = planet;
+            _hasOrbitingPlanet = planet != null;
+        }
+
+        /// <summary>
+        /// 현재 또는 지정된 시간 오프셋(초) 후의 2D 월드 좌표를 반환합니다.
+        /// </summary>
+        public Vector2 GetPositionAtTime(float timeOffset)
+        {
+            if (timeOffset > 0f && _hasOrbitingPlanet && _orbitingPlanet.isActiveAndEnabled)
+            {
+                return _orbitingPlanet.GetPredictedPosition(timeOffset);
+            }
+
+            return transform.position;
         }
 
         private void OnDrawGizmosSelected()
