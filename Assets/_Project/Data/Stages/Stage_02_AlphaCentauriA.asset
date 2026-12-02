@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_02_AlphaCentauriA
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 2
+  starName: "\uC54C\uD30C \uC13C\uD0C0\uC6B0\uB9AC A"
+  catalogId: Alpha Centauri A
+  spectralType: G2V
+  distanceLightYears: 4.344
+  encyclopediaDescription: "\uD0DC\uC591\uACFC \uAC19\uC740 G2V \uBD84\uAD11\uD615\uC758
+    \uC8FC\uACC4\uC5F4\uC131\uC73C\uB85C, \uBC18\uC9C0\uB984\uACFC \uC9C8\uB7C9\uC774
+    \uD0DC\uC591\uBCF4\uB2E4 \uC870\uAE08 \uB354 \uD070 \uBC1D\uC740 \uD56D\uC131\uC785\uB2C8\uB2E4.
+    \uC54C\uD30C \uC13C\uD0C0\uC6B0\uB9AC \uC0BC\uC911\uC131\uACC4\uC758 \uC8FC\uC131\uC73C\uB85C\uC11C
+    \uC548\uC815\uC801\uC778 \uC911\uB825\uC7A5\uC744 \uD615\uC131\uD569\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 4f4b5da9ecacaf44bb2437a8f33ee8c6, type: 2}
+  targetMassScore: 60
+  startingAmmo: 8
+  starGravityStrength: 25
+  starInfluenceRadius: 6.2
+  planets:
+  - orbitRadius: 1.7
+    angularSpeed: 45
+    initialAngle: 0
+    gravityStrength: 4.5
+    influenceRadius: 2.2
+    planetScale: 0.5
+    planetColor: {r: 0.42, g: 0.72, b: 0.98, a: 1}
+  - orbitRadius: 2.5
+    angularSpeed: 30
+    initialAngle: 180
+    gravityStrength: 5
+    influenceRadius: 2.4
+    planetScale: 0.6
+    planetColor: {r: 0.65, g: 0.62, b: 0.95, a: 1}

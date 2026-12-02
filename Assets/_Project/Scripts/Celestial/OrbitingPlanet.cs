@@ -1,3 +1,4 @@
+using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
 
@@ -38,9 +39,12 @@ namespace StarForger.Celestial
 
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
+        private SpriteRenderer _spriteRenderer;
+        private Color _defaultColor = Color.white;
         private Vector3 _baseLocalScale;
         private float _currentAngle;
         private float _currentScaleMultiplier = 1f;
+        private bool _isConfigured;
 
         /// <summary>연결된 중력원 컴포넌트</summary>
         public GravitySource GravitySource => _gravitySource;
@@ -50,14 +54,13 @@ namespace StarForger.Celestial
 
         private void Awake()
         {
-            _gravitySource = GetComponent<GravitySource>();
-            _circleCollider = GetComponent<CircleCollider2D>();
-            _circleCollider.isTrigger = true;
+            EnsureComponentsCached();
 
-            _gravitySource.BindOrbitingPlanet(this);
-            _baseLocalScale = transform.localScale;
-
-            ResetOrbit();
+            if (!_isConfigured)
+            {
+                _baseLocalScale = transform.localScale;
+                ResetOrbit();
+            }
         }
 
         private void FixedUpdate()
@@ -98,6 +101,44 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
+        /// 스테이지 데이터의 PlanetOrbitConfig를 적용해 행성의 궤도, 중력 및 외형을 초기화합니다.
+        /// </summary>
+        public void Configure(PlanetOrbitConfig config)
+        {
+            Configure(config, _orbitCenter);
+        }
+
+        /// <summary>
+        /// 스테이지 데이터의 PlanetOrbitConfig와 공전 중심점을 적용해 행성의 궤도, 중력 및 외형을 초기화합니다.
+        /// </summary>
+        public void Configure(PlanetOrbitConfig config, Transform orbitCenter)
+        {
+            EnsureComponentsCached();
+
+            _isConfigured = true;
+            _orbitCenter = orbitCenter;
+            _orbitRadius = Mathf.Max(0.1f, config.orbitRadius);
+            _angularSpeed = config.angularSpeed;
+            _initialAngle = config.initialAngle;
+
+            float scale = Mathf.Max(0.1f, config.planetScale);
+            _baseLocalScale = new Vector3(scale, scale, 1f);
+
+            if (_spriteRenderer != null)
+            {
+                _spriteRenderer.color = config.planetColor.a > 0f ? config.planetColor : _defaultColor;
+            }
+
+            if (_gravitySource != null)
+            {
+                float minDistance = Mathf.Max(0.15f, scale * 0.5f);
+                _gravitySource.Configure(config.gravityStrength, config.influenceRadius, minDistance);
+            }
+
+            ResetOrbit();
+        }
+
+        /// <summary>
         /// 현재 각속도를 기준으로 timeOffset(초) 후의 예측 공전 2D 월드 좌표를 반환합니다.
         /// </summary>
         public Vector2 GetPredictedPosition(float timeOffset)
@@ -116,6 +157,34 @@ namespace StarForger.Celestial
             transform.localScale = _baseLocalScale;
 
             ApplyOrbitPosition();
+        }
+
+        private void EnsureComponentsCached()
+        {
+            if (_gravitySource == null)
+            {
+                _gravitySource = GetComponent<GravitySource>();
+            }
+
+            if (_circleCollider == null)
+            {
+                _circleCollider = GetComponent<CircleCollider2D>();
+            }
+
+            if (_circleCollider != null)
+            {
+                _circleCollider.isTrigger = true;
+            }
+
+            if (_gravitySource != null)
+            {
+                _gravitySource.BindOrbitingPlanet(this);
+            }
+
+            if (_spriteRenderer == null && TryGetComponent(out _spriteRenderer))
+            {
+                _defaultColor = _spriteRenderer.color;
+            }
         }
 
         private void ApplyOrbitPosition()

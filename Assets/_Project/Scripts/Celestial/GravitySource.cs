@@ -65,6 +65,25 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
+        /// 중력원의 중력 세기와 영향 반경을 런타임에 설정합니다.
+        /// </summary>
+        public void Configure(float gravityStrength, float influenceRadius)
+        {
+            _gravityStrength = Mathf.Max(0f, gravityStrength);
+            _influenceRadius = Mathf.Max(_minDistance, influenceRadius);
+        }
+
+        /// <summary>
+        /// 중력원의 중력 세기, 영향 반경 및 최소 거리 클램핑 값을 런타임에 설정합니다.
+        /// </summary>
+        public void Configure(float gravityStrength, float influenceRadius, float minDistance)
+        {
+            _minDistance = Mathf.Max(0.05f, minDistance);
+            _gravityStrength = Mathf.Max(0f, gravityStrength);
+            _influenceRadius = Mathf.Max(_minDistance, influenceRadius);
+        }
+
+        /// <summary>
         /// 현재 또는 지정된 시간 오프셋(초) 후의 2D 월드 좌표를 반환합니다.
         /// </summary>
         public Vector2 GetPositionAtTime(float timeOffset)

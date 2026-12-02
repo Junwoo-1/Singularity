@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c4622a25cef14c4db26bcf53748293a, type: 3}
+  m_Name: Archetype_MainSequence
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarArchetypeData
+  tier: 2
+  tierDisplayName: "\uC8FC\uACC4\uC5F4\uC131"
+  starSprite: {fileID: 0}
+  starTintColor: {r: 1, g: 0.85, b: 0.35, a: 1}
+  defaultBaseScale: 1

@@ -32,10 +32,14 @@ namespace StarForger.Celestial
 
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
+        private SpriteRenderer _spriteRenderer;
+        private Sprite _defaultSprite;
+        private Color _defaultColor = Color.white;
         private float _currentMassScore;
         private float _targetScale;
         private float _currentScale;
         private bool _hasReachedTarget;
+        private bool _isInitialized;
 
         /// <summary>현재 누적 질량 점수</summary>
         public float CurrentMassScore => _currentMassScore;
@@ -62,11 +66,12 @@ namespace StarForger.Celestial
 
         private void Awake()
         {
-            _gravitySource = GetComponent<GravitySource>();
-            _circleCollider = GetComponent<CircleCollider2D>();
-            _circleCollider.isTrigger = true;
+            EnsureComponentsCached();
 
-            InitializeStarState(_targetMassScore);
+            if (!_isInitialized)
+            {
+                InitializeStarState(_targetMassScore);
+            }
         }
 
         private void Update()
@@ -119,6 +124,24 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
+        /// 스테이지 데이터 및 아키타입 프리셋에 맞춰 목표 질량, 기본 스케일, 스프라이트, 색상을 설정하고 초기화합니다.
+        /// </summary>
+        public void Configure(float targetMassScore, float baseScale, Sprite starSprite, Color tintColor)
+        {
+            EnsureComponentsCached();
+
+            _baseScale = Mathf.Max(0.1f, baseScale);
+
+            if (_spriteRenderer != null)
+            {
+                _spriteRenderer.sprite = starSprite != null ? starSprite : _defaultSprite;
+                _spriteRenderer.color = tintColor.a > 0f ? tintColor : _defaultColor;
+            }
+
+            ResetStar(targetMassScore);
+        }
+
+        /// <summary>
         /// 새로운 목표 질량으로 중심 별 상태를 초기화합니다. (스테이지 시작/재시작 시 호출)
         /// </summary>
         public void ResetStar(float newTargetMass)
@@ -127,8 +150,33 @@ namespace StarForger.Celestial
             OnMassChanged?.Invoke(_currentMassScore, _targetMassScore);
         }
 
+        private void EnsureComponentsCached()
+        {
+            if (_gravitySource == null)
+            {
+                _gravitySource = GetComponent<GravitySource>();
+            }
+
+            if (_circleCollider == null)
+            {
+                _circleCollider = GetComponent<CircleCollider2D>();
+            }
+
+            if (_circleCollider != null)
+            {
+                _circleCollider.isTrigger = true;
+            }
+
+            if (_spriteRenderer == null && TryGetComponent(out _spriteRenderer))
+            {
+                _defaultSprite = _spriteRenderer.sprite;
+                _defaultColor = _spriteRenderer.color;
+            }
+        }
+
         private void InitializeStarState(float targetMass)
         {
+            _isInitialized = true;
             _targetMassScore = Mathf.Max(0.1f, targetMass);
             _currentMassScore = 0f;
             _hasReachedTarget = false;

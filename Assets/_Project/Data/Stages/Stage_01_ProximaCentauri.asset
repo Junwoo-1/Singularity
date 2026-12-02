@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_01_ProximaCentauri
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 1
+  starName: "\uD504\uB85D\uC2DC\uB9C8 \uC13C\uD0C0\uC6B0\uB9AC"
+  catalogId: Alpha Centauri C
+  spectralType: M5.5Ve
+  distanceLightYears: 4.2465
+  encyclopediaDescription: "\uD0DC\uC591\uACC4\uC5D0\uC11C \uAC00\uC7A5 \uAC00\uAE4C\uC6B4
+    \uC774\uC6C3 \uD56D\uC131\uC73C\uB85C, \uC791\uACE0 \uC5B4\uB450\uC6B4 \uC801\uC0C9\uC65C\uC131\uC785\uB2C8\uB2E4.
+    \uC9C8\uB7C9\uC740 \uD0DC\uC591\uC758 \uC57D 12% \uC218\uC900\uC774\uC9C0\uB9CC
+    \uD65C\uBC1C\uD55C \uD50C\uB808\uC5B4 \uD65C\uB3D9\uC774 \uAD00\uCE21\uB418\uBA70
+    \uC678\uACC4 \uD589\uC131 \uD504\uB85D\uC2DC\uB9C8 b\uB97C \uAC70\uB290\uB9AC\uACE0
+    \uC788\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 40
+  startingAmmo: 6
+  starGravityStrength: 20
+  starInfluenceRadius: 6
+  planets:
+  - orbitRadius: 2
+    angularSpeed: 35
+    initialAngle: 180
+    gravityStrength: 4
+    influenceRadius: 2.2
+    planetScale: 0.5
+    planetColor: {r: 0.52, g: 0.78, b: 0.96, a: 1}

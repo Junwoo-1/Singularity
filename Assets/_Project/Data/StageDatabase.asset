@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f5f9ccc8c817734cb683b058615f416, type: 3}
+  m_Name: StageDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StageDatabase
+  stages:
+  - {fileID: 11400000, guid: 5898f69827c666b4bb4da8865db18eda, type: 2}
+  - {fileID: 11400000, guid: 7ec773352353d9748b2a76892f15b2cb, type: 2}
+  - {fileID: 11400000, guid: a4ea2119664e11e439ed6d3e350ab35e, type: 2}
+  - {fileID: 11400000, guid: 7308a2a7b8bff6a4991f47573cd43615, type: 2}
+  - {fileID: 11400000, guid: 52798f860731b9c44b256f43aaa891b2, type: 2}

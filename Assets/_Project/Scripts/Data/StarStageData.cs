@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace StarForger.Data
+{
+    /// <summary>
+    /// 스테이지 내 개별 공전 행성의 궤도, 중력 및 외형 배치 설정 구조체입니다.
+    /// </summary>
+    [Serializable]
+    public struct PlanetOrbitConfig
+    {
+        [Tooltip("중심 별로부터의 공전 반지름 (월드 단위)")]
+        [Min(0.1f)] public float orbitRadius;
+
+        [Tooltip("초당 공전 각속도 (도/초. 양수 = 반시계 방향, 음수 = 시계 방향)")]
+        public float angularSpeed;
+
+        [Tooltip("스테이지 시작 시 배치될 초기 공전 각도 (도 단위)")]
+        public float initialAngle;
+
+        [Tooltip("행성이 주변 발사체에 가하는 국지 중력 세기")]
+        [Min(0f)] public float gravityStrength;
+
+        [Tooltip("행성 중력이 작용하는 최대 영향 반경 (월드 단위)")]
+        [Min(0.1f)] public float influenceRadius;
+
+        [Tooltip("행성의 로컬 스케일 크기")]
+        [Min(0.1f)] public float planetScale;
+
+        [Tooltip("행성 스프라이트에 적용할 색상")]
+        public Color planetColor;
+    }
+
+    /// <summary>
+    /// 실제 우주 천체 정보, 게임플레이 밸런스 수치, 공전 행성 구성을 담는 스테이지 단위 ScriptableObject입니다.
+    /// CSV/JSON 일괄 임포트 확장을 고려해 모든 필드를 직렬화 가능 구조로 설계했습니다.
+    /// </summary>
+    [CreateAssetMenu(fileName = "Stage_", menuName = "StarForger/Star Stage Data")]
+    public class StarStageData : ScriptableObject
+    {
+        [Header("스테이지 및 천문 도감 메타데이터")]
+        [Tooltip("스테이지 순서 번호 (1부터 시작)")]
+        [Min(1)] public int stageNumber = 1;
+
+        [Tooltip("UI 및 도감에 표시될 실제 별 이름 (예: 프록시마 센타우리)")]
+        public string starName = "새로운 별";
+
+        [Tooltip("천문 카탈로그 식별 명칭 (예: Alpha Centauri C)")]
+        public string catalogId = string.Empty;
+
+        [Tooltip("항성 분광형 표기 (예: M5.5Ve, G2V)")]
+        public string spectralType = string.Empty;
+
+        [Tooltip("지구로부터의 거리 (광년 단위)")]
+        [Min(0f)] public float distanceLightYears = 0f;
+
+        [Tooltip("천체 도감에 표시할 천문학적 특징 설명")]
+        [TextArea(3, 6)]
+        public string encyclopediaDescription = string.Empty;
+
+        [Header("게임플레이 밸런스 데이터")]
+        [Tooltip("유형별 외형·기본 스케일 프리셋(StarArchetypeData) 참조")]
+        public StarArchetypeData archetype = null;
+
+        [Tooltip("스테이지 클리어에 필요한 목표 질량 점수")]
+        [Min(0.1f)] public float targetMassScore = 100f;
+
+        [Tooltip("스테이지 시작 시 주어지는 기본 운석 개수")]
+        [Min(1)] public int startingAmmo = 5;
+
+        [Tooltip("중심 별의 중력 세기 (G * M)")]
+        [Min(0f)] public float starGravityStrength = 25f;
+
+        [Tooltip("중심 별 중력이 작용하는 최대 영향 반경 (월드 단위)")]
+        [Min(0.1f)] public float starInfluenceRadius = 6f;
+
+        [Header("공전 행성 구성 리스트")]
+        [Tooltip("이 스테이지에 배치할 공전 행성들의 궤도 및 중력 설정 목록")]
+        public List<PlanetOrbitConfig> planets = new List<PlanetOrbitConfig>();
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            stageNumber = Mathf.Max(1, stageNumber);
+            distanceLightYears = Mathf.Max(0f, distanceLightYears);
+            targetMassScore = Mathf.Max(0.1f, targetMassScore);
+            startingAmmo = Mathf.Max(1, startingAmmo);
+            starGravityStrength = Mathf.Max(0f, starGravityStrength);
+            starInfluenceRadius = Mathf.Max(0.1f, starInfluenceRadius);
+
+            if (planets != null)
+            {
+                for (int i = 0; i < planets.Count; i++)
+                {
+                    PlanetOrbitConfig config = planets[i];
+                    config.orbitRadius = Mathf.Max(0.1f, config.orbitRadius);
+                    config.gravityStrength = Mathf.Max(0f, config.gravityStrength);
+                    config.influenceRadius = Mathf.Max(0.1f, config.influenceRadius);
+                    config.planetScale = Mathf.Max(0.1f, config.planetScale);
+                    planets[i] = config;
+                }
+            }
+        }
+#endif
+    }
+}

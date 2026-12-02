@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_04_Betelgeuse
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 4
+  starName: "\uBCA0\uD154\uAC8C\uC6B0\uC2A4"
+  catalogId: Alpha Orionis
+  spectralType: M1-M2 Ia-ab
+  distanceLightYears: 548
+  encyclopediaDescription: "\uC624\uB9AC\uC628\uC790\uB9AC\uC758 \uC5B4\uAE68\uB97C
+    \uBE5B\uB0B4\uB294 \uAC70\uB300\uD55C \uC801\uC0C9\uCD08\uAC70\uC131\uC785\uB2C8\uB2E4.
+    \uBC18\uC9C0\uB984\uC774 \uD0DC\uC591\uC758 \uC218\uBC31 \uBC30\uC5D0 \uB2EC\uD574
+    \uAC70\uB300\uD55C \uBAB8\uC9D1\uC744 \uC790\uB791\uD558\uBA70, 3\uC911 \uACF5\uC804
+    \uADA4\uB3C4\uB97C \uD53C\uD574 \uC815\uAD50\uD558\uAC8C \uC6B4\uC11D\uC744 \uC548\uCC29\uC2DC\uCF1C\uC57C
+    \uD569\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 9da03483386309940bf1d55df6075dcb, type: 2}
+  targetMassScore: 90
+  startingAmmo: 11
+  starGravityStrength: 32
+  starInfluenceRadius: 7
+  planets:
+  - orbitRadius: 1.65
+    angularSpeed: 55
+    initialAngle: 0
+    gravityStrength: 5
+    influenceRadius: 2
+    planetScale: 0.45
+    planetColor: {r: 0.52, g: 0.82, b: 0.96, a: 1}
+  - orbitRadius: 2.25
+    angularSpeed: -45
+    initialAngle: 120
+    gravityStrength: 6
+    influenceRadius: 2.3
+    planetScale: 0.55
+    planetColor: {r: 0.75, g: 0.65, b: 0.98, a: 1}
+  - orbitRadius: 2.85
+    angularSpeed: 35
+    initialAngle: 240
+    gravityStrength: 7
+    influenceRadius: 2.5
+    planetScale: 0.6
+    planetColor: {r: 0.96, g: 0.58, b: 0.42, a: 1}
