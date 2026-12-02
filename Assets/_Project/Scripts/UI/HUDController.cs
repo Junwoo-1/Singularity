@@ -9,7 +9,8 @@ using UnityEngine.UI;
 namespace StarForger.UI
 {
     /// <summary>
-    /// GameManager와 TargetStar의 이벤트를 구독해 스테이지 헤더, 잔여 운석 수, 별 진화 게이지, 결과 팝업 UI를 갱신하는 HUD 컨트롤러입니다.
+    /// GameManager, TargetStar, UpgradeManager의 이벤트를 구독해 스테이지 헤더, 보유 StarDust,
+    /// 잔여 운석 수, 별 진화 게이지, 결과 팝업 및 업그레이드 패널을 갱신하는 HUD 컨트롤러입니다.
     /// GC 발생을 피하기 위해 Update 루프 없이 이벤트 콜백과 TMP_Text.SetText 포맷팅만 사용합니다.
     /// </summary>
     public class HUDController : MonoBehaviour
@@ -21,12 +22,18 @@ namespace StarForger.UI
         [Tooltip("현재 질량 및 목표 질량 이벤트를 구독할 TargetStar")]
         [SerializeField] private TargetStar _targetStar = null;
 
-        [Header("상단 스테이지 정보 UI")]
+        [Tooltip("총 보유 StarDust 변경 이벤트를 구독할 UpgradeManager")]
+        [SerializeField] private UpgradeManager _upgradeManager = null;
+
+        [Header("상단 스테이지 및 재화 정보 UI")]
         [Tooltip("현재 스테이지 번호와 실제 별 이름을 표시할 TextMeshPro 텍스트 (예: STAGE 1 · 프록시마 센타우리)")]
         [SerializeField] private TMP_Text _stageTitleText = null;
 
         [Tooltip("현재 별의 천체 유형 이름을 표시할 TextMeshPro 텍스트 (예: 적색왜성)")]
         [SerializeField] private TMP_Text _starTierText = null;
+
+        [Tooltip("화면 상단에 총 보유 StarDust를 상시 표시할 TextMeshPro 텍스트")]
+        [SerializeField] private TMP_Text _starDustText = null;
 
         [Header("인게임 HUD UI 요소")]
         [Tooltip("잔여 운석 수를 표시할 TextMeshPro 텍스트 (예: 운석: 5 / 5)")]
@@ -38,12 +45,18 @@ namespace StarForger.UI
         [Tooltip("별 현재 질량/목표 질량 점수를 표시할 TextMeshPro 텍스트 (예: 30 / 100)")]
         [SerializeField] private TMP_Text _massScoreText = null;
 
-        [Header("결과 팝업 UI 요소")]
+        [Header("결과 팝업 및 업그레이드 UI 요소")]
         [Tooltip("스테이지 클리어 또는 실패 시 활성화할 결과 패널 오브젝트")]
         [SerializeField] private GameObject _resultPanel = null;
 
         [Tooltip("결과 패널 내부의 성공/실패 안내 TextMeshPro 텍스트")]
         [SerializeField] private TMP_Text _resultText = null;
+
+        [Tooltip("결과 패널 내부에 이번 판 획득 재화를 표시할 TextMeshPro 텍스트 (예: +75 StarDust)")]
+        [SerializeField] private TMP_Text _earnedStarDustText = null;
+
+        [Tooltip("결과 패널 내부에 배치된 영구 업그레이드 패널 UI (비워 두면 자식에서 자동 탐색)")]
+        [SerializeField] private UpgradePanelUI _upgradePanel = null;
 
         [Tooltip("스테이지 클리어 시 다음 스테이지로 이동할 [다음 별 도전] 버튼")]
         [SerializeField] private Button _nextStageButton = null;
@@ -55,6 +68,12 @@ namespace StarForger.UI
         [SerializeField] private Button _retryButton = null;
 
         [Header("표시 문구 및 포맷 설정")]
+        [Tooltip("총 보유 StarDust 포맷 문자열 ({0}: 보유 재화)")]
+        [SerializeField] private string _starDustFormat = "StarDust: {0}";
+
+        [Tooltip("이번 판 획득 StarDust 포맷 문자열 ({0}: 획득 재화)")]
+        [SerializeField] private string _earnedStarDustFormat = "+{0} StarDust";
+
         [Tooltip("잔여 운석 수 포맷 문자열 ({0}: 현재 운석 수, {1}: 최대 운석 수)")]
         [SerializeField] private string _ammoTextFormat = "운석: {0} / {1}";
 
@@ -90,6 +109,16 @@ namespace StarForger.UI
                 _targetStar = FindFirstObjectByType<TargetStar>();
             }
 
+            if (_upgradeManager == null)
+            {
+                _upgradeManager = FindFirstObjectByType<UpgradeManager>();
+            }
+
+            if (_upgradePanel == null)
+            {
+                _upgradePanel = GetComponentInChildren<UpgradePanelUI>(true);
+            }
+
             if (_massSlider != null)
             {
                 _massSlider.minValue = 0f;
@@ -110,6 +139,11 @@ namespace StarForger.UI
             if (_targetStar != null)
             {
                 _targetStar.OnMassChanged += HandleMassChanged;
+            }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged += HandleUpgradeDataChanged;
             }
 
             if (_nextStageButton != null)
@@ -137,6 +171,11 @@ namespace StarForger.UI
                 _targetStar.OnMassChanged -= HandleMassChanged;
             }
 
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
+            }
+
             if (_nextStageButton != null)
             {
                 _nextStageButton.onClick.RemoveListener(HandleNextStageButtonClicked);
@@ -155,6 +194,8 @@ namespace StarForger.UI
 
         private void RefreshAllUI()
         {
+            HandleUpgradeDataChanged();
+
             if (_gameManager != null)
             {
                 HandleStageLoaded(_gameManager.CurrentStageData, _gameManager.CurrentStageIndex);
@@ -165,6 +206,14 @@ namespace StarForger.UI
             if (_targetStar != null)
             {
                 HandleMassChanged(_targetStar.CurrentMassScore, _targetStar.TargetMassScore);
+            }
+        }
+
+        private void HandleUpgradeDataChanged()
+        {
+            if (_starDustText != null && _upgradeManager != null)
+            {
+                _starDustText.SetText(_starDustFormat, _upgradeManager.StarDust);
             }
         }
 
@@ -240,9 +289,11 @@ namespace StarForger.UI
                         _nextStageButtonText.SetText(isLastStage ? _restartLoopLabel : _nextStageLabel);
                     }
 
+                    UpdateEarnedStarDustText();
                     SetButtonVisible(_nextStageButton, true);
                     SetButtonVisible(_retryButton, false);
                     _resultPanel.SetActive(true);
+                    _upgradePanel?.RefreshUI();
                     break;
 
                 case GameState.StageFail:
@@ -251,10 +302,20 @@ namespace StarForger.UI
                         _resultText.SetText(_failResultMessage);
                     }
 
+                    UpdateEarnedStarDustText();
                     SetButtonVisible(_nextStageButton, false);
                     SetButtonVisible(_retryButton, true);
                     _resultPanel.SetActive(true);
+                    _upgradePanel?.RefreshUI();
                     break;
+            }
+        }
+
+        private void UpdateEarnedStarDustText()
+        {
+            if (_earnedStarDustText != null && _gameManager != null)
+            {
+                _earnedStarDustText.SetText(_earnedStarDustFormat, _gameManager.LastEarnedStarDust);
             }
         }
 

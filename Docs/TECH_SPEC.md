@@ -31,17 +31,17 @@ Assets/
     │   ├── Archetypes/      # 천체 유형별 공유 외형 프리셋 (StarArchetypeData)
     │   └── Stages/          # 개별 실제 별 스테이지 데이터 (StarStageData)
     ├── Prefabs/
-    │   ├── Core/            # AsteroidProjectile, OrbitingPlanet, TargetStar
+    │   ├── Core/            # AsteroidProjectile, OrbitingPlanet, TestStar
     │   └── UI/              # HUD, 팝업, 도감 슬롯 프리팹
     ├── Scenes/
     │   └── MainGame.unity   # 단일 씬 기반 상태 전환 구조
     └── Scripts/
-        ├── Core/            # GameManager, StageLoader, GravitySimulator, CameraViewportFitter
+        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource
-        ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, SaveSystem
-        ├── Editor/          # AlphaStageGenerator 등 에디터 자동화 도구 (#if UNITY_EDITOR)
-        └── UI/              # HUDController, UpgradePanel, EncyclopediaUI
+        ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool (#if UNITY_EDITOR)
+        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaUI
 ```
 
 ---
@@ -57,3 +57,23 @@ Assets/
    * **공전 행성 구성:** `List<PlanetOrbitConfig>` (`orbitRadius`, `angularSpeed`, `initialAngle`, `gravityStrength`, `influenceRadius`, `planetScale`, `planetColor`)
 4. **`StageDatabase` (`ScriptableObject`):** `List<StarStageData> stages`, 범위 안전 조회 `GetStage(int index)` 및 `TotalStages` 제공.
 5. **`StageLoader` (`StarForger.Core`):** `LoadStage(int stageIndex)` 시 `OrbitingPlanet` 풀 비활성화/재사용(`GravitySource.OnDisable`/`OnEnable` 연동), `TargetStar` + `GravitySource` 설정 적용, `GameManager.InitializeStageGameplay` 호출로 씬을 동적으로 재구성한다.
+
+---
+
+## 4. 로컬 저장 및 영구 업그레이드 설계 (Save & Upgrade Architecture)
+1. **로컬 JSON 저장 (`PlayerSaveData`, `SaveSystem`):**
+   * 저장 경로: `Application.persistentDataPath/starforger_save.json`
+   * 직렬화 엔진: `UnityEngine.JsonUtility` (UTF-8). 파일 부재 또는 손상 시 `PlayerSaveData.Sanitize()`를 거쳐 기본값(`massLevel=1`, `ammoLevel=1`, `multiShotLevel=1`)으로 복구한다.
+   * 저장 항목: `starDust`, `unlockedStageIndex`, `massLevel`, `ammoLevel`, `multiShotLevel`, `List<StageProgressRecord> stageRecords` (`stageNumber`, `isCleared`, `bestUsedAmmo`, `clearCount`).
+2. **업그레이드 매니저 (`UpgradeManager`):**
+   * **질량 강화 (`Mass`):** 기본 `10`, 레벨당 `+5`, 최대 `Lv.20`, 기본 비용 `30`, 비용 배율 `1.35x`.
+   * **보유량 증가 (`Ammo`):** 레벨당 `+1`발, 최대 `Lv.10`, 기본 비용 `50`, 비용 배율 `1.5x`.
+   * **멀티 샷 (`MultiShot`):** 레벨 `1`=1발 ~ 최대 `Lv.5`=5연발, 확산 각도 `6°`, 기본 비용 `100`, 비용 배율 `1.8x`.
+   * 재화 증감·구매·스테이지 기록 갱신 즉시 `SaveSystem.Save`를 호출하고 `OnUpgradeDataChanged`를 발행한다.
+3. **멀티 샷 & 다중 궤적 예측 연동:**
+   * `AsteroidSpawner`: 사전 할당 버퍼로 `N`발을 먼저 모두 풀에서 꺼내 `ActiveProjectileCount == N`을 보장한 뒤 중앙 대칭 각도로 동시 발사한다.
+   * `TrajectoryPredictor`: `Awake()`에서 최대 5개(`UpgradeManager.MaxSupportedMultiShot`)의 `LineRenderer` 및 `Vector3[]` 버퍼를 사전 할당하여 드래그 중 GC 할당 없이 다중 부채꼴 궤적을 렌더링한다.
+4. **보상 루프 (`GameManager` + `UpgradePanelUI`):**
+   * `StageClear`: `50 + (stageIndex + 1) * 25 + CurrentAmmo * 10` StarDust 지급 및 `RecordStageClear` 저장.
+   * `StageFail`: `Max(10, Round((50 + (stageIndex + 1) * 25) * 0.6 * TargetStar.Progress))` 위로 보상 지급.
+   * 결과 패널 내부에 `UpgradePanelUI`를 배치하여 다음 도전 전 즉시 강화 가능.

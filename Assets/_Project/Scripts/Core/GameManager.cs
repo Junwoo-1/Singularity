@@ -26,10 +26,16 @@ namespace StarForger.Core
         [Tooltip("게임 시작 시 최초로 로드할 스테이지 인덱스 (0 = Stage 1)")]
         [SerializeField, Min(0)] private int _initialStageIndex = 0;
 
+        [Tooltip("체크 시 세이브 파일에 기록된 해금 최고 스테이지부터 이어서 시작합니다.")]
+        [SerializeField] private bool _resumeUnlockedStageOnStart = false;
+
         [Tooltip("StageLoader 미사용(단독 테스트) 시 사용할 기본 운석 개수")]
         [SerializeField, Min(1)] private int _startingAmmo = 5;
 
         [Header("핵심 시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
+        [Tooltip("영구 업그레이드 및 StarDust 재화를 관리할 UpgradeManager")]
+        [SerializeField] private UpgradeManager _upgradeManager = null;
+
         [Tooltip("스테이지 데이터와 동적 행성 스폰을 담당할 StageLoader")]
         [SerializeField] private StageLoader _stageLoader = null;
 
@@ -50,6 +56,7 @@ namespace StarForger.Core
         private int _currentStageIndex;
         private int _currentAmmo;
         private int _maxAmmo;
+        private int _lastEarnedStarDust;
 
         /// <summary>현재 스테이지 상태</summary>
         public GameState CurrentState => _currentState;
@@ -71,6 +78,9 @@ namespace StarForger.Core
         /// <summary>현재 스테이지의 최대 제공 운석 수</summary>
         public int MaxAmmo => _maxAmmo;
 
+        /// <summary>직전 판 클리어 또는 실패 시 획득한 StarDust 재화량</summary>
+        public int LastEarnedStarDust => _lastEarnedStarDust;
+
         /// <summary>스테이지가 로드되거나 초기화되었을 때 (스테이지 데이터, 인덱스)를 전달합니다.</summary>
         public event Action<StarStageData, int> OnStageLoaded;
 
@@ -87,8 +97,10 @@ namespace StarForger.Core
             ResolveReferences();
 
             _currentStageIndex = _initialStageIndex;
-            _maxAmmo = _startingAmmo;
+            int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
+            _maxAmmo = _startingAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
         }
 
@@ -132,7 +144,13 @@ namespace StarForger.Core
         {
             if (_stageLoader != null && _stageLoader.HasDatabase)
             {
-                int safeIndex = Mathf.Clamp(_initialStageIndex, 0, _stageLoader.TotalStages - 1);
+                int startIndex = _initialStageIndex;
+                if (_resumeUnlockedStageOnStart && _upgradeManager != null)
+                {
+                    startIndex = Mathf.Max(_initialStageIndex, _upgradeManager.UnlockedStageIndex);
+                }
+
+                int safeIndex = Mathf.Clamp(startIndex, 0, _stageLoader.TotalStages - 1);
                 StartStage(safeIndex);
                 return;
             }
@@ -155,8 +173,12 @@ namespace StarForger.Core
 
             _currentStageIndex = stageIndex;
             _currentStageData = stageData;
-            _maxAmmo = stageData != null ? Mathf.Max(1, stageData.startingAmmo) : _startingAmmo;
+
+            int baseAmmo = stageData != null ? Mathf.Max(1, stageData.startingAmmo) : _startingAmmo;
+            int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
+            _maxAmmo = baseAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
 
             if (_slingshotController != null)
@@ -232,8 +254,10 @@ namespace StarForger.Core
                 }
             }
 
-            _maxAmmo = _startingAmmo;
+            int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
+            _maxAmmo = _startingAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
+            _lastEarnedStarDust = 0;
             _currentState = GameState.Playing;
 
             if (_slingshotController != null)
@@ -247,6 +271,11 @@ namespace StarForger.Core
 
         private void ResolveReferences()
         {
+            if (_upgradeManager == null)
+            {
+                _upgradeManager = FindFirstObjectByType<UpgradeManager>();
+            }
+
             if (_stageLoader == null)
             {
                 _stageLoader = FindFirstObjectByType<StageLoader>();
@@ -296,6 +325,22 @@ namespace StarForger.Core
                 return;
             }
 
+            int stageClearReward = 50 + ((_currentStageIndex + 1) * 25);
+            int remainingAmmoBonus = _currentAmmo * 10;
+            int totalReward = stageClearReward + remainingAmmoBonus;
+            _lastEarnedStarDust = totalReward;
+
+            if (_upgradeManager != null)
+            {
+                int totalStages = _stageLoader != null ? _stageLoader.TotalStages : 1;
+                int nextUnlockedIndex = Mathf.Min(_currentStageIndex + 1, Mathf.Max(0, totalStages - 1));
+                int usedAmmo = Mathf.Max(0, _maxAmmo - _currentAmmo);
+                int stageNumber = _currentStageData != null ? _currentStageData.stageNumber : _currentStageIndex + 1;
+
+                _upgradeManager.RecordStageClear(stageNumber, usedAmmo, nextUnlockedIndex);
+                _upgradeManager.AddStarDust(totalReward);
+            }
+
             TransitionToState(GameState.StageClear);
         }
 
@@ -304,6 +349,16 @@ namespace StarForger.Core
             if (_currentState != GameState.Playing || _currentAmmo > 0)
             {
                 return;
+            }
+
+            float progress = _targetStar != null ? _targetStar.Progress : 0f;
+            int stageBaseReward = 50 + ((_currentStageIndex + 1) * 25);
+            int consolationReward = Mathf.Max(10, Mathf.RoundToInt(stageBaseReward * 0.6f * progress));
+            _lastEarnedStarDust = consolationReward;
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.AddStarDust(consolationReward);
             }
 
             TransitionToState(GameState.StageFail);

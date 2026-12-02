@@ -15,62 +15,80 @@
 | `Assets/_Project/Scripts/Core/GravitySimulator.cs` | `StarForger.Core` | 활성 `GravitySource` 정적 레지스트리 관리, 시간 오프셋(`timeOffset`) 기반 합산 중력 가속도 계산(`CalculateAcceleration`), `step * Time.fixedDeltaTime` 공전 예측이 반영된 반암시적 오일러 기반 GC-Free 궤적 시뮬레이션(`SimulateTrajectory`) 제공 |
 | `Assets/_Project/Scripts/Celestial/GravitySource.cs` | `StarForger.Celestial` | 천체 중력원 컴포넌트. `OnEnable`/`OnDisable` 시 `GravitySimulator` 자동 등록/해제, `Configure(...)` 런타임 수치 주입 및 `OrbitingPlanet` 미래 위치 조회(`GetPositionAtTime`) 지원 |
 | `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` | `StarForger.Gameplay` | New Input System(`Pointer.current`) 기반 상대 좌표 가상 슬링샷 입력 처리 및 이벤트 발행 |
-| `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` | `StarForger.Gameplay` | `SlingshotController` 조준 이벤트를 구독해 `GravitySimulator.SimulateTrajectory` 결과를 `LineRenderer`로 실시간 시각화 |
 | `Assets/_Project/Scripts/Gameplay/AsteroidProjectile.cs` | `StarForger.Gameplay` | `Rigidbody2D`(`gravityScale=0`, `Continuous`) 기반 발사체. `GravitySimulator` 연동 비행, `TargetStar` 흡수 및 `public ReleaseToPool()` 제공 |
-| `Assets/_Project/Scripts/Gameplay/AsteroidSpawner.cs` | `StarForger.Gameplay` | `ObjectPool<AsteroidProjectile>` 기반 스폰/회수, `ClearActiveProjectiles()` 일괄 정리 및 `OnAllProjectilesCleared` 이벤트 제공 |
-| `Assets/_Project/Scripts/Celestial/TargetStar.cs` | `StarForger.Celestial` | 운석 흡수, 진행률 비례 성장 및 펀치 스케일 연출, `Configure(targetMassScore, baseScale, starSprite, tintColor)` 및 `ResetStar()` 제공 |
+| `Assets/_Project/Scripts/Celestial/TargetStar.cs` | `StarForger.Celestial` | 운석 흡수, 진행률 비례 성장 및 펀치 스케일 연출, `Configure(...)` 및 `ResetStar()` 제공 |
 | `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` | `StarForger.Celestial` | `FixedUpdate` 공전 이동, `GetPredictedPosition(timeOffset)` 예측 연동, `Configure(PlanetOrbitConfig)` 동적 초기화, 운석 차단 및 피격 반동(Punch Scale) |
 
-### Phase 2 — Step 1: 확장 가능한 별 스테이지 데이터 구조 및 동적 스테이지 로더 *(방금 완료)*
+### Phase 2 — Step 1: 확장 가능한 별 스테이지 데이터 구조 및 동적 스테이지 로더 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Data/StarEvolutionTier.cs` | `StarForger.Data` | 8단계 천체 유형 열거형 (`Protostar` ~ `NeutronStar`) 정의 |
-| `Assets/_Project/Scripts/Data/StarArchetypeData.cs` | `StarForger.Data` | 천체 유형별 공유 외형·기본 스케일 프리셋(`tier`, `tierDisplayName`, `starSprite`, `starTintColor`, `defaultBaseScale`) ScriptableObject |
+| `Assets/_Project/Scripts/Data/StarArchetypeData.cs` | `StarForger.Data` | 천체 유형별 공유 외형·기본 스케일 프리셋 ScriptableObject |
 | `Assets/_Project/Scripts/Data/StarStageData.cs` | `StarForger.Data` | 실제 별 천문 메타데이터, 밸런스 데이터, `List<PlanetOrbitConfig>`를 보유한 직렬화 호환 스테이지 ScriptableObject |
 | `Assets/_Project/Scripts/Data/StageDatabase.cs` | `StarForger.Data` | `List<StarStageData> stages` 순서 관리, `GetStage(int)` 범위 안전 조회 및 `TotalStages` 제공 |
-| `Assets/_Project/Scripts/Core/StageLoader.cs` | `StarForger.Core` | `StageDatabase`와 `OrbitingPlanet` 프리팹 풀링을 이용해 `LoadStage(int)` 시 행성 활성화/비활성화(`GravitySimulator` 자동 등록/해제), `TargetStar`/`GravitySource` 설정 및 `GameManager` 초기화 수행 |
-| `Assets/_Project/Scripts/Core/GameManager.cs` | `StarForger.Core` | `CurrentStageIndex` / `CurrentStageData` 관리, `StartStage(int)`, `RestartStage()`, `LoadNextStage()`(마지막 스테이지 시 0번 순환), `OnStageLoaded` 이벤트 및 승패 상태 머신 통합 |
-| `Assets/_Project/Scripts/UI/HUDController.cs` | `StarForger.UI` | 상단 스테이지/별 이름(`STAGE N · 별이름`) 및 천체 유형 표시, 잔여 운석/질량 게이지 갱신, `StageClear` 시 `[다음 별 도전]` 버튼 및 `StageFail` 시 `[다시 도전]` 버튼 제어 |
-| `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` | `StarForger.Editor` | 메뉴 `StarForger > Generate Alpha 5 Stages`로 Archetype 에셋, 알파 실제 별 5종(`프록시마 센타우리`~`시리우스 B`), `StageDatabase.asset` 일괄 생성 (`#if UNITY_EDITOR`) |
+| `Assets/_Project/Scripts/Core/StageLoader.cs` | `StarForger.Core` | `StageDatabase`와 `OrbitingPlanet` 프리팹 풀링을 이용해 `LoadStage(int)` 시 행성 활성화/비활성화, `TargetStar`/`GravitySource` 설정 및 `GameManager` 초기화 수행 |
+| `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` | `StarForger.Editor` | 메뉴 `StarForger > Generate Alpha 5 Stages`로 Archetype 에셋, 알파 실제 별 5종, `StageDatabase.asset` 일괄 생성 (`#if UNITY_EDITOR`) |
+
+### Phase 3 — Step 1: 영구 업그레이드, StarDust 보상 루프, JSON 로컬 저장 및 업그레이드 UI *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Data/PlayerSaveData.cs` | `StarForger.Data` | 보유 재화(`starDust`), 해금 스테이지(`unlockedStageIndex`), 업그레이드 레벨(`massLevel`, `ammoLevel`, `multiShotLevel`), 스테이지 클리어 기록(`List<StageProgressRecord> stageRecords`) 직렬화 클래스 |
+| `Assets/_Project/Scripts/Data/SaveSystem.cs` | `StarForger.Data` | `Application.persistentDataPath/starforger_save.json` 경로 `JsonUtility` 저장/로드/삭제 및 손상 시 기본값 복구 유틸리티 |
+| `Assets/_Project/Scripts/Editor/SaveDataEditorTool.cs` | `StarForger.Editor` | 메뉴 `StarForger > Reset Save Data`, `StarForger > Add 1000 Test StarDust` 에디터 도구 (`#if UNITY_EDITOR`, 플레이 중 실시간 반영 지원) |
+| `Assets/_Project/Scripts/Core/UpgradeManager.cs` | `StarForger.Core` | `SaveSystem` 연동 재화 증감, 3종 업그레이드(질량·보유량·멀티샷) 구매/밸런스 계산, 스테이지 클리어 기록 저장 및 `OnUpgradeDataChanged` 이벤트 제공 |
+| `Assets/_Project/Scripts/Gameplay/AsteroidSpawner.cs` | `StarForger.Gameplay` | `UpgradeManager` 연동 멀티 샷 `N`발 풀 선할당(`ActiveProjectileCount == N` 보장) 후 중앙 대칭 각도 동시 발사 및 강화 질량 적용 |
+| `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` | `StarForger.Gameplay` | `Awake()`에서 최대 5개 `LineRenderer`·버퍼를 사전 할당해 멀티 샷 레벨에 맞춰 다중 중력 궤적을 GC 없이 동시 표시 |
+| `Assets/_Project/Scripts/Core/GameManager.cs` | `StarForger.Core` | `BonusAmmoCount` 반영 탄약 설정, `StageClear`/`StageFail` 시 차등 `StarDust` 지급 및 해금 기록 저장, `LastEarnedStarDust` 노출 |
+| `Assets/_Project/Scripts/UI/UpgradePanelUI.cs` | `StarForger.UI` | 질량·보유량·멀티샷 3종 버튼의 레벨(`Lv.1`), 효과(`10 → 15`), 비용 및 버튼 활성화(`interactable`) 실시간 갱신 |
+| `Assets/_Project/Scripts/UI/HUDController.cs` | `StarForger.UI` | 상단 보유 `StarDust` 상시 표시, 결과 패널 내 획득 재화(`+75 StarDust`) 및 `UpgradePanelUI` 연동 |
 
 ---
 
-## 2. `MainGame` 씬 오브젝트 및 데이터 자산 구조
+## 2. 로컬 저장 파일 구조 및 `MainGame` 씬 구성
 
-기준 씬: `Assets/_Project/Scenes/MainGame.unity`
+### 로컬 세이브 파일 구조 (`starforger_save.json`)
+* **저장 경로:** `Application.persistentDataPath/starforger_save.json`
+```json
+{
+  "starDust": 0,
+  "unlockedStageIndex": 0,
+  "massLevel": 1,
+  "ammoLevel": 1,
+  "multiShotLevel": 1,
+  "stageRecords": [
+    {
+      "stageNumber": 1,
+      "isCleared": true,
+      "bestUsedAmmo": 4,
+      "clearCount": 1
+    }
+  ]
+}
+```
 
-### 씬 하이어라키 및 컴포넌트 참조 연결 표
+### `MainGame.unity` 씬 하이어라키 및 컴포넌트 참조 연결 표
 | Hierarchy 경로 | 주요 컴포넌트 | Inspector 설정 및 참조 연결 |
 | :--- | :--- | :--- |
-| **`Main Camera`** (`Tag: MainCamera`, `(0, 0, -10)`) | `Camera`, `AudioListener`, `UniversalAdditionalCameraData`, `CameraViewportFitter` | Clear Flags: Solid Color (`#0B0E1A`), `Orthographic`, `_targetWorldWidth = 6` |
-| **`GameManager`** | `GameManager`, `StageLoader` *(또는 별도 오브젝트)* | `GameManager`: `_initialStageIndex = 0`, `_stageLoader`, `_slingshotController`, `_asteroidSpawner`, `_targetStar`<br>`StageLoader`: `_stageDatabase` → `StageDatabase.asset`, `_planetPrefab` → `OrbitingPlanet.prefab`, `_targetStar` → `TestStar`, `_gameManager` → `GameManager` |
-| **`GameplaySystems`** (`(0, 0, 0)`) | `SlingshotController`, `AsteroidSpawner` | `SlingshotController`: `_launchOrigin` → `LaunchOrigin`, `_mainCamera` → `Main Camera`<br>`AsteroidSpawner`: `_slingshotController` → `GameplaySystems`, `_launchOrigin` → `LaunchOrigin`, `_asteroidPrefab` → `AsteroidProjectile.prefab` |
-| ↳ **`LaunchOrigin`** (`(0, -3.5, 0)`) | `SpriteRenderer` | 발사 기준점 위치 마커 |
-| ↳ **`TrajectoryLine`** (`(0, 0, 0)`) | `LineRenderer`, `TrajectoryPredictor` | `LineRenderer`: `useWorldSpace = true`, `sortingOrder = 10`, Material → `M_TrajectoryLine.mat`<br>`TrajectoryPredictor`: `_slingshotController` → `GameplaySystems`, `_stepCount = 30` |
-| **`TestStar`** (`(0, 1.5, 0)`) | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | 런타임에 `StageLoader`가 `StarStageData` + `StarArchetypeData` 값으로 자동 덮어씀 |
-| **`HUDCanvas`** | `Canvas`, `CanvasScaler`, `GraphicRaycaster`, `HUDController` | `CanvasScaler`: `Scale With Screen Size`, `1080x1920`, `Match = 0.5`<br>`HUDController`: `_gameManager`, `_targetStar`, `_stageTitleText`, `_starTierText`, `_ammoText`, `_massSlider`, `_massScoreText`, `_resultPanel`, `_resultText`, `_nextStageButton`, `_nextStageButtonText`, `_retryButton` 연결 |
-| ↳ **`StageTitleText` / `StarTierText`** | `TextMeshProUGUI` | 상단 스테이지 번호·별 이름 및 천체 유형 표시 |
-| ↳ **`MassGaugeSlider` / `MassScoreText`** | `Slider`, `TextMeshProUGUI` | 별 진화 진행률 바(`Min=0, Max=1, Interactable=false`) 및 점수 |
-| ↳ **`AmmoText`** | `TextMeshProUGUI` | 잔여 운석 텍스트 |
-| ↳ **`ResultPanel`** *(초기 비활성)* | `Image`, `ResultText`, `NextStageButton`, `RetryButton` | 클리어 시 `[다음 별 도전]`, 실패 시 `[다시 도전]` 표시 |
+| **`Main Camera`** | `Camera`, `CameraViewportFitter` | Clear Flags: Solid Color, `Orthographic`, `_targetWorldWidth = 6` |
+| **`GameManager`** | `GameManager` | `_initialStageIndex = 0`, `_upgradeManager`, `_stageLoader`, `_slingshotController`, `_asteroidSpawner`, `_targetStar` |
+| **`StageLoader`** | `StageLoader` | `_stageDatabase` → `StageDatabase.asset`, `_planetPrefab` → `OrbitingPlanet.prefab`, `_targetStar` → `TestStar`, `_gameManager` |
+| **`UpgradeManager`** *(Phase 3-1 추가)* | `UpgradeManager` | 질량(`10`, `+5`, Max `20`, `30`, `1.35x`), 보유량(`+1`, Max `10`, `50`, `1.5x`), 멀티샷(`+1`, Max `5`, `6°`, `100`, `1.8x`) |
+| **`GameplaySystems`** | `SlingshotController`, `AsteroidSpawner` | `AsteroidSpawner`: `_slingshotController`, `_upgradeManager`, `_launchOrigin`, `_asteroidPrefab` |
+| ↳ **`LaunchOrigin`** | `SpriteRenderer` | 발사 기준점 `(0, -3.5, 0)` |
+| ↳ **`TrajectoryLine`** | `LineRenderer`, `TrajectoryPredictor` | `TrajectoryPredictor`: `_slingshotController`, `_upgradeManager`, `_linePrefab`(선택), `_stepCount = 30` |
+| **`TestStar`** | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | `StageLoader`가 스테이지별 데이터·아키타입으로 동적 초기화 |
+| **`HUDCanvas`** | `Canvas`, `CanvasScaler`, `GraphicRaycaster`, `HUDController` | `_gameManager`, `_targetStar`, `_upgradeManager`, `_starDustText`, `_earnedStarDustText`, `_upgradePanel` 연결 |
+| ↳ **`StageTitleText` / `StarTierText` / `StarDustText`** | `TextMeshProUGUI` | 상단 스테이지/별 이름, 천체 유형, 보유 StarDust 상시 표시 |
+| ↳ **`MassGaugeSlider` / `MassScoreText` / `AmmoText`** | `Slider`, `TextMeshProUGUI` | 별 진화 게이지, 질량 점수, 잔여 운석 표시 |
+| ↳ **`ResultPanel`** *(초기 비활성)* | `Image`, `ResultText`, `EarnedStarDustText`, `UpgradePanelUI`, `NextStageButton`, `RetryButton` | 결과 메시지, 이번 판 획득 재화, 3종 업그레이드 버튼 슬롯, 다음/재도전 버튼 |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
-
-### 프로젝트 프리팹 및 데이터 에셋 구성
-* `Assets/_Project/Prefabs/Core/AsteroidProjectile.prefab` — 운석 발사체 프리팹
-* `Assets/_Project/Prefabs/Core/OrbitingPlanet.prefab` — 공전 행성 프리팹 (`StageLoader`가 스테이지별 `PlanetOrbitConfig`로 동적 풀링 스폰)
-* `Assets/_Project/Data/Archetypes/` — `StarArchetypeData` 프리셋 8종 (`Protostar` ~ `NeutronStar`)
-* `Assets/_Project/Data/Stages/` — 알파 실제 별 5종 (`Stage_01_ProximaCentauri` ~ `Stage_05_SiriusB`)
-* `Assets/_Project/Data/StageDatabase.asset` — 스테이지 1~5 순서 목록 데이터베이스
 
 ---
 
 ## 3. 다음 진행 예정 사항 (Next Steps)
 
-### Phase 2 — Step 2: 진화 단계별 시각 효과 및 연출 강화
-* `StarArchetypeData` 기반 커스텀 발광/코로나 머티리얼·셰이더 전환 및 진화 달성 연출
-* 행성 궤도 가이드라인(점선 원형 궤도 표시) 및 CSV/JSON 스테이지 대량 임포트 툴 확장
+### Phase 3 — Step 2: 천체 도감 UI (`EncyclopediaUI`)
+* `StageDatabase`와 `PlayerSaveData.stageRecords`를 연동해 해금된 별의 천문 정보(`catalogId`, `spectralType`, `distanceLightYears`, `encyclopediaDescription`) 및 최소 운석 클리어 기록(`bestUsedAmmo`)을 열람하는 도감 팝업 구현
 
-### Phase 3: 메타 시스템 및 폴리싱
-* 영구 업그레이드(질량 강화, 탄약 증가, 멀티 샷), 로컬 저장(`SaveSystem` JSON)
-* 천체 도감 UI(`EncyclopediaUI`: `StarStageData`의 `catalogId`, `spectralType`, `distanceLightYears`, `encyclopediaDescription` 활용)
-* 타격감(히트스톱, 카메라 쉐이크, 흡수 파티클) 및 BGM/SFX 사운드 추가
+### Phase 3 — Step 3: 진화 연출 및 타격감 폴리싱 (VFX / SFX / Juice)
+* 별 진화 단계별 발광 셰이더/컬러 전환, 흡수 파티클, 카메라 쉐이크, 히트스톱, BGM/SFX 사운드 시스템 추가
