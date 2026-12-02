@@ -40,7 +40,7 @@ Assets/
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool (#if UNITY_EDITOR)
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer (#if UNITY_EDITOR)
         └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI
 ```
 
@@ -55,36 +55,44 @@ Assets/
    * **천문 도감 메타데이터:** `stageNumber`, `starName`, `catalogId`, `spectralType`, `distanceLightYears`, `encyclopediaDescription`
    * **밸런스 데이터:** `archetype`, `targetMassScore`, `startingAmmo`, `starGravityStrength`, `starInfluenceRadius`
    * **공전 행성 구성:** `List<PlanetOrbitConfig>` (`orbitRadius`, `angularSpeed`, `initialAngle`, `gravityStrength`, `influenceRadius`, `planetScale`, `planetColor`)
-4. **`StageDatabase` (`ScriptableObject`):** `List<StarStageData> stages`, 범위 안전 조회 `GetStage(int index)` 및 `TotalStages` 제공.
-5. **`StageLoader` (`StarForger.Core`):** `LoadStage(int stageIndex)` 시 `OrbitingPlanet` 풀 비활성화/재사용(`GravitySource.OnDisable`/`OnEnable` 연동), `TargetStar` + `GravitySource` 설정 적용, `GameManager.InitializeStageGameplay` 호출로 씬을 동적으로 재구성한다.
+4. **`StageDatabase` (`ScriptableObject`):** `List<StarStageData> stages`, 범위 안전 조회 `GetStage(int index)`, `TotalStages`, `ValidStageCount`, `null` 슬롯 자동 우회 탐색(`TryGetValidStageIndex`, `TryGetNextValidStageIndex`, `HasValidStageAfter`) 및 O(1) 인덱스 캐시(`IndexOfStage`, `IndexOfStageNumber`)를 제공한다. 에디터 `OnValidate`에서 `null` 슬롯과 중복 `stageNumber`를 자동 경고한다.
+5. **`StageLoader` (`StarForger.Core`):** `LoadStage(int stageIndex)` 시 `TryGetValidStageIndex`로 안전 인덱스를 확정하고, `OrbitingPlanet` 풀 비활성화/재사용(`GravitySource.OnDisable`/`OnEnable` 연동), `TargetStar` + `GravitySource` 설정 적용, `GameManager.InitializeStageGameplay` 호출로 씬을 동적으로 재구성한다.
+6. **중력 물리·궤적 예측 100% 결정론적 동기화 (`GravitySimulator`, `OrbitingPlanet`, `AsteroidProjectile`, `TrajectoryPredictor`):**
+   * `OrbitingPlanet`에 `[DefaultExecutionOrder(-50)]`, `AsteroidProjectile`에 `[DefaultExecutionOrder(10)]`을 적용해 매 `FixedUpdate`마다 행성이 먼저 `dt`만큼 공전한 뒤 발사체가 중력 가속도를 적용받도록 순서를 고정한다. 이는 `GravitySimulator.SimulateTrajectory`의 `timeOffset = step * Time.fixedDeltaTime` 예측 스텝과 정확히 일치한다.
+   * `TrajectoryPredictor`와 `AsteroidSpawner`는 동일한 `GravitySimulator.RotateVector2` 확산 각도 공식과 `AsteroidSpawner.LaunchPosition` 기준점을 공유한다.
+   * `AsteroidProjectile`은 `RigidbodySleepMode2D.NeverSleep`으로 저속 구간 수면(Sleep)을 방지하며, `GravitySimulator.CalculateAcceleration`은 파괴된 중력원 참조를 지연 정리(Lazy Prune)한다.
 
 ---
 
 ## 4. 로컬 저장 및 영구 업그레이드 설계 (Save & Upgrade Architecture)
 1. **로컬 JSON 저장 (`PlayerSaveData`, `SaveSystem`):**
-   * 저장 경로: `Application.persistentDataPath/starforger_save.json`
-   * 직렬화 엔진: `UnityEngine.JsonUtility` (UTF-8). 파일 부재 또는 손상 시 `PlayerSaveData.Sanitize()`를 거쳐 기본값(`massLevel=1`, `ammoLevel=1`, `multiShotLevel=1`)으로 복구한다.
-   * 저장 항목: `starDust`, `unlockedStageIndex`, `massLevel`, `ammoLevel`, `multiShotLevel`, `List<StageProgressRecord> stageRecords` (`stageNumber`, `isCleared`, `bestUsedAmmo`, `clearCount`). 미클리어 시 `isCleared = false`, `bestUsedAmmo = 0`이며, `Sanitize()`에서 무결성을 보정한다.
+   * 저장 경로: `Application.persistentDataPath/starforger_save.json` (임시 파일 `.tmp` 기록 후 백업 `.bak`과 교체하는 크래시 안전 저장 방식 적용)
+   * 직렬화 엔진: `UnityEngine.JsonUtility` (UTF-8). 주 파일이 누락·손상된 경우 `.bak` 백업 파일에서 자동 복구하며, 모두 실패 시 `PlayerSaveData.Sanitize()`를 거쳐 기본값(`saveVersion=1`, `massLevel=1`, `ammoLevel=1`, `multiShotLevel=1`)으로 복구한다.
+   * 저장 항목: `saveVersion`, `starDust`, `unlockedStageIndex`, `massLevel`, `ammoLevel`, `multiShotLevel`, `List<StageProgressRecord> stageRecords` (`stageNumber`, `isCleared`, `bestUsedAmmo`, `clearCount`). `Sanitize()`는 유효하지 않은 `stageNumber <= 0` 레코드를 제거하고 중복 `stageNumber`를 최선 기록으로 병합한다.
 2. **업그레이드 매니저 (`UpgradeManager`):**
    * **질량 강화 (`Mass`):** 기본 `10`, 레벨당 `+5`, 최대 `Lv.20`, 기본 비용 `30`, 비용 배율 `1.35x`.
    * **보유량 증가 (`Ammo`):** 레벨당 `+1`발, 최대 `Lv.10`, 기본 비용 `50`, 비용 배율 `1.5x`.
    * **멀티 샷 (`MultiShot`):** 레벨 `1`=1발 ~ 최대 `Lv.5`=5연발, 확산 각도 `6°`, 기본 비용 `100`, 비용 배율 `1.8x`.
-   * 재화 증감·구매·스테이지 기록 갱신 즉시 `SaveSystem.Save`를 호출하고 `OnUpgradeDataChanged`를 발행한다.
-   * 스테이지 기록 API: `RecordStageClear(stageIndex, stageNumber, usedAmmo)`, `GetStageRecord(stageNumber)`, `GetUnlockedCount()`, `UnlockAllStages(database)`.
-3. **멀티 샷 & 다중 궤적 예측 연동:**
-   * `AsteroidSpawner`: 사전 할당 버퍼로 `N`발을 먼저 모두 풀에서 꺼내 `ActiveProjectileCount == N`을 보장한 뒤 중앙 대칭 각도로 동시 발사한다.
+   * 내부 `Dictionary<int, int>` 인덱스 캐시와 해금 카운트 캐시를 유지하여 수백 개 스테이지에서도 `GetStageRecord(stageNumber)` 및 `GetUnlockedCount()`를 O(1)로 조회하며, 데이터베이스 기준 수집 수 조회 `GetUnlockedCount(StageDatabase)`를 제공한다.
+   * 재화 증감(`int.MaxValue` 오버플로우 방지)·구매·스테이지 기록 갱신 즉시 `SaveSystem.Save`를 호출하고 `OnUpgradeDataChanged`를 발행한다. `RecordStageClear(stageIndex, stageNumber, usedAmmo, starDustReward)`로 클리어 기록과 보상 지급을 단일 디스크 저장·단일 이벤트로 원자 처리한다.
+3. **발사 제어 및 멀티 샷 상태 머신 정합성 (`GameManager`, `AsteroidSpawner`, `TargetStar`, `SlingshotController`):**
+   * `GameManager`는 `OnEnable` 시 `AsteroidSpawner.SetExternalLaunchControl(true)`로 발사 승인 순서를 단일 제어한다. 1회 발사(멀티 샷 N연발 포함) 시 잔여 탄약(`CurrentAmmo`)은 `1`만 차감되며 `AsteroidSpawner.FireFromSlingshot`으로 N발을 배치(`_isSpawningBatch` 보호) 생성해 모든 발사체가 소멸(`ActiveProjectileCount == 0`)했을 때만 실패를 판정한다.
+   * `TargetStar`는 목표 질량 도달 즉시 `_hasReachedTarget = true`로 중복 흡수를 차단하며, `GameManager.HandleTargetMassReached()`는 상태를 `StageClear`로 즉시 전이하고 `TargetStar.SetAbsorptionEnabled(false)` 및 `AsteroidSpawner.ClearActiveProjectiles()`를 선행 호출해 뒤따르는 멀티 샷 운석의 오흡수·지연 실패 판정을 원천 차단한다.
+   * `SlingshotController`는 `wasPressedThisFrame` 시 사전 할당된 `PointerEventData`와 `List<RaycastResult>`로 UI 위 터치를 GC 없이 차단하며, 앱 포커스 상실/일시정지(`OnApplicationFocus`, `OnApplicationPause`) 시 진행 중인 조준을 자동 취소한다.
    * `TrajectoryPredictor`: `Awake()`에서 최대 5개(`UpgradeManager.MaxSupportedMultiShot`)의 `LineRenderer` 및 `Vector3[]` 버퍼를 사전 할당하여 드래그 중 GC 할당 없이 다중 부채꼴 궤적을 렌더링한다.
 4. **보상 루프 (`GameManager` + `UpgradePanelUI`):**
-   * `GameManager`는 판당 실제 발사 횟수(`_usedShotCount`)를 `SlingshotController.OnLaunched`마다 누적하며, 스테이지 전환/재시작 시 `0`으로 초기화한다.
-   * `StageClear`: `50 + (stageIndex + 1) * 25 + CurrentAmmo * 10` StarDust 지급 및 `RecordStageClear(CurrentStageIndex, stageNumber, _usedShotCount)` 호출(최초 해금 및 `bestUsedAmmo` 최소 기록 갱신).
+   * `GameManager`는 판당 실제 발사 횟수(`_usedShotCount`)를 `SlingshotController.OnLaunched`마다 누적하며, 스테이지 전환/재시작 시 `0`으로 초기화한다. 스테이지 전환(`StartStage`) 시에는 행성·별 재구성 전에 입력 잠금 및 활성 운석 회수를 선행한다.
+   * `StageClear`: `50 + (stageIndex + 1) * 25 + CurrentAmmo * 10` StarDust 지급 및 `RecordStageClear(CurrentStageIndex, stageNumber, _usedShotCount, totalReward)` 원자 호출(최초 해금 및 `bestUsedAmmo` 최소 기록 갱신).
    * `StageFail`: `Max(10, Round((50 + (stageIndex + 1) * 25) * 0.6 * TargetStar.Progress))` 위로 보상 지급.
    * 결과 패널 내부에 `UpgradePanelUI`를 배치하여 다음 도전 전 즉시 강화 가능.
 
 ---
 
 ## 5. 천체 도감 UI 및 모달 입력 잠금 (Star Encyclopedia & Input Lock)
-1. **슬롯 재사용 최적화 (`EncyclopediaSlotUI` + `EncyclopediaPanelUI`):**
-   * `EncyclopediaPanelUI`는 최초 오픈 시 `StageDatabase.TotalStages`만큼 `EncyclopediaSlotUI` 프리팹을 1회만 인스턴스화해 캐싱하며, 재오픈 또는 데이터 변경 시 `Instantiate`/`Destroy` 없이 기존 슬롯의 `Setup(StarStageData, StageProgressRecord, Action)`만 갱신한다.
+1. **수백 개 스테이지 대응 슬롯 재사용 최적화 (`EncyclopediaSlotUI` + `EncyclopediaPanelUI`):**
+   * `EncyclopediaPanelUI`는 최초 오픈 시 `LayoutGroup`/`ContentSizeFitter`를 일시 정지한 상태로 `StageDatabase.TotalStages`만큼 `EncyclopediaSlotUI` 프리팹을 1회 일괄 생성해 초기 레이아웃 재계산 부하를 최소화하며, 재오픈 시 `Instantiate`/`Destroy` 없이 `Setup`만 호출한다.
+   * `EncyclopediaSlotUI`는 정적 공유 `StringBuilder`와 직전 바인딩 상태 캐시(Dirty-Check)를 사용하여 데이터가 변하지 않은 슬롯의 TMP 메시 재빌드 및 `SetActive` 호출을 전면 생략한다.
+   * 슬롯 선택 강조는 이전·신규 인덱스 2개만 토글하는 O(1) 방식으로 처리하며, `StageDatabase.IndexOfStage` O(1) 조회 및 거리(`distanceLightYears`) 무할당 `StringBuilder` 포맷팅을 적용한다.
    * 해금된 별(`isCleared == true`)은 `archetype.starSprite`(미지정 시 기본 스프라이트 유지)와 `starTintColor`, `starName`, 최소 발사 뱃지를 표시한다.
    * 미해금 별(`isCleared == false`)은 실루엣 색상(`#1F1F26`, `(0.12, 0.12, 0.15, 1)`)과 `"???"`로 마스킹한다.
 2. **상세 정보 및 선택 플레이 (`Detail View`):**
@@ -92,5 +100,5 @@ Assets/
    * **[이 별 도전하기]** 클릭 시 도감 창을 닫고 입력 잠금을 해제한 뒤 `GameManager.StartStage(selectedStageIndex)`로 해당 스테이지를 즉시 시작한다.
    * 미해금 별 선택 시 실루엣 이미지와 미발견 안내 문구만 표시하고 도전 버튼을 숨긴다.
 3. **모달 입력 잠금 (`GameManager.SetGameplayInputLocked`):**
-   * `HUDController`의 `[도감]` 버튼으로 `EncyclopediaPanelUI.Open()`을 호출할 때 `GameManager.SetGameplayInputLocked(true)`로 배경 `SlingshotController`의 조준·발사 입력을 차단한다.
+   * `HUDController`의 `[도감]` 버튼으로 `EncyclopediaPanelUI.Open()`을 호출할 때 `GameManager.SetGameplayInputLocked(true)`로 배경 `SlingshotController`의 조준·발사 입력을 차단한다. (`_encyclopediaPanel` 미연결 시 영구 잠금이 발생하지 않도록 방어)
    * 창 닫기 시 `SetGameplayInputLocked(false)`를 호출하되, `GameState.Playing` 및 `CurrentAmmo > 0`인 경우에만 실제 슬링샷 입력이 복구된다.

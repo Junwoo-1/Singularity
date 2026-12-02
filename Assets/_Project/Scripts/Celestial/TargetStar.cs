@@ -30,6 +30,7 @@ namespace StarForger.Celestial
         [Tooltip("팽창된 스케일이 목표 스케일로 부드럽게 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
 
+        private Transform _cachedTransform;
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
         private SpriteRenderer _spriteRenderer;
@@ -39,6 +40,7 @@ namespace StarForger.Celestial
         private float _targetScale;
         private float _currentScale;
         private bool _hasReachedTarget;
+        private bool _isAbsorptionEnabled = true;
         private bool _isInitialized;
 
         /// <summary>현재 누적 질량 점수</summary>
@@ -95,16 +97,31 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
+        /// 운석 흡수 허용 여부를 제어합니다. (스테이지 종료 직후 잔여 발사체의 중복 흡수 차단용)
+        /// </summary>
+        public void SetAbsorptionEnabled(bool isEnabled)
+        {
+            _isAbsorptionEnabled = isEnabled;
+        }
+
+        /// <summary>
         /// 운석을 흡수하여 질량을 누적하고 성장 및 탄성 팽창 연출을 적용합니다.
+        /// 목표 질량에 이미 도달했거나 흡수가 잠겨 있으면 중복 누적 없이 무시합니다.
         /// </summary>
         public void AbsorbAsteroid(float massScore)
         {
-            if (massScore <= 0f)
+            if (massScore <= 0f || _hasReachedTarget || !_isAbsorptionEnabled)
             {
                 return;
             }
 
-            _currentMassScore += massScore;
+            _currentMassScore = Mathf.Min(_currentMassScore + massScore, _targetMassScore);
+            bool reachedTargetNow = _currentMassScore >= _targetMassScore;
+            if (reachedTargetNow)
+            {
+                _hasReachedTarget = true;
+            }
+
             _targetScale = CalculateTargetScale();
 
             if (_punchScaleAmount > 0f)
@@ -116,9 +133,8 @@ namespace StarForger.Celestial
 
             OnMassChanged?.Invoke(_currentMassScore, _targetMassScore);
 
-            if (!_hasReachedTarget && _currentMassScore >= _targetMassScore)
+            if (reachedTargetNow)
             {
-                _hasReachedTarget = true;
                 OnTargetMassReached?.Invoke();
             }
         }
@@ -152,6 +168,11 @@ namespace StarForger.Celestial
 
         private void EnsureComponentsCached()
         {
+            if (_cachedTransform == null)
+            {
+                _cachedTransform = transform;
+            }
+
             if (_gravitySource == null)
             {
                 _gravitySource = GetComponent<GravitySource>();
@@ -176,7 +197,10 @@ namespace StarForger.Celestial
 
         private void InitializeStarState(float targetMass)
         {
+            EnsureComponentsCached();
+
             _isInitialized = true;
+            _isAbsorptionEnabled = true;
             _targetMassScore = Mathf.Max(0.1f, targetMass);
             _currentMassScore = 0f;
             _hasReachedTarget = false;
@@ -193,7 +217,7 @@ namespace StarForger.Celestial
 
         private void ApplyScale(float scale)
         {
-            transform.localScale = Vector3.one * scale;
+            _cachedTransform.localScale = Vector3.one * scale;
         }
 
 #if UNITY_EDITOR

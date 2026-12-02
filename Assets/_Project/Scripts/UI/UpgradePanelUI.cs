@@ -72,14 +72,13 @@ namespace StarForger.UI
 
         private void Awake()
         {
-            if (_upgradeManager == null)
-            {
-                _upgradeManager = FindFirstObjectByType<UpgradeManager>();
-            }
+            ResolveUpgradeManager();
         }
 
         private void OnEnable()
         {
+            ResolveUpgradeManager();
+
             if (_upgradeManager != null)
             {
                 _upgradeManager.OnUpgradeDataChanged += RefreshUI;
@@ -104,9 +103,12 @@ namespace StarForger.UI
             UnregisterButton(_multiShotSlot.button, HandleMultiShotUpgradeClicked);
         }
 
-        private void Start()
+        private void ResolveUpgradeManager()
         {
-            RefreshUI();
+            if (_upgradeManager == null)
+            {
+                _upgradeManager = FindFirstObjectByType<UpgradeManager>();
+            }
         }
 
         /// <summary>

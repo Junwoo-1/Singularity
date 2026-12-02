@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using StarForger.Data;
 using UnityEngine;
 
@@ -58,7 +59,10 @@ namespace StarForger.Core
         [Tooltip("멀티 샷 레벨당 비용 증가 배율")]
         [SerializeField, Min(1f)] private float _multiShotCostMultiplier = 1.8f;
 
+        private readonly Dictionary<int, int> _stageRecordIndexMap = new Dictionary<int, int>(64);
+
         private PlayerSaveData _saveData;
+        private int _cachedUnlockedCount;
         private bool _isLoaded;
 
         /// <summary>재화 또는 업그레이드 레벨이 변경될 때 호출됩니다.</summary>
@@ -194,7 +198,7 @@ namespace StarForger.Core
             }
 
             EnsureLoaded();
-            _saveData.starDust += amount;
+            _saveData.starDust = AddStarDustClamped(_saveData.starDust, amount);
             SaveAndNotify();
         }
 
@@ -293,6 +297,14 @@ namespace StarForger.Core
         /// </summary>
         public void RecordStageClear(int stageIndex, int stageNumber, int usedAmmo)
         {
+            RecordStageClear(stageIndex, stageNumber, usedAmmo, 0);
+        }
+
+        /// <summary>
+        /// 스테이지 클리어 기록과 클리어 보상 StarDust를 원자적으로 한 번에 반영하여 저장·알림합니다.
+        /// </summary>
+        public void RecordStageClear(int stageIndex, int stageNumber, int usedAmmo, int starDustReward)
+        {
             EnsureLoaded();
 
             int nextUnlockedIndex = Mathf.Max(0, stageIndex + 1);
@@ -301,14 +313,23 @@ namespace StarForger.Core
                 _saveData.unlockedStageIndex = nextUnlockedIndex;
             }
 
+            if (starDustReward > 0)
+            {
+                _saveData.starDust = AddStarDustClamped(_saveData.starDust, starDustReward);
+            }
+
             int safeStageNumber = Mathf.Max(1, stageNumber);
             int safeUsedAmmo = Mathf.Max(1, usedAmmo);
-            int recordIndex = FindStageRecordIndex(safeStageNumber);
 
-            if (recordIndex >= 0)
+            if (TryGetStageRecordIndex(safeStageNumber, out int recordIndex))
             {
                 StageProgressRecord record = _saveData.stageRecords[recordIndex];
-                record.isCleared = true;
+                if (!record.isCleared)
+                {
+                    record.isCleared = true;
+                    _cachedUnlockedCount++;
+                }
+
                 record.clearCount++;
                 if (record.bestUsedAmmo <= 0 || safeUsedAmmo < record.bestUsedAmmo)
                 {
@@ -319,6 +340,7 @@ namespace StarForger.Core
             }
             else
             {
+                int newIndex = _saveData.stageRecords.Count;
                 _saveData.stageRecords.Add(new StageProgressRecord
                 {
                     stageNumber = safeStageNumber,
@@ -326,21 +348,22 @@ namespace StarForger.Core
                     bestUsedAmmo = safeUsedAmmo,
                     clearCount = 1
                 });
+                _stageRecordIndexMap[safeStageNumber] = newIndex;
+                _cachedUnlockedCount++;
             }
 
             SaveAndNotify();
         }
 
         /// <summary>
-        /// 특정 스테이지 번호에 해당하는 도감 해금 및 최고 기록을 조회합니다.
+        /// 특정 스테이지 번호에 해당하는 도감 해금 및 최고 기록을 O(1)로 조회합니다.
         /// 기록이 없으면 isCleared = false, bestUsedAmmo = 0인 기본값을 반환합니다.
         /// </summary>
         public StageProgressRecord GetStageRecord(int stageNumber)
         {
             EnsureLoaded();
 
-            int recordIndex = FindStageRecordIndex(stageNumber);
-            if (recordIndex >= 0)
+            if (TryGetStageRecordIndex(stageNumber, out int recordIndex))
             {
                 return _saveData.stageRecords[recordIndex];
             }
@@ -355,16 +378,37 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 현재까지 클리어하여 도감에 해금된 전체 별 개수를 반환합니다.
+        /// 현재까지 클리어하여 도감에 해금된 전체 별 개수를 O(1)로 반환합니다.
         /// </summary>
         public int GetUnlockedCount()
         {
             EnsureLoaded();
+            return _cachedUnlockedCount;
+        }
+
+        /// <summary>
+        /// 전달받은 StageDatabase에 현재 존재하는 스테이지 중 해금된 별 개수를 반환합니다.
+        /// 스테이지 목록이 변경·축소되어도 현재 데이터베이스 기준 정확한 수집 수를 계산합니다.
+        /// </summary>
+        public int GetUnlockedCount(StageDatabase database)
+        {
+            EnsureLoaded();
+            if (database == null || database.stages == null)
+            {
+                return 0;
+            }
 
             int count = 0;
-            for (int i = 0; i < _saveData.stageRecords.Count; i++)
+            for (int i = 0; i < database.stages.Count; i++)
             {
-                if (_saveData.stageRecords[i].isCleared)
+                StarStageData stage = database.stages[i];
+                if (stage == null)
+                {
+                    continue;
+                }
+
+                if (TryGetStageRecordIndex(stage.stageNumber, out int recordIndex)
+                    && _saveData.stageRecords[recordIndex].isCleared)
                 {
                     count++;
                 }
@@ -385,11 +429,12 @@ namespace StarForger.Core
 
             EnsureLoaded();
             ApplyUnlockAllRecords(_saveData, database);
+            RebuildStageRecordCache();
             SaveAndNotify();
         }
 
         /// <summary>
-        /// 세이브 데이터의 stageRecords에 데이터베이스 내 모든 스테이지를 해금 상태로 반영합니다.
+        /// 세이브 데이터의 stageRecords에 데이터베이스 내 모든 스테이지를 해금 상태로 반영합니다. (O(N) 딕셔너리 조회)
         /// </summary>
         public static int ApplyUnlockAllRecords(PlayerSaveData saveData, StageDatabase database)
         {
@@ -399,6 +444,12 @@ namespace StarForger.Core
             }
 
             saveData.Sanitize();
+
+            Dictionary<int, int> indexMap = new Dictionary<int, int>(saveData.stageRecords.Count + database.stages.Count);
+            for (int i = 0; i < saveData.stageRecords.Count; i++)
+            {
+                indexMap[saveData.stageRecords[i].stageNumber] = i;
+            }
 
             int unlockedCount = 0;
             for (int i = 0; i < database.stages.Count; i++)
@@ -411,9 +462,8 @@ namespace StarForger.Core
 
                 int stageNumber = Mathf.Max(1, stage.stageNumber);
                 int sampleBestAmmo = Mathf.Max(1, Mathf.Min(stage.startingAmmo, 3));
-                int existingIndex = FindStageRecordIndex(saveData, stageNumber);
 
-                if (existingIndex >= 0)
+                if (indexMap.TryGetValue(stageNumber, out int existingIndex))
                 {
                     StageProgressRecord record = saveData.stageRecords[existingIndex];
                     record.isCleared = true;
@@ -427,6 +477,7 @@ namespace StarForger.Core
                 }
                 else
                 {
+                    int newIndex = saveData.stageRecords.Count;
                     saveData.stageRecords.Add(new StageProgressRecord
                     {
                         stageNumber = stageNumber,
@@ -434,6 +485,7 @@ namespace StarForger.Core
                         bestUsedAmmo = sampleBestAmmo,
                         clearCount = 1
                     });
+                    indexMap[stageNumber] = newIndex;
                 }
 
                 unlockedCount++;
@@ -448,27 +500,50 @@ namespace StarForger.Core
             return unlockedCount;
         }
 
-        private int FindStageRecordIndex(int stageNumber)
+        private bool TryGetStageRecordIndex(int stageNumber, out int recordIndex)
         {
-            return FindStageRecordIndex(_saveData, stageNumber);
+            if (_saveData.stageRecords.Count != _stageRecordIndexMap.Count)
+            {
+                RebuildStageRecordCache();
+            }
+
+            if (_stageRecordIndexMap.TryGetValue(stageNumber, out recordIndex))
+            {
+                if (recordIndex >= 0
+                    && recordIndex < _saveData.stageRecords.Count
+                    && _saveData.stageRecords[recordIndex].stageNumber == stageNumber)
+                {
+                    return true;
+                }
+
+                // 외부에서 SaveData.stageRecords가 직접 수정된 경우 캐시 재구축 후 재조회
+                RebuildStageRecordCache();
+                return _stageRecordIndexMap.TryGetValue(stageNumber, out recordIndex);
+            }
+
+            recordIndex = -1;
+            return false;
         }
 
-        private static int FindStageRecordIndex(PlayerSaveData saveData, int stageNumber)
+        private void RebuildStageRecordCache()
         {
-            if (saveData == null || saveData.stageRecords == null)
+            _stageRecordIndexMap.Clear();
+            _cachedUnlockedCount = 0;
+
+            if (_saveData == null || _saveData.stageRecords == null)
             {
-                return -1;
+                return;
             }
 
-            for (int i = 0; i < saveData.stageRecords.Count; i++)
+            for (int i = 0; i < _saveData.stageRecords.Count; i++)
             {
-                if (saveData.stageRecords[i].stageNumber == stageNumber)
+                StageProgressRecord record = _saveData.stageRecords[i];
+                _stageRecordIndexMap[record.stageNumber] = i;
+                if (record.isCleared)
                 {
-                    return i;
+                    _cachedUnlockedCount++;
                 }
             }
-
-            return -1;
         }
 
         /// <summary>
@@ -479,6 +554,7 @@ namespace StarForger.Core
             SaveSystem.DeleteSave();
             _saveData = new PlayerSaveData();
             _saveData.Sanitize();
+            RebuildStageRecordCache();
             _isLoaded = true;
             OnUpgradeDataChanged?.Invoke();
         }
@@ -494,7 +570,14 @@ namespace StarForger.Core
             _saveData.massLevel = Mathf.Clamp(_saveData.massLevel, 1, _massMaxLevel);
             _saveData.ammoLevel = Mathf.Clamp(_saveData.ammoLevel, 1, _ammoMaxLevel);
             _saveData.multiShotLevel = Mathf.Clamp(_saveData.multiShotLevel, 1, _multiShotMaxLevel);
+            RebuildStageRecordCache();
             _isLoaded = true;
+        }
+
+        private static int AddStarDustClamped(int current, int delta)
+        {
+            long sum = (long)current + delta;
+            return sum >= int.MaxValue ? int.MaxValue : (int)sum;
         }
 
         private void SaveAndNotify()

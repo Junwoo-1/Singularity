@@ -42,11 +42,17 @@
 | `Assets/_Project/Scripts/UI/UpgradePanelUI.cs` | `StarForger.UI` | 질량·보유량·멀티샷 3종 버튼의 레벨(`Lv.1`), 효과(`10 → 15`), 비용 및 버튼 활성화(`interactable`) 실시간 갱신 |
 | `Assets/_Project/Scripts/UI/HUDController.cs` | `StarForger.UI` | 상단 보유 `StarDust` 상시 표시, 상단 `[도감]` 버튼 ↔ `EncyclopediaPanelUI` 연동, 결과 패널 내 획득 재화 및 `UpgradePanelUI` 연동 |
 
-### Phase 3 — Step 2: 천체 도감 UI, 별 해금/최고 기록 저장 및 도감 스테이지 선택 플레이 *(방금 완료)*
+### Phase 3 — Step 2: 천체 도감 UI, 별 해금/최고 기록 저장 및 도감 스테이지 선택 플레이 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
-| `Assets/_Project/Scripts/UI/EncyclopediaSlotUI.cs` | `StarForger.UI` | 도감 그리드 개별 별 카드 UI. 해금 시 별 아이콘·고유 색상·이름·최고 기록 뱃지 출력, 미해금 시 실루엣(`0.12, 0.12, 0.15`) 및 `"???"` 마스킹 |
-| `Assets/_Project/Scripts/UI/EncyclopediaPanelUI.cs` | `StarForger.UI` | `StageDatabase` 기반 슬롯 1회 생성·캐싱(`Setup` 재사용), 상단 수집률(`천체 도감 (해금 / 전체)`), 상세 패널 천문 메타데이터(`catalogId`, `spectralType`, `distanceLightYears`, `tierDisplayName`, `최소 발사: N회`, 설명) 표시 및 **[이 별 도전하기]** 즉시 플레이 연동 |
+| `Assets/_Project/Scripts/UI/EncyclopediaSlotUI.cs` | `StarForger.UI` | 도감 그리드 개별 별 카드 UI. 정적 공유 `StringBuilder`와 Dirty-Check 캐시로 수백 개 슬롯 재오픈 시 TMP/레이아웃 재빌드를 최소화하며 해금/실루엣 전환 수행 |
+| `Assets/_Project/Scripts/UI/EncyclopediaPanelUI.cs` | `StarForger.UI` | `StageDatabase` 기반 슬롯 1회 일괄 생성(레이아웃 일시 정지 최적화)·캐싱, O(1) 선택 하이라이트 및 인덱스 조회, 무할당 거리 포맷팅, **[이 별 도전하기]** 즉시 플레이 연동 |
+| `Assets/_Project/Scripts/Editor/EncyclopediaUIFixer.cs` | `StarForger.Editor` | 메뉴 `StarForger > Fix & Wire Encyclopedia UI`로 `EncyclopediaSlotUI` 프리팹·`EncyclopediaPanel` 9:16 레이아웃·`ScrollRect`/`GridLayoutGroup` 및 Inspector 참조 일괄 교정 (`#if UNITY_EDITOR`) |
+
+### 전체 코드베이스 정밀 감사 및 안정화 리팩토링 (Phase 1 ~ 3-2 완료) *(방금 완료)*
+* **상태 머신 & 경합 조건 제거:** `GameManager` 단일 발사 제어(`AsteroidSpawner.SetExternalLaunchControl` / `FireFromSlingshot`), `StageClear` 직후 `TargetStar.SetAbsorptionEnabled(false)` + `ClearActiveProjectiles()` 선행으로 멀티 샷 잔여 운석의 중복 흡수·지연 실패 판정 차단, `StageClear` 기록/보상 단일 디스크 저장 원자화, `SlingshotController` 무할당 UI 클릭 관통 방지 및 앱 포커스 상실 시 조준 자동 취소.
+* **다중 중력 & 궤적 예측 100% 동기화:** `OrbitingPlanet`(`[DefaultExecutionOrder(-50)]`) ↔ `AsteroidProjectile`(`[DefaultExecutionOrder(10)]`) 실행 순서 고정, `GravitySimulator.RotateVector2` 단일화 및 `TrajectoryPredictor` ↔ `AsteroidSpawner.LaunchPosition` 기준점 동기화, `AsteroidProjectile` `NeverSleep` 및 `TrailRenderer` 풀 초기화 대비, `GravitySimulator` 파괴된 중력원 지연 정리.
+* **모바일 GC 최적화 & 300+ 스테이지 확장성:** 핫 패스 `Transform` 캐싱(`GravitySource`, `OrbitingPlanet`, `TargetStar`, `AsteroidProjectile`, `SlingshotController`), `CameraViewportFitter` 런타임 해상도 변화 대응, `SaveSystem` `.tmp`/`.bak` 크래시 안전 저장 및 자동 복구, `PlayerSaveData` `saveVersion` 및 중복 레코드 병합, `StageDatabase`/`UpgradeManager`/`EncyclopediaPanelUI` O(1) 조회·O(1) 선택 하이라이트·슬롯 Dirty-Check 적용.
 
 ---
 
@@ -56,6 +62,7 @@
 * **저장 경로:** `Application.persistentDataPath/starforger_save.json`
 ```json
 {
+  "saveVersion": 1,
   "starDust": 0,
   "unlockedStageIndex": 0,
   "massLevel": 1,

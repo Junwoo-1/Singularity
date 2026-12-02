@@ -37,11 +37,31 @@ namespace StarForger.Core
         /// <summary>등록된 전체 스테이지 수</summary>
         public int TotalStages => _stageDatabase != null ? _stageDatabase.TotalStages : 0;
 
-        /// <summary>유효한 StageDatabase가 연결되어 있는지 여부</summary>
-        public bool HasDatabase => _stageDatabase != null && _stageDatabase.TotalStages > 0;
+        /// <summary>유효한 StageDatabase가 연결되어 있는지 여부 (null 제외 1개 이상)</summary>
+        public bool HasDatabase => _stageDatabase != null && _stageDatabase.ValidStageCount > 0;
 
         /// <summary>현재 스테이지에 활성화되어 공전 중인 행성 목록 (읽기 전용)</summary>
         public IReadOnlyList<OrbitingPlanet> ActivePlanets => _activePlanets;
+
+        /// <summary>요청한 인덱스에 가장 가까운 유효 스테이지 인덱스를 반환합니다.</summary>
+        public bool TryGetValidStageIndex(int requestedIndex, out int validIndex)
+        {
+            validIndex = -1;
+            return _stageDatabase != null && _stageDatabase.TryGetValidStageIndex(requestedIndex, out validIndex);
+        }
+
+        /// <summary>현재 인덱스 이후의 다음 유효 스테이지 인덱스를 반환합니다. (끝이면 처음으로 순환)</summary>
+        public bool TryGetNextValidStageIndex(int currentIndex, out int nextValidIndex)
+        {
+            nextValidIndex = -1;
+            return _stageDatabase != null && _stageDatabase.TryGetNextValidStageIndex(currentIndex, out nextValidIndex);
+        }
+
+        /// <summary>현재 인덱스 뒤에 유효한 스테이지가 남아 있는지 여부를 반환합니다.</summary>
+        public bool HasValidStageAfter(int currentIndex)
+        {
+            return _stageDatabase != null && _stageDatabase.HasValidStageAfter(currentIndex);
+        }
 
         private void Awake()
         {
@@ -61,10 +81,16 @@ namespace StarForger.Core
                 return false;
             }
 
-            StarStageData stageData = _stageDatabase.GetStage(stageIndex);
+            if (!_stageDatabase.TryGetValidStageIndex(stageIndex, out int resolvedIndex))
+            {
+                Debug.LogError($"[{nameof(StageLoader)}] 로드할 수 있는 유효한 스테이지가 없습니다. 요청 인덱스: {stageIndex}", this);
+                return false;
+            }
+
+            StarStageData stageData = _stageDatabase.GetStage(resolvedIndex);
             if (stageData == null)
             {
-                Debug.LogError($"[{nameof(StageLoader)}] 유효하지 않은 스테이지 인덱스입니다: {stageIndex}", this);
+                Debug.LogError($"[{nameof(StageLoader)}] 유효하지 않은 스테이지 인덱스입니다: {resolvedIndex}", this);
                 return false;
             }
 
@@ -80,7 +106,7 @@ namespace StarForger.Core
             // GameManager 탄약 및 상태 초기화
             if (_gameManager != null)
             {
-                _gameManager.InitializeStageGameplay(stageIndex, stageData);
+                _gameManager.InitializeStageGameplay(resolvedIndex, stageData);
             }
 
             return true;

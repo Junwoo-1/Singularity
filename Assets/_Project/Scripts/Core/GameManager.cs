@@ -69,10 +69,10 @@ namespace StarForger.Core
         /// <summary>현재 로드된 스테이지 데이터 (StageLoader 미사용 시 null)</summary>
         public StarStageData CurrentStageData => _currentStageData;
 
-        /// <summary>현재 스테이지가 데이터베이스의 마지막 스테이지인지 여부</summary>
+        /// <summary>현재 스테이지가 데이터베이스의 마지막 유효 스테이지인지 여부</summary>
         public bool IsLastStage => _stageLoader != null
-            && _stageLoader.TotalStages > 0
-            && _currentStageIndex >= _stageLoader.TotalStages - 1;
+            && _stageLoader.HasDatabase
+            && !_stageLoader.HasValidStageAfter(_currentStageIndex);
 
         /// <summary>현재 남아 있는 발사 가능 운석 수</summary>
         public int CurrentAmmo => _currentAmmo;
@@ -127,6 +127,7 @@ namespace StarForger.Core
 
             if (_asteroidSpawner != null)
             {
+                _asteroidSpawner.SetExternalLaunchControl(true);
                 _asteroidSpawner.OnAllProjectilesCleared += HandleAllProjectilesCleared;
             }
         }
@@ -146,6 +147,7 @@ namespace StarForger.Core
             if (_asteroidSpawner != null)
             {
                 _asteroidSpawner.OnAllProjectilesCleared -= HandleAllProjectilesCleared;
+                _asteroidSpawner.SetExternalLaunchControl(false);
             }
         }
 
@@ -159,9 +161,11 @@ namespace StarForger.Core
                     startIndex = Mathf.Max(_initialStageIndex, _upgradeManager.UnlockedStageIndex);
                 }
 
-                int safeIndex = Mathf.Clamp(startIndex, 0, _stageLoader.TotalStages - 1);
-                StartStage(safeIndex);
-                return;
+                if (_stageLoader.TryGetValidStageIndex(startIndex, out int safeIndex))
+                {
+                    StartStage(safeIndex);
+                    return;
+                }
             }
 
             RefreshSlingshotInputState();
@@ -197,16 +201,26 @@ namespace StarForger.Core
 
         /// <summary>
         /// 지정한 인덱스의 스테이지를 로드해 플레이를 시작합니다.
+        /// 스테이지 재구성 전 잔여 발사체 회수 및 조준 취소를 선행하여 전환 중 오충돌을 차단합니다.
         /// </summary>
         public void StartStage(int index)
         {
-            if (_stageLoader != null && _stageLoader.HasDatabase)
+            if (_slingshotController != null)
             {
-                int safeIndex = Mathf.Clamp(index, 0, _stageLoader.TotalStages - 1);
-                if (_stageLoader.LoadStage(safeIndex))
-                {
-                    return;
-                }
+                _slingshotController.InputEnabled = false;
+            }
+
+            if (_asteroidSpawner != null)
+            {
+                _asteroidSpawner.ClearActiveProjectiles();
+            }
+
+            if (_stageLoader != null
+                && _stageLoader.HasDatabase
+                && _stageLoader.TryGetValidStageIndex(index, out int safeIndex)
+                && _stageLoader.LoadStage(safeIndex))
+            {
+                return;
             }
 
             ResetFallbackSceneState();
@@ -231,17 +245,18 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 다음 스테이지를 로드합니다. 마지막 스테이지인 경우 첫 번째 스테이지(인덱스 0)로 순환합니다.
+        /// 다음 유효 스테이지를 로드합니다. 마지막 스테이지인 경우 첫 번째 유효 스테이지로 순환합니다.
         /// </summary>
         public void LoadNextStage()
         {
-            if (_stageLoader == null || !_stageLoader.HasDatabase)
+            if (_stageLoader == null
+                || !_stageLoader.HasDatabase
+                || !_stageLoader.TryGetNextValidStageIndex(_currentStageIndex, out int nextIndex))
             {
                 RestartStage();
                 return;
             }
 
-            int nextIndex = (_currentStageIndex + 1) % _stageLoader.TotalStages;
             StartStage(nextIndex);
         }
 
@@ -314,13 +329,14 @@ namespace StarForger.Core
             }
         }
 
-        private void HandleLaunched(Vector2 _)
+        private void HandleLaunched(Vector2 launchVelocity)
         {
-            if (_currentState != GameState.Playing || _currentAmmo <= 0)
+            if (_currentState != GameState.Playing || _currentAmmo <= 0 || _isGameplayInputLocked)
             {
                 return;
             }
 
+            // 멀티 샷(N연발) 1회 발사 시 잔여 운석은 항상 1만 차감
             _currentAmmo--;
             _usedShotCount++;
             OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
@@ -328,6 +344,18 @@ namespace StarForger.Core
             if (_currentAmmo <= 0)
             {
                 RefreshSlingshotInputState();
+            }
+
+            int spawnedCount = _asteroidSpawner != null
+                ? _asteroidSpawner.FireFromSlingshot(launchVelocity)
+                : 0;
+
+            // 스폰 실패 또는 프리팹 누락으로 발사체가 0개인 상태로 탄약이 고갈된 경우 소프트락 방지
+            if (_currentState == GameState.Playing
+                && _currentAmmo <= 0
+                && (_asteroidSpawner == null || (_asteroidSpawner.ActiveProjectileCount == 0 && spawnedCount == 0)))
+            {
+                HandleAllProjectilesCleared();
             }
         }
 
@@ -338,6 +366,20 @@ namespace StarForger.Core
                 return;
             }
 
+            // 상태 전이 및 잔여 발사체 회수를 먼저 확정해 뒤따르는 멀티 샷 운석의 중복 흡수·실패 판정을 원천 차단
+            _currentState = GameState.StageClear;
+            RefreshSlingshotInputState();
+
+            if (_targetStar != null)
+            {
+                _targetStar.SetAbsorptionEnabled(false);
+            }
+
+            if (_asteroidSpawner != null)
+            {
+                _asteroidSpawner.ClearActiveProjectiles();
+            }
+
             int stageClearReward = 50 + ((_currentStageIndex + 1) * 25);
             int remainingAmmoBonus = _currentAmmo * 10;
             int totalReward = stageClearReward + remainingAmmoBonus;
@@ -346,19 +388,27 @@ namespace StarForger.Core
             if (_upgradeManager != null)
             {
                 int stageNumber = _currentStageData != null ? _currentStageData.stageNumber : _currentStageIndex + 1;
-
-                _upgradeManager.RecordStageClear(_currentStageIndex, stageNumber, _usedShotCount);
-                _upgradeManager.AddStarDust(totalReward);
+                _upgradeManager.RecordStageClear(_currentStageIndex, stageNumber, _usedShotCount, totalReward);
             }
 
-            TransitionToState(GameState.StageClear);
+            OnGameStateChanged?.Invoke(_currentState);
         }
 
         private void HandleAllProjectilesCleared()
         {
-            if (_currentState != GameState.Playing || _currentAmmo > 0)
+            if (_currentState != GameState.Playing
+                || _currentAmmo > 0
+                || (_targetStar != null && _targetStar.HasReachedTarget))
             {
                 return;
+            }
+
+            _currentState = GameState.StageFail;
+            RefreshSlingshotInputState();
+
+            if (_targetStar != null)
+            {
+                _targetStar.SetAbsorptionEnabled(false);
             }
 
             float progress = _targetStar != null ? _targetStar.Progress : 0f;
@@ -371,13 +421,6 @@ namespace StarForger.Core
                 _upgradeManager.AddStarDust(consolationReward);
             }
 
-            TransitionToState(GameState.StageFail);
-        }
-
-        private void TransitionToState(GameState newState)
-        {
-            _currentState = newState;
-            RefreshSlingshotInputState();
             OnGameStateChanged?.Invoke(_currentState);
         }
 

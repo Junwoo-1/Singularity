@@ -328,8 +328,17 @@ namespace StarForger.UI
                     UpdateEarnedStarDustText();
                     SetButtonVisible(_nextStageButton, true);
                     SetButtonVisible(_retryButton, false);
-                    _resultPanel.SetActive(true);
-                    _upgradePanel?.RefreshUI();
+
+                    bool upgradePanelWasActiveOnClear = _upgradePanel != null && _upgradePanel.isActiveAndEnabled;
+                    if (!_resultPanel.activeSelf)
+                    {
+                        _resultPanel.SetActive(true);
+                    }
+
+                    if (upgradePanelWasActiveOnClear)
+                    {
+                        _upgradePanel.RefreshUI();
+                    }
                     break;
 
                 case GameState.StageFail:
@@ -341,8 +350,17 @@ namespace StarForger.UI
                     UpdateEarnedStarDustText();
                     SetButtonVisible(_nextStageButton, false);
                     SetButtonVisible(_retryButton, true);
-                    _resultPanel.SetActive(true);
-                    _upgradePanel?.RefreshUI();
+
+                    bool upgradePanelWasActiveOnFail = _upgradePanel != null && _upgradePanel.isActiveAndEnabled;
+                    if (!_resultPanel.activeSelf)
+                    {
+                        _resultPanel.SetActive(true);
+                    }
+
+                    if (upgradePanelWasActiveOnFail)
+                    {
+                        _upgradePanel.RefreshUI();
+                    }
                     break;
             }
         }
@@ -373,15 +391,13 @@ namespace StarForger.UI
 
         private void HandleEncyclopediaButtonClicked()
         {
-            if (_encyclopediaPanel != null)
+            if (_encyclopediaPanel == null)
             {
-                _encyclopediaPanel.Open();
+                Debug.LogWarning($"[{nameof(HUDController)}] _encyclopediaPanel이 연결되지 않아 천체 도감을 열 수 없습니다.", this);
+                return;
             }
 
-            if (_gameManager != null)
-            {
-                _gameManager.SetGameplayInputLocked(true);
-            }
+            _encyclopediaPanel.Open();
         }
 
         private void HandleEncyclopediaClosed()

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace StarForger.Gameplay
@@ -27,6 +29,12 @@ namespace StarForger.Gameplay
         [Tooltip("비워 두면 Awake에서 Camera.main을 자동으로 캐싱합니다.")]
         [SerializeField] private Camera _mainCamera;
 
+        private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
+
+        private Transform _cachedTransform;
+        private Transform _cameraTransform;
+        private PointerEventData _pointerEventData;
+        private EventSystem _cachedEventSystem;
         private bool _inputEnabled = true;
         private bool _isAiming;
         private bool _hasValidDrag;
@@ -49,9 +57,25 @@ namespace StarForger.Gameplay
         public Transform LaunchOrigin => _launchOrigin;
 
         /// <summary>발사 시작 2D 월드 좌표 (_launchOrigin 미지정 시 현재 오브젝트 위치 사용)</summary>
-        public Vector2 LaunchPosition => _launchOrigin != null
-            ? (Vector2)_launchOrigin.position
-            : (Vector2)transform.position;
+        public Vector2 LaunchPosition
+        {
+            get
+            {
+                if (_launchOrigin != null)
+                {
+                    Vector3 originPos = _launchOrigin.position;
+                    return new Vector2(originPos.x, originPos.y);
+                }
+
+                if (_cachedTransform == null)
+                {
+                    _cachedTransform = transform;
+                }
+
+                Vector3 selfPos = _cachedTransform.position;
+                return new Vector2(selfPos.x, selfPos.y);
+            }
+        }
 
         /// <summary>현재 조준 드래그 중인지 여부</summary>
         public bool IsAiming => _isAiming;
@@ -77,12 +101,18 @@ namespace StarForger.Gameplay
 
         private void Awake()
         {
+            _cachedTransform = transform;
+
             if (_mainCamera == null)
             {
                 _mainCamera = Camera.main;
             }
 
-            if (_mainCamera == null)
+            if (_mainCamera != null)
+            {
+                _cameraTransform = _mainCamera.transform;
+            }
+            else
             {
                 Debug.LogError($"[{nameof(SlingshotController)}] 메인 카메라를 찾을 수 없습니다. MainCamera 태그 또는 _mainCamera 필드를 확인하세요.", this);
             }
@@ -96,6 +126,22 @@ namespace StarForger.Gameplay
         private void OnDisable()
         {
             if (_isAiming)
+            {
+                CancelAim();
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus && _isAiming)
+            {
+                CancelAim();
+            }
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && _isAiming)
             {
                 CancelAim();
             }
@@ -124,6 +170,12 @@ namespace StarForger.Gameplay
             {
                 if (pointer.press.wasPressedThisFrame)
                 {
+                    // HUD 버튼(도감 등) 위에서의 터치 시작은 슬링샷 조준으로 처리하지 않음
+                    if (IsPointerOverUI(pointerScreenPos))
+                    {
+                        return;
+                    }
+
                     BeginAim(pointerScreenPos);
                     UpdateAim(pointerScreenPos);
 
@@ -204,9 +256,38 @@ namespace StarForger.Gameplay
             OnAimCancelled?.Invoke();
         }
 
+        private bool IsPointerOverUI(Vector2 screenPosition)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+            {
+                return false;
+            }
+
+            if (_pointerEventData == null || _cachedEventSystem != eventSystem)
+            {
+                _cachedEventSystem = eventSystem;
+                _pointerEventData = new PointerEventData(eventSystem);
+            }
+
+            _pointerEventData.Reset();
+            _pointerEventData.position = screenPosition;
+            _uiRaycastResults.Clear();
+            eventSystem.RaycastAll(_pointerEventData, _uiRaycastResults);
+
+            bool hasUIHit = _uiRaycastResults.Count > 0;
+            _uiRaycastResults.Clear();
+            return hasUIHit;
+        }
+
         private Vector2 ScreenToWorld2D(Vector2 screenPosition)
         {
-            float planeDistance = Mathf.Abs(_mainCamera.transform.position.z);
+            if (_cameraTransform == null)
+            {
+                _cameraTransform = _mainCamera.transform;
+            }
+
+            float planeDistance = Mathf.Abs(_cameraTransform.position.z);
             Vector3 screenPoint = new Vector3(screenPosition.x, screenPosition.y, planeDistance);
             Vector3 worldPoint = _mainCamera.ScreenToWorldPoint(screenPoint);
             return new Vector2(worldPoint.x, worldPoint.y);

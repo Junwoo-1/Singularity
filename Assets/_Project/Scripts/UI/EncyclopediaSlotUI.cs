@@ -45,12 +45,19 @@ namespace StarForger.UI
         [Tooltip("최고 기록 뱃지 포맷 문자열 ({0}: 최소 사용 운석 수)")]
         [SerializeField] private string _bestRecordFormat = "최소 {0}발";
 
-        private readonly StringBuilder _numberBuilder = new StringBuilder(16);
+        private static readonly StringBuilder s_numberBuilder = new StringBuilder(16);
 
         private StarStageData _stageData;
         private StageProgressRecord _record;
         private Action<StarStageData, StageProgressRecord> _onClicked;
         private Sprite _defaultStarSprite;
+        private StarStageData _cachedStageData;
+        private StarArchetypeData _cachedArchetype;
+        private string _cachedStarName;
+        private int _cachedStageNumber;
+        private int _cachedBestUsedAmmo;
+        private bool _cachedIsCleared;
+        private bool _hasBoundVisualState;
         private bool _hasCachedDefaultSprite;
         private bool _isClickListenerRegistered;
 
@@ -90,41 +97,63 @@ namespace StarForger.UI
                 return;
             }
 
+            // 수백 개 슬롯 재오픈 시 변경이 없는 슬롯의 TMP 메시 재빌드 및 레이아웃 갱신을 생략
+            if (_hasBoundVisualState
+                && ReferenceEquals(_cachedStageData, data)
+                && _cachedStageNumber == data.stageNumber
+                && ReferenceEquals(_cachedArchetype, data.archetype)
+                && string.Equals(_cachedStarName, data.starName, StringComparison.Ordinal)
+                && _cachedIsCleared == record.isCleared
+                && _cachedBestUsedAmmo == record.bestUsedAmmo)
+            {
+                return;
+            }
+
+            _cachedStageData = data;
+            _cachedStageNumber = data.stageNumber;
+            _cachedArchetype = data.archetype;
+            _cachedStarName = data.starName;
+            _cachedIsCleared = record.isCleared;
+            _cachedBestUsedAmmo = record.bestUsedAmmo;
+            _hasBoundVisualState = true;
+
             if (_starIcon != null)
             {
                 Sprite targetSprite = data.archetype != null && data.archetype.starSprite != null
                     ? data.archetype.starSprite
                     : _defaultStarSprite;
-                _starIcon.sprite = targetSprite;
-
-                if (record.isCleared)
+                if (_starIcon.sprite != targetSprite)
                 {
-                    Color unlockedColor = data.archetype != null && data.archetype.starTintColor.a > 0f
-                        ? data.archetype.starTintColor
-                        : Color.white;
-                    _starIcon.color = unlockedColor;
+                    _starIcon.sprite = targetSprite;
                 }
-                else
+
+                Color targetColor = record.isCleared
+                    ? (data.archetype != null && data.archetype.starTintColor.a > 0f
+                        ? data.archetype.starTintColor
+                        : Color.white)
+                    : _lockedSilhouetteColor;
+
+                if (_starIcon.color != targetColor)
                 {
-                    _starIcon.color = _lockedSilhouetteColor;
+                    _starIcon.color = targetColor;
                 }
             }
 
             if (_numberText != null)
             {
                 int stageNumber = Mathf.Max(0, data.stageNumber);
-                _numberBuilder.Clear();
-                _numberBuilder.Append("No.");
+                s_numberBuilder.Clear();
+                s_numberBuilder.Append("No.");
                 if (stageNumber < 100)
                 {
-                    _numberBuilder.Append('0');
+                    s_numberBuilder.Append('0');
                 }
                 if (stageNumber < 10)
                 {
-                    _numberBuilder.Append('0');
+                    s_numberBuilder.Append('0');
                 }
-                _numberBuilder.Append(stageNumber);
-                _numberText.SetText(_numberBuilder);
+                s_numberBuilder.Append(stageNumber);
+                _numberText.SetText(s_numberBuilder);
             }
 
             if (_nameText != null)
@@ -173,7 +202,7 @@ namespace StarForger.UI
         {
             bool hasBestRecord = record.isCleared && record.bestUsedAmmo > 0;
 
-            if (_bestRecordBadge != null)
+            if (_bestRecordBadge != null && _bestRecordBadge.activeSelf != hasBestRecord)
             {
                 _bestRecordBadge.SetActive(hasBestRecord);
             }

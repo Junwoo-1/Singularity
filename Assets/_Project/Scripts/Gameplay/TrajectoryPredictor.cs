@@ -28,6 +28,7 @@ namespace StarForger.Gameplay
         [Tooltip("2D 씬에서 예측선이 렌더링될 Z 좌표")]
         [SerializeField] private float _lineZPosition = 0f;
 
+        private AsteroidSpawner _asteroidSpawner;
         private LineRenderer[] _lineRenderers;
         private Vector3[][] _trajectoryBuffers;
 
@@ -77,6 +78,15 @@ namespace StarForger.Gameplay
             if (_upgradeManager == null)
             {
                 _upgradeManager = FindFirstObjectByType<UpgradeManager>();
+            }
+
+            if (_asteroidSpawner == null)
+            {
+                _asteroidSpawner = GetComponent<AsteroidSpawner>();
+                if (_asteroidSpawner == null)
+                {
+                    _asteroidSpawner = FindFirstObjectByType<AsteroidSpawner>();
+                }
             }
 
             if (_slingshotController == null)
@@ -144,13 +154,15 @@ namespace StarForger.Gameplay
                 ? Mathf.Clamp(_upgradeManager.CurrentProjectileCount, 1, _lineRenderers.Length)
                 : 1;
             float spreadAngleStep = _upgradeManager != null ? _upgradeManager.SpreadAngleStep : 0f;
-            Vector2 launchOrigin = _slingshotController.LaunchPosition;
+            Vector2 launchOrigin = _asteroidSpawner != null
+                ? _asteroidSpawner.LaunchPosition
+                : _slingshotController.LaunchPosition;
             float halfSpan = (projectileCount - 1) * 0.5f;
 
             for (int i = 0; i < projectileCount; i++)
             {
                 float angleOffset = (i - halfSpan) * spreadAngleStep;
-                Vector2 branchVelocity = RotateVector2(launchVelocity, angleOffset);
+                Vector2 branchVelocity = GravitySimulator.RotateVector2(launchVelocity, angleOffset);
                 Vector3[] buffer = _trajectoryBuffers[i];
                 LineRenderer line = _lineRenderers[i];
 
@@ -219,21 +231,6 @@ namespace StarForger.Gameplay
             }
         }
 
-        private static Vector2 RotateVector2(Vector2 vector, float angleDegrees)
-        {
-            if (Mathf.Approximately(angleDegrees, 0f))
-            {
-                return vector;
-            }
-
-            float radians = angleDegrees * Mathf.Deg2Rad;
-            float cos = Mathf.Cos(radians);
-            float sin = Mathf.Sin(radians);
-            return new Vector2(
-                vector.x * cos - vector.y * sin,
-                vector.x * sin + vector.y * cos);
-        }
-
         private static void CopyLineRendererSettings(LineRenderer source, LineRenderer target)
         {
             target.sharedMaterial = source.sharedMaterial;
@@ -250,6 +247,7 @@ namespace StarForger.Gameplay
             target.sortingLayerID = source.sortingLayerID;
             target.sortingOrder = source.sortingOrder;
             target.maskInteraction = source.maskInteraction;
+            target.loop = source.loop;
             target.useWorldSpace = true;
         }
 

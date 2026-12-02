@@ -9,6 +9,7 @@ namespace StarForger.Gameplay
     /// 슬링샷으로 발사되어 다중 천체의 중력장(GravitySimulator)에 따라 비행하고,
     /// 중심 별 충돌 또는 수명/영역 초과 시 오브젝트 풀로 반환되는 운석 발사체입니다.
     /// </summary>
+    [DefaultExecutionOrder(10)]
     [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D))]
     public class AsteroidProjectile : MonoBehaviour
     {
@@ -32,11 +33,14 @@ namespace StarForger.Gameplay
         [Tooltip("별에 흡수될 때 전달되는 기본 질량 점수 (스폰 시 덮어씌워짐)")]
         [SerializeField, Min(0.1f)] private float _massScore = 10f;
 
+        private Transform _cachedTransform;
         private Rigidbody2D _rb;
+        private TrailRenderer _trailRenderer;
         private IObjectPool<AsteroidProjectile> _pool;
         private float _elapsedLifetime;
         private float _outOfBoundsSqrRadius;
         private bool _isReleased = true;
+        private bool _isInitialized;
 
         /// <summary>현재 운석이 지닌 질량 점수</summary>
         public float MassScore => _massScore;
@@ -46,9 +50,7 @@ namespace StarForger.Gameplay
 
         private void Awake()
         {
-            _rb = GetComponent<Rigidbody2D>();
-            ConfigureRigidbody();
-            CacheSquaredBounds();
+            EnsureInitialized();
         }
 
         private void FixedUpdate()
@@ -91,12 +93,12 @@ namespace StarForger.Gameplay
             }
 
             float targetAngle = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg + _rotationOffsetDegrees;
-            float currentAngle = transform.eulerAngles.z;
+            float currentAngle = _cachedTransform.eulerAngles.z;
             float nextAngle = _rotationLerpSpeed > 0f
                 ? Mathf.LerpAngle(currentAngle, targetAngle, 1f - Mathf.Exp(-_rotationLerpSpeed * Time.deltaTime))
                 : targetAngle;
 
-            transform.rotation = Quaternion.Euler(0f, 0f, nextAngle);
+            _cachedTransform.rotation = Quaternion.Euler(0f, 0f, nextAngle);
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -126,19 +128,21 @@ namespace StarForger.Gameplay
         /// </summary>
         public void Launch(Vector2 spawnPosition, Vector2 initialVelocity, float massScore)
         {
+            EnsureInitialized();
+
             _massScore = Mathf.Max(0.1f, massScore);
             _elapsedLifetime = 0f;
             _isReleased = false;
 
-            Vector3 worldPosition = transform.position;
+            Vector3 worldPosition = _cachedTransform.position;
             worldPosition.x = spawnPosition.x;
             worldPosition.y = spawnPosition.y;
-            transform.position = worldPosition;
+            _cachedTransform.position = worldPosition;
 
             if (initialVelocity.sqrMagnitude > MinVelocitySqrEpsilon)
             {
                 float initialAngle = Mathf.Atan2(initialVelocity.y, initialVelocity.x) * Mathf.Rad2Deg + _rotationOffsetDegrees;
-                transform.rotation = Quaternion.Euler(0f, 0f, initialAngle);
+                _cachedTransform.rotation = Quaternion.Euler(0f, 0f, initialAngle);
             }
 
             if (!gameObject.activeSelf)
@@ -146,20 +150,46 @@ namespace StarForger.Gameplay
                 gameObject.SetActive(true);
             }
 
-            // 활성화 직후 Awake가 실행되었음을 보장한 뒤 물리 위치 및 속도 동기화
+            if (_trailRenderer != null)
+            {
+                _trailRenderer.Clear();
+            }
+
+            // 활성화 직후 물리 위치 및 속도 동기화
             _rb.position = spawnPosition;
             _rb.linearVelocity = initialVelocity;
             _rb.angularVelocity = 0f;
             _rb.WakeUp();
         }
 
+        private void EnsureInitialized()
+        {
+            if (_isInitialized)
+            {
+                return;
+            }
+
+            _cachedTransform = transform;
+            _rb = GetComponent<Rigidbody2D>();
+            TryGetComponent(out _trailRenderer);
+            ConfigureRigidbody();
+            CacheSquaredBounds();
+            _isInitialized = true;
+        }
+
         private void ConfigureRigidbody()
         {
+            if (_rb == null)
+            {
+                return;
+            }
+
             _rb.bodyType = RigidbodyType2D.Dynamic;
             _rb.gravityScale = 0f;
             _rb.linearDamping = 0f;
             _rb.angularDamping = 0f;
             _rb.freezeRotation = true;
+            _rb.sleepMode = RigidbodySleepMode2D.NeverSleep;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }
 
@@ -179,6 +209,11 @@ namespace StarForger.Gameplay
             }
 
             _isReleased = true;
+
+            if (_trailRenderer != null)
+            {
+                _trailRenderer.Clear();
+            }
 
             if (_rb != null)
             {

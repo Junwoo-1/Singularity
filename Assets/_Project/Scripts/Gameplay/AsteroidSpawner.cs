@@ -50,10 +50,15 @@ namespace StarForger.Gameplay
         private int _activeProjectileCount;
         private float _currentMassScore;
         private bool _isClearingAll;
+        private bool _isSpawningBatch;
+        private bool _isExternallyControlled;
         private bool _isDisposed;
 
         /// <summary>현재 화면에 날아가고 있는 활성 운석 개수</summary>
         public int ActiveProjectileCount => _activeProjectileCount;
+
+        /// <summary>현재 스포너가 사용하는 실제 발사 기준 월드 좌표</summary>
+        public Vector2 LaunchPosition => ResolveLaunchPosition();
 
         /// <summary>현재 스포너가 부여하는 운석 1발당 질량 점수</summary>
         public float CurrentMassScore => _upgradeManager != null ? _upgradeManager.CurrentAsteroidMass : _currentMassScore;
@@ -124,8 +129,31 @@ namespace StarForger.Gameplay
         private void OnDestroy()
         {
             _isDisposed = true;
+            ClearActiveProjectiles();
             _pool?.Dispose();
             _pool = null;
+        }
+
+        /// <summary>
+        /// GameManager가 발사 승인 및 탄약 차감 순서를 직접 제어할 때 호출합니다.
+        /// 활성화 시 SlingshotController.OnLaunched 중복 구독 발사를 차단하고, GameManager가 FireFromSlingshot을 호출합니다.
+        /// </summary>
+        public void SetExternalLaunchControl(bool isExternallyControlled)
+        {
+            _isExternallyControlled = isExternallyControlled;
+        }
+
+        /// <summary>
+        /// 현재 슬링샷 기준점과 UpgradeManager 스펙으로 멀티 샷 1회분을 발사하고, 실제 발사된 발사체 수를 반환합니다.
+        /// </summary>
+        public int FireFromSlingshot(Vector2 launchVelocity)
+        {
+            Vector2 spawnPosition = ResolveLaunchPosition();
+            int projectileCount = _upgradeManager != null ? _upgradeManager.CurrentProjectileCount : 1;
+            float spreadAngleStep = _upgradeManager != null ? _upgradeManager.SpreadAngleStep : 0f;
+            float massScore = _upgradeManager != null ? _upgradeManager.CurrentAsteroidMass : _currentMassScore;
+
+            return SpawnMultiShot(spawnPosition, launchVelocity, massScore, projectileCount, spreadAngleStep);
         }
 
         /// <summary>
@@ -153,80 +181,109 @@ namespace StarForger.Gameplay
 
         /// <summary>
         /// 멀티 샷 개수(N)만큼 풀에서 먼저 모두 꺼내 ActiveProjectileCount == N을 보장한 뒤,
-        /// 중앙 대칭 확산 각도로 동시에 발사합니다.
+        /// 중앙 대칭 확산 각도로 동시에 발사하고 실제 발사된 발사체 수를 반환합니다.
         /// </summary>
-        public void SpawnMultiShot(
+        public int SpawnMultiShot(
             Vector2 launchPosition,
             Vector2 centerVelocity,
             float massScore,
             int projectileCount,
             float spreadAngleStep)
         {
-            if (_pool == null || projectileCount <= 0)
+            if (_pool == null || _isDisposed || projectileCount <= 0)
             {
-                return;
+                return 0;
             }
 
             int safeCount = Mathf.Min(projectileCount, _multiShotBuffer.Length);
+            int launchedCount = 0;
 
-            // 1단계: 모든 발사체를 풀에서 먼저 꺼내어 ActiveProjectileCount가 N이 된 상태를 보장
-            for (int i = 0; i < safeCount; i++)
+            _isSpawningBatch = true;
+            try
             {
-                _multiShotBuffer[i] = _pool.Get();
-            }
-
-            // 2단계: 중앙 대칭 각도로 회전시킨 속도를 부여해 동시 비행 시작
-            float halfSpan = (safeCount - 1) * 0.5f;
-            for (int i = 0; i < safeCount; i++)
-            {
-                float angleOffset = (i - halfSpan) * spreadAngleStep;
-                Vector2 velocity = RotateVector2(centerVelocity, angleOffset);
-
-                AsteroidProjectile projectile = _multiShotBuffer[i];
-                _multiShotBuffer[i] = null;
-
-                if (projectile != null)
+                // 1단계: 모든 발사체를 풀에서 먼저 꺼내어 ActiveProjectileCount가 N이 된 상태를 보장
+                for (int i = 0; i < safeCount; i++)
                 {
-                    projectile.Launch(launchPosition, velocity, massScore);
+                    _multiShotBuffer[i] = _pool.Get();
+                }
+
+                // 2단계: 중앙 대칭 각도로 회전시킨 속도를 부여해 동시 비행 시작
+                float halfSpan = (safeCount - 1) * 0.5f;
+                for (int i = 0; i < safeCount; i++)
+                {
+                    float angleOffset = (i - halfSpan) * spreadAngleStep;
+                    Vector2 velocity = GravitySimulator.RotateVector2(centerVelocity, angleOffset);
+
+                    AsteroidProjectile projectile = _multiShotBuffer[i];
+                    _multiShotBuffer[i] = null;
+
+                    if (projectile != null)
+                    {
+                        projectile.Launch(launchPosition, velocity, massScore);
+                        launchedCount++;
+                    }
                 }
             }
+            finally
+            {
+                _isSpawningBatch = false;
+            }
+
+            if (!_isDisposed && !_isClearingAll && _activeProjectileCount == 0 && launchedCount > 0)
+            {
+                OnAllProjectilesCleared?.Invoke();
+            }
+
+            return launchedCount;
         }
 
         /// <summary>
-        /// 현재 비행 중인 모든 활성 운석을 즉시 풀로 반환해 정리합니다. (스테이지 재시작 시 호출)
+        /// 현재 비행 중인 모든 활성 운석을 즉시 풀로 반환해 정리합니다. (스테이지 전환/종료 시 호출)
         /// </summary>
         public void ClearActiveProjectiles()
         {
             if (_activeProjectiles.Count == 0)
             {
+                _activeProjectileCount = 0;
                 return;
             }
 
             _isClearingAll = true;
-            while (_activeProjectiles.Count > 0)
+            try
             {
-                int lastIndex = _activeProjectiles.Count - 1;
-                AsteroidProjectile projectile = _activeProjectiles[lastIndex];
-                _activeProjectiles.RemoveAt(lastIndex);
-
-                if (projectile != null)
+                while (_activeProjectiles.Count > 0)
                 {
-                    projectile.ReleaseToPool();
-                }
-            }
+                    int lastIndex = _activeProjectiles.Count - 1;
+                    AsteroidProjectile projectile = _activeProjectiles[lastIndex];
+                    _activeProjectiles.RemoveAt(lastIndex);
 
-            _activeProjectileCount = 0;
-            _isClearingAll = false;
+                    if (projectile != null)
+                    {
+                        if (_isDisposed)
+                        {
+                            projectile.SetPool(null);
+                        }
+
+                        projectile.ReleaseToPool();
+                    }
+                }
+
+                _activeProjectileCount = 0;
+            }
+            finally
+            {
+                _isClearingAll = false;
+            }
         }
 
         private void HandleLaunched(Vector2 launchVelocity)
         {
-            Vector2 spawnPosition = ResolveLaunchPosition();
-            int projectileCount = _upgradeManager != null ? _upgradeManager.CurrentProjectileCount : 1;
-            float spreadAngleStep = _upgradeManager != null ? _upgradeManager.SpreadAngleStep : 0f;
-            float massScore = _upgradeManager != null ? _upgradeManager.CurrentAsteroidMass : _currentMassScore;
+            if (_isExternallyControlled)
+            {
+                return;
+            }
 
-            SpawnMultiShot(spawnPosition, launchVelocity, massScore, projectileCount, spreadAngleStep);
+            FireFromSlingshot(launchVelocity);
         }
 
         private Vector2 ResolveLaunchPosition()
@@ -267,11 +324,14 @@ namespace StarForger.Gameplay
             if (projectile != null)
             {
                 projectile.gameObject.SetActive(false);
-                _activeProjectiles.Remove(projectile);
+                if (!_isClearingAll)
+                {
+                    _activeProjectiles.Remove(projectile);
+                }
             }
 
             _activeProjectileCount = _activeProjectiles.Count;
-            if (!_isDisposed && !_isClearingAll && _activeProjectileCount == 0)
+            if (!_isDisposed && !_isClearingAll && !_isSpawningBatch && _activeProjectileCount == 0)
             {
                 OnAllProjectilesCleared?.Invoke();
             }
@@ -281,23 +341,9 @@ namespace StarForger.Gameplay
         {
             if (projectile != null)
             {
+                projectile.SetPool(null);
                 Destroy(projectile.gameObject);
             }
-        }
-
-        private static Vector2 RotateVector2(Vector2 vector, float angleDegrees)
-        {
-            if (Mathf.Approximately(angleDegrees, 0f))
-            {
-                return vector;
-            }
-
-            float radians = angleDegrees * Mathf.Deg2Rad;
-            float cos = Mathf.Cos(radians);
-            float sin = Mathf.Sin(radians);
-            return new Vector2(
-                vector.x * cos - vector.y * sin,
-                vector.x * sin + vector.y * cos);
         }
 
 #if UNITY_EDITOR

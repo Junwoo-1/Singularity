@@ -8,6 +8,7 @@ namespace StarForger.Celestial
     /// 중심점 주위를 일정 반지름과 각속도로 공전하며 국지적 중력장 및 운석 차단 장애물 역할을 수행하는 행성 컴포넌트입니다.
     /// 조준 시 TrajectoryPredictor가 미래 공전 위치를 반영할 수 있도록 시간 오프셋 예측을 지원합니다.
     /// </summary>
+    [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(GravitySource), typeof(CircleCollider2D))]
     public class OrbitingPlanet : MonoBehaviour
     {
@@ -37,6 +38,7 @@ namespace StarForger.Celestial
         [Tooltip("팽창된 스케일이 원래 크기로 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
 
+        private Transform _cachedTransform;
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
         private SpriteRenderer _spriteRenderer;
@@ -58,7 +60,7 @@ namespace StarForger.Celestial
 
             if (!_isConfigured)
             {
-                _baseLocalScale = transform.localScale;
+                _baseLocalScale = _cachedTransform.localScale;
                 ResetOrbit();
             }
         }
@@ -86,7 +88,7 @@ namespace StarForger.Celestial
                 _currentScaleMultiplier = 1f;
             }
 
-            transform.localScale = _baseLocalScale * _currentScaleMultiplier;
+            _cachedTransform.localScale = _baseLocalScale * _currentScaleMultiplier;
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -152,15 +154,22 @@ namespace StarForger.Celestial
         /// </summary>
         public void ResetOrbit()
         {
+            EnsureComponentsCached();
+
             _currentAngle = Mathf.Repeat(_initialAngle, 360f);
             _currentScaleMultiplier = 1f;
-            transform.localScale = _baseLocalScale;
+            _cachedTransform.localScale = _baseLocalScale;
 
             ApplyOrbitPosition();
         }
 
         private void EnsureComponentsCached()
         {
+            if (_cachedTransform == null)
+            {
+                _cachedTransform = transform;
+            }
+
             if (_gravitySource == null)
             {
                 _gravitySource = GetComponent<GravitySource>();
@@ -190,10 +199,10 @@ namespace StarForger.Celestial
         private void ApplyOrbitPosition()
         {
             Vector2 orbitPosition = CalculatePositionAtAngle(_currentAngle);
-            Vector3 worldPosition = transform.position;
+            Vector3 worldPosition = _cachedTransform.position;
             worldPosition.x = orbitPosition.x;
             worldPosition.y = orbitPosition.y;
-            transform.position = worldPosition;
+            _cachedTransform.position = worldPosition;
         }
 
         private Vector2 CalculatePositionAtAngle(float angleDegrees)
@@ -214,7 +223,7 @@ namespace StarForger.Celestial
 
             float maxMultiplier = 1f + (_punchScaleAmount * MaxPunchStackMultiplier);
             _currentScaleMultiplier = Mathf.Min(_currentScaleMultiplier + _punchScaleAmount, maxMultiplier);
-            transform.localScale = _baseLocalScale * _currentScaleMultiplier;
+            _cachedTransform.localScale = _baseLocalScale * _currentScaleMultiplier;
         }
 
         private void OnDrawGizmosSelected()

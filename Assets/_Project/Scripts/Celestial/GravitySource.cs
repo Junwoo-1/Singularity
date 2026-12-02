@@ -22,6 +22,7 @@ namespace StarForger.Celestial
         [Tooltip("천체 중심 부근 무한 가속을 방지하기 위한 최소 거리 클램핑 값")]
         [SerializeField, Min(0.05f)] private float _minDistance = 0.5f;
 
+        private Transform _cachedTransform;
         private OrbitingPlanet _orbitingPlanet;
         private bool _hasOrbitingPlanet;
 
@@ -35,24 +36,53 @@ namespace StarForger.Celestial
         public float MinDistance => _minDistance;
 
         /// <summary>현재 천체의 2D 월드 좌표</summary>
-        public Vector2 Position => transform.position;
+        public Vector2 Position
+        {
+            get
+            {
+                if (_cachedTransform == null)
+                {
+                    _cachedTransform = transform;
+                }
+
+                Vector3 pos = _cachedTransform.position;
+                return new Vector2(pos.x, pos.y);
+            }
+        }
 
         private void Awake()
         {
-            if (!_hasOrbitingPlanet)
-            {
-                _hasOrbitingPlanet = TryGetComponent(out _orbitingPlanet);
-            }
+            _cachedTransform = transform;
+            EnsureOrbitingPlanetBound();
         }
 
         private void OnEnable()
         {
+            if (_cachedTransform == null)
+            {
+                _cachedTransform = transform;
+            }
+
+            EnsureOrbitingPlanetBound();
             GravitySimulator.Register(this);
         }
 
         private void OnDisable()
         {
             GravitySimulator.Unregister(this);
+        }
+
+        private void OnDestroy()
+        {
+            GravitySimulator.Unregister(this);
+        }
+
+        private void EnsureOrbitingPlanetBound()
+        {
+            if (!_hasOrbitingPlanet)
+            {
+                _hasOrbitingPlanet = TryGetComponent(out _orbitingPlanet);
+            }
         }
 
         /// <summary>
@@ -88,12 +118,12 @@ namespace StarForger.Celestial
         /// </summary>
         public Vector2 GetPositionAtTime(float timeOffset)
         {
-            if (timeOffset > 0f && _hasOrbitingPlanet && _orbitingPlanet.isActiveAndEnabled)
+            if (timeOffset > 0f && _hasOrbitingPlanet && _orbitingPlanet != null && _orbitingPlanet.isActiveAndEnabled)
             {
                 return _orbitingPlanet.GetPredictedPosition(timeOffset);
             }
 
-            return transform.position;
+            return Position;
         }
 
         private void OnDrawGizmosSelected()

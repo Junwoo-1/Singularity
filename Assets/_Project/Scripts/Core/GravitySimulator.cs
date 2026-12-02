@@ -69,12 +69,25 @@ namespace StarForger.Core
         /// <returns>합산된 2D 중력 가속도 벡터</returns>
         public static Vector2 CalculateAcceleration(Vector2 position, float timeOffset)
         {
+            int count = s_sources.Count;
+            if (count == 0)
+            {
+                return Vector2.zero;
+            }
+
             Vector2 totalAcceleration = Vector2.zero;
 
-            for (int i = 0; i < s_sources.Count; i++)
+            for (int i = count - 1; i >= 0; i--)
             {
                 GravitySource source = s_sources[i];
-                if (source == null || !source.isActiveAndEnabled)
+                if (source == null)
+                {
+                    // 파괴된 중력원 잔여 참조를 지연 정리하여 레지스트리 오염 방지
+                    s_sources.RemoveAt(i);
+                    continue;
+                }
+
+                if (!source.isActiveAndEnabled)
                 {
                     continue;
                 }
@@ -107,6 +120,25 @@ namespace StarForger.Core
             }
 
             return totalAcceleration;
+        }
+
+        /// <summary>
+        /// 2D 속도 벡터를 지정한 각도(도 단위)만큼 회전시킵니다.
+        /// TrajectoryPredictor와 AsteroidSpawner가 동일한 확산 각도 공식을 공유합니다.
+        /// </summary>
+        public static Vector2 RotateVector2(Vector2 vector, float angleDegrees)
+        {
+            if (Mathf.Approximately(angleDegrees, 0f))
+            {
+                return vector;
+            }
+
+            float radians = angleDegrees * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(radians);
+            float sin = Mathf.Sin(radians);
+            return new Vector2(
+                vector.x * cos - vector.y * sin,
+                vector.x * sin + vector.y * cos);
         }
 
         /// <summary>

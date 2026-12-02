@@ -47,7 +47,8 @@ namespace StarForger.Editor
             }
 
             PlayerSaveData data = SaveSystem.Load();
-            data.starDust += TestStarDustGrantAmount;
+            long nextStarDust = (long)data.starDust + TestStarDustGrantAmount;
+            data.starDust = nextStarDust >= int.MaxValue ? int.MaxValue : (int)nextStarDust;
             SaveSystem.Save(data);
             Debug.Log($"[SaveDataEditorTool] 테스트 재화 +{TestStarDustGrantAmount} StarDust 저장 완료 (현재 보유: {data.starDust})");
         }
@@ -68,7 +69,7 @@ namespace StarForger.Editor
                 if (upgradeManager != null)
                 {
                     upgradeManager.UnlockAllStages(database);
-                    Debug.Log($"[SaveDataEditorTool] 플레이 중 도감 전체 별 해금 완료 ({upgradeManager.GetUnlockedCount()} / {database.TotalStages})");
+                    Debug.Log($"[SaveDataEditorTool] 플레이 중 도감 전체 별 해금 완료 ({upgradeManager.GetUnlockedCount(database)} / {database.ValidStageCount})");
                     return;
                 }
             }
@@ -76,7 +77,7 @@ namespace StarForger.Editor
             PlayerSaveData data = SaveSystem.Load();
             int unlockedCount = UpgradeManager.ApplyUnlockAllRecords(data, database);
             SaveSystem.Save(data);
-            Debug.Log($"[SaveDataEditorTool] 도감 전체 별 해금 저장 완료 ({unlockedCount} / {database.TotalStages}): {SaveSystem.SaveFilePath}");
+            Debug.Log($"[SaveDataEditorTool] 도감 전체 별 해금 저장 완료 ({unlockedCount} / {database.ValidStageCount}): {SaveSystem.SaveFilePath}");
         }
 
         private static StageDatabase FindStageDatabase()

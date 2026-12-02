@@ -14,11 +14,28 @@ namespace StarForger.Core
         [SerializeField, Min(0.1f)] private float _targetWorldWidth = 6f;
 
         private Camera _camera;
+        private int _lastPixelWidth;
+        private int _lastPixelHeight;
 
         private void Awake()
         {
             _camera = GetComponent<Camera>();
             ApplyViewportFit();
+        }
+
+        private void LateUpdate()
+        {
+            if (_camera == null)
+            {
+                return;
+            }
+
+            int width = _camera.pixelWidth;
+            int height = _camera.pixelHeight;
+            if (width != _lastPixelWidth || height != _lastPixelHeight)
+            {
+                ApplyViewportFit();
+            }
         }
 
         /// <summary>
@@ -36,8 +53,11 @@ namespace StarForger.Core
                 _camera.orthographic = true;
             }
 
-            float aspect = _camera.pixelHeight > 0
-                ? (float)_camera.pixelWidth / _camera.pixelHeight
+            _lastPixelWidth = _camera.pixelWidth;
+            _lastPixelHeight = _camera.pixelHeight;
+
+            float aspect = _lastPixelHeight > 0
+                ? (float)_lastPixelWidth / _lastPixelHeight
                 : (float)Screen.width / Mathf.Max(1, Screen.height);
 
             if (aspect <= Mathf.Epsilon)

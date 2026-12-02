@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using StarForger.Core;
 using StarForger.Data;
@@ -122,6 +121,8 @@ namespace StarForger.UI
         private StarStageData _selectedStageData;
         private StageProgressRecord _selectedStageRecord;
         private int _selectedStageIndex = -1;
+        private int _highlightedSlotIndex = -1;
+        private bool _isOpen;
         private bool _hasCachedDefaultSprite;
         private bool _isInitialized;
         private bool _isListenersBound;
@@ -146,6 +147,8 @@ namespace StarForger.UI
 
         private void OnDisable()
         {
+            _isOpen = false;
+
             if (_upgradeManager != null)
             {
                 _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
@@ -183,12 +186,19 @@ namespace StarForger.UI
                 root.SetActive(true);
             }
 
+            _isOpen = true;
+
+            bool createdNewSlots = RefreshEncyclopediaInternal(selectInitialSlot: true);
+
             if (_scrollRect != null)
             {
+                if (createdNewSlots)
+                {
+                    Canvas.ForceUpdateCanvases();
+                }
+
                 _scrollRect.verticalNormalizedPosition = 1f;
             }
-
-            RefreshEncyclopedia(selectInitialSlot: true);
 
             if (_gameManager != null)
             {
@@ -202,6 +212,13 @@ namespace StarForger.UI
         public void Close()
         {
             GameObject root = GetPanelRoot();
+            if (!_isOpen && !root.activeSelf)
+            {
+                return;
+            }
+
+            _isOpen = false;
+
             if (root.activeSelf)
             {
                 root.SetActive(false);
@@ -220,31 +237,39 @@ namespace StarForger.UI
         /// </summary>
         public void RefreshEncyclopedia(bool selectInitialSlot = false)
         {
+            RefreshEncyclopediaInternal(selectInitialSlot);
+        }
+
+        private bool RefreshEncyclopediaInternal(bool selectInitialSlot)
+        {
             EnsureInitialized();
 
             if (_stageDatabase == null || _stageDatabase.TotalStages <= 0)
             {
+                DeactivateSlotsFrom(0);
                 UpdateCollectionHeader(0, 0);
                 HideDetailView();
-                return;
+                return false;
             }
 
             int totalStages = _stageDatabase.TotalStages;
-            EnsureSlotsCreated(totalStages);
+            bool createdNewSlots = EnsureSlotsCreated(totalStages);
 
+            int validStageCount = 0;
             int unlockedCount = 0;
             for (int i = 0; i < totalStages; i++)
             {
                 StarStageData stageData = _stageDatabase.GetStage(i);
                 if (stageData == null)
                 {
-                    if (i < _spawnedSlots.Count && _spawnedSlots[i] != null)
+                    if (i < _spawnedSlots.Count && _spawnedSlots[i] != null && _spawnedSlots[i].gameObject.activeSelf)
                     {
                         _spawnedSlots[i].gameObject.SetActive(false);
                     }
                     continue;
                 }
 
+                validStageCount++;
                 StageProgressRecord record = GetRecordForStage(stageData.stageNumber);
                 if (record.isCleared)
                 {
@@ -264,24 +289,20 @@ namespace StarForger.UI
             }
 
             // 데이터베이스 크기가 줄어든 경우 여분 슬롯만 비활성화 (Destroy 없음)
-            for (int i = totalStages; i < _spawnedSlots.Count; i++)
-            {
-                if (_spawnedSlots[i] != null && _spawnedSlots[i].gameObject.activeSelf)
-                {
-                    _spawnedSlots[i].gameObject.SetActive(false);
-                }
-            }
-
-            UpdateCollectionHeader(unlockedCount, totalStages);
+            DeactivateSlotsFrom(totalStages);
+            UpdateCollectionHeader(unlockedCount, validStageCount);
 
             int indexToSelect = _selectedStageIndex;
-            if (selectInitialSlot || indexToSelect < 0 || indexToSelect >= totalStages)
+            if (selectInitialSlot || indexToSelect < 0 || indexToSelect >= totalStages || _stageDatabase.GetStage(indexToSelect) == null)
             {
                 int currentStageIndex = _gameManager != null ? _gameManager.CurrentStageIndex : 0;
-                indexToSelect = Mathf.Clamp(currentStageIndex, 0, totalStages - 1);
+                indexToSelect = _stageDatabase.TryGetValidStageIndex(currentStageIndex, out int validIndex)
+                    ? validIndex
+                    : -1;
             }
 
             SelectStageByIndex(indexToSelect);
+            return createdNewSlots;
         }
 
         private void EnsureInitialized()
@@ -343,18 +364,79 @@ namespace StarForger.UI
             return _panelRoot != null ? _panelRoot : gameObject;
         }
 
-        private void EnsureSlotsCreated(int requiredCount)
+        private bool EnsureSlotsCreated(int requiredCount)
         {
             if (_slotPrefab == null || _slotContainer == null)
             {
                 Debug.LogWarning($"[{nameof(EncyclopediaPanelUI)}] _slotPrefab 또는 _slotContainer가 할당되지 않았습니다.", this);
-                return;
+                return false;
             }
 
-            while (_spawnedSlots.Count < requiredCount)
+            int missingCount = requiredCount - _spawnedSlots.Count;
+            if (missingCount <= 0)
             {
-                EncyclopediaSlotUI slot = Instantiate(_slotPrefab, _slotContainer);
-                _spawnedSlots.Add(slot);
+                return false;
+            }
+
+            if (_spawnedSlots.Capacity < requiredCount)
+            {
+                _spawnedSlots.Capacity = requiredCount;
+            }
+
+            // 다수 슬롯(300개+) 일괄 생성 중 매 Instantiate마다 레이아웃이 재계산되는 부하 방지
+            LayoutGroup layoutGroup = missingCount > 1 ? _slotContainer.GetComponent<LayoutGroup>() : null;
+            ContentSizeFitter sizeFitter = missingCount > 1 ? _slotContainer.GetComponent<ContentSizeFitter>() : null;
+            bool restoreLayoutGroup = layoutGroup != null && layoutGroup.enabled;
+            bool restoreSizeFitter = sizeFitter != null && sizeFitter.enabled;
+
+            if (restoreLayoutGroup)
+            {
+                layoutGroup.enabled = false;
+            }
+
+            if (restoreSizeFitter)
+            {
+                sizeFitter.enabled = false;
+            }
+
+            try
+            {
+                while (_spawnedSlots.Count < requiredCount)
+                {
+                    EncyclopediaSlotUI slot = Instantiate(_slotPrefab, _slotContainer);
+                    slot.SetSelected(false);
+                    _spawnedSlots.Add(slot);
+                }
+            }
+            finally
+            {
+                if (restoreLayoutGroup)
+                {
+                    layoutGroup.enabled = true;
+                }
+
+                if (restoreSizeFitter)
+                {
+                    sizeFitter.enabled = true;
+                }
+            }
+
+            return true;
+        }
+
+        private void DeactivateSlotsFrom(int startIndex)
+        {
+            for (int i = startIndex; i < _spawnedSlots.Count; i++)
+            {
+                if (_spawnedSlots[i] != null && _spawnedSlots[i].gameObject.activeSelf)
+                {
+                    _spawnedSlots[i].gameObject.SetActive(false);
+                }
+            }
+
+            if (_highlightedSlotIndex >= startIndex)
+            {
+                UpdateSlotSelectionHighlights(-1);
             }
         }
 
@@ -402,7 +484,7 @@ namespace StarForger.UI
             _selectedStageData = stageData;
             _selectedStageRecord = record;
 
-            UpdateSlotSelectionHighlights();
+            UpdateSlotSelectionHighlights(_selectedStageIndex);
             UpdateDetailView(stageData, record);
         }
 
@@ -419,18 +501,37 @@ namespace StarForger.UI
                 ? GetRecordForStage(stageData.stageNumber)
                 : record;
 
-            UpdateSlotSelectionHighlights();
+            UpdateSlotSelectionHighlights(_selectedStageIndex);
             UpdateDetailView(_selectedStageData, _selectedStageRecord);
         }
 
-        private void UpdateSlotSelectionHighlights()
+        private void UpdateSlotSelectionHighlights(int targetIndex)
         {
-            for (int i = 0; i < _spawnedSlots.Count; i++)
+            if (_highlightedSlotIndex == targetIndex)
             {
-                if (_spawnedSlots[i] != null)
+                if (_highlightedSlotIndex >= 0
+                    && _highlightedSlotIndex < _spawnedSlots.Count
+                    && _spawnedSlots[_highlightedSlotIndex] != null)
                 {
-                    _spawnedSlots[i].SetSelected(i == _selectedStageIndex);
+                    _spawnedSlots[_highlightedSlotIndex].SetSelected(true);
                 }
+                return;
+            }
+
+            if (_highlightedSlotIndex >= 0
+                && _highlightedSlotIndex < _spawnedSlots.Count
+                && _spawnedSlots[_highlightedSlotIndex] != null)
+            {
+                _spawnedSlots[_highlightedSlotIndex].SetSelected(false);
+            }
+
+            _highlightedSlotIndex = targetIndex;
+
+            if (_highlightedSlotIndex >= 0
+                && _highlightedSlotIndex < _spawnedSlots.Count
+                && _spawnedSlots[_highlightedSlotIndex] != null)
+            {
+                _spawnedSlots[_highlightedSlotIndex].SetSelected(true);
             }
         }
 
@@ -492,7 +593,7 @@ namespace StarForger.UI
             {
                 _textBuilder.Clear();
                 _textBuilder.Append(_distancePrefix);
-                _textBuilder.Append(stageData.distanceLightYears.ToString("0.##", CultureInfo.InvariantCulture));
+                AppendFloatMaxTwoDecimals(_textBuilder, stageData.distanceLightYears);
                 _textBuilder.Append(_distanceSuffix);
                 _detailDistanceText.SetText(_textBuilder);
             }
@@ -552,16 +653,55 @@ namespace StarForger.UI
 
         private void HideDetailView()
         {
+            UpdateSlotSelectionHighlights(-1);
             _selectedStageIndex = -1;
             _selectedStageData = null;
             _selectedStageRecord = default;
 
-            if (_detailRoot != null)
+            if (_detailRoot != null && _detailRoot.activeSelf)
             {
                 _detailRoot.SetActive(false);
             }
 
             SetChallengeButtonVisible(false);
+        }
+
+        private static void AppendFloatMaxTwoDecimals(StringBuilder builder, float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                builder.Append('0');
+                return;
+            }
+
+            if (value < 0f)
+            {
+                builder.Append('-');
+                value = -value;
+            }
+
+            long scaled = (long)Math.Round(value * 100.0, MidpointRounding.AwayFromZero);
+            long wholePart = scaled / 100;
+            int fractionalPart = (int)(scaled % 100);
+
+            builder.Append(wholePart);
+            if (fractionalPart > 0)
+            {
+                builder.Append('.');
+                if (fractionalPart % 10 == 0)
+                {
+                    builder.Append(fractionalPart / 10);
+                }
+                else
+                {
+                    if (fractionalPart < 10)
+                    {
+                        builder.Append('0');
+                    }
+
+                    builder.Append(fractionalPart);
+                }
+            }
         }
 
         private void SetPrefixedText(TMP_Text targetText, string prefix, string value)
@@ -597,21 +737,7 @@ namespace StarForger.UI
 
         private int FindStageIndex(StarStageData targetData)
         {
-            if (_stageDatabase == null || targetData == null)
-            {
-                return -1;
-            }
-
-            int totalStages = _stageDatabase.TotalStages;
-            for (int i = 0; i < totalStages; i++)
-            {
-                if (_stageDatabase.GetStage(i) == targetData)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
+            return _stageDatabase != null ? _stageDatabase.IndexOfStage(targetData) : -1;
         }
 
         private void HandleChallengeButtonClicked()
