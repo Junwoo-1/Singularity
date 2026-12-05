@@ -185,6 +185,16 @@ namespace StarForger.Core
         /// <summary>현재 멀티 샷 레벨의 발사체 사이 확산 각도 (도 단위)</summary>
         public float SpreadAngleStep => GetSpreadAngleForLevel(MultiShotLevel);
 
+        /// <summary>도감에서 아직 확인하지 않은 신규 해금 별이 있는지 여부 (Red Dot 알림용)</summary>
+        public bool HasUnseenEncyclopediaStar
+        {
+            get
+            {
+                EnsureLoaded();
+                return _saveData.hasUnseenEncyclopediaStar;
+            }
+        }
+
         /// <summary>현재 질량 강화 비용 (최대 레벨이면 0)</summary>
         public int MassUpgradeCost => IsMassMaxLevel
             ? 0
@@ -346,6 +356,7 @@ namespace StarForger.Core
                 {
                     record.isCleared = true;
                     _cachedUnlockedCount++;
+                    _saveData.hasUnseenEncyclopediaStar = true;
                 }
 
                 record.clearCount++;
@@ -368,6 +379,7 @@ namespace StarForger.Core
                 });
                 _stageRecordIndexMap[safeStageNumber] = newIndex;
                 _cachedUnlockedCount++;
+                _saveData.hasUnseenEncyclopediaStar = true;
             }
 
             SaveAndNotify();
@@ -562,6 +574,34 @@ namespace StarForger.Core
                     _cachedUnlockedCount++;
                 }
             }
+        }
+
+        /// <summary>
+        /// 플레이어가 도감을 열어 신규 해금 알림(Red Dot)을 확인 처리하고 저장합니다.
+        /// </summary>
+        public void MarkEncyclopediaSeen()
+        {
+            EnsureLoaded();
+            if (!_saveData.hasUnseenEncyclopediaStar)
+            {
+                return;
+            }
+
+            _saveData.hasUnseenEncyclopediaStar = false;
+            SaveAndNotify();
+        }
+
+        /// <summary>
+        /// 앱 백그라운드 전환/종료 시 현재 세이브 데이터를 즉시 디스크에 기록합니다.
+        /// </summary>
+        public void SaveImmediate()
+        {
+            if (!_isLoaded || _saveData == null)
+            {
+                return;
+            }
+
+            SaveSystem.Save(_saveData);
         }
 
         /// <summary>

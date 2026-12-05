@@ -105,13 +105,24 @@
 | `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` / `StarStageData.cs` / `StageLoader.cs` / `GameManager.cs` | `StarForger.Gameplay` / `Data` / `Core` | 비선형 저에너지 발사 커브, 연타 방지 장전 쿨타임(`0.65s` + `0→1` 스케일/플래시 연출), 동적 발사대 3모드(`FixedCenter` / `ShiftOnShot` / `PendulumOrbit`) 구현 |
 | `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` *(패치 1 리밸런싱)* | `StarForger.Editor` | Stage 1~5 공전 각속도 `1.9~2.0배` 상향(`64~135°/s`, 교차 공전), `3.3x` 스윙바이 비겹침 궤도(`ΔR 1.25~1.35`) 및 스테이지별 동적 발사대 모드 배정 |
 
-### 패치 1.5 — 공전 궤도 트레일 + 동적 발사대 UX 개선 + 발사 힘 세분화 *(방금 완료)*
+### 패치 1.5 — 공전 궤도 트레일 + 동적 발사대 UX 개선 + 발사 힘 세분화 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Celestial/OrbitalTrailEffect.cs` | `StarForger.Celestial` | 쌍성계 등 모든 공전 천체에 독립 부착 가능한 범용 `TrailRenderer` 궤도 잔상 (`110°` 각속도 비례 유지 시간 `0.45~3.2s`, 스케일 `25%` 시작 폭, `0.28→0` 알파, `ClearTrail()` 직선 잔상 차단) |
 | `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | `OrbitalTrailEffect` 자동 탐색/1회 자식 생성, `Configure`/`ResetOrbit`/`OnEnable` 시 위치 배치 직후 `ClearTrail()` 호출 보장 |
 | `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` *(UX·커브 고도화)* | `StarForger.Gameplay` | 단일 진실 공급원 `CalculateLaunchVelocity` 도입, 최대 속도 `-27.4%` 하향(`18.7 → 13.57 u/s`), 드래그 범위 `+35.3%` 확장(`3.4 → 4.6`), 장력 링 색상 피드백(`하늘→노랑→주황/빨강`), 동적 발사대 시선 유도(하단 레일 `alpha 0.15`·SmoothStep `0.62s` 슬라이드·도착 예고 링·이동 트레일·도착 핑), `PendulumOrbit` 속도 완화(`0.85 → 0.48 rad/s`) 및 조준 중 완전 정지(`0.0x`) |
 | `Assets/_Project/Scripts/Core/GravitySimulator.cs` *(보조 보정)* | `StarForger.Core` | 하향된 최대 발사 속도(`13.57 u/s`)에 맞춰 고속 접선 감쇠 보존 구간을 `7.5 ~ 14.0 u/s`로 동기화 |
+
+### 패치 2 — 모바일 UX 고도화 · 대규모 도감 가상화 · 첫 로딩 화면 · 플랫폼 규격 종료 & 실기기 UI 겹침 보정 *(완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Data/PlayerSaveData.cs` & `Core/UpgradeManager.cs` | `StarForger.Data` / `Core` | `hasUnseenEncyclopediaStar` 신규 해금 알림 플래그 추가, 최초 클리어 시 점등·`MarkEncyclopediaSeen()` 해제 및 백그라운드용 `SaveImmediate()` 추가 |
+| `Assets/_Project/Scripts/UI/SafeAreaFitter.cs` *(보강)* | `StarForger.UI` | 반투명 3버튼 내비게이션 바(`safeArea.yMin == 0`) 방어용 최소 하단 안전 패딩(`_minBottomPaddingPx = 48f`) 및 `OnSafeAreaApplied` 이벤트 추가 |
+| `Assets/_Project/Scripts/UI/HUDController.cs` *(확장)* | `StarForger.UI` | 로비 엄지 영역 도감 카드·Red Dot 연동, `Lobby`/`Playing` 간 `StageInfoGroup`·`AmmoIconBar` 크로스 페이드 분리, `LaunchOrigin` 월드 좌표 기반 `DragGuide` 자동 배치(`+82px`, 도감 최소 `36px` 간격) |
+| `Assets/_Project/Scripts/UI/EncyclopediaPanelUI.cs` *(전면 가상화)* | `StarForger.UI` | 6종 천체 카테고리 탭, `[발견한 별만 보기]` 필터, 빈 상태 안내, 고정 21슬롯(`3×7`) Zero-GC 가상화 스크롤 및 좁고 긴 해상도(S25 Ultra 등) 자동 셀 폭 적응 |
+| `Assets/_Project/Scripts/UI/SplashLoadingUI.cs` | `StarForger.UI` | 깊은 우주(`#0A0E1A`) 최상위 부트 로딩 오버레이 (회전 별 엠블럼, `0→100%` `1.0s` 진행 바 + 3단계 상태 문구, `0.35s` 페이드 아웃, `_skipInEditor` 지원) |
+| `Assets/_Project/Scripts/UI/ExitConfirmPanelUI.cs` & `Core/AppLifecycleManager.cs` | `StarForger.UI` / `Core` | Android/iOS 공통 백그라운드·종료 자동 저장, New Input System(`Keyboard.current.escapeKey`) 기반 Android 뒤로가기 우선순위 스택 & 종료 확인 모달 (`#if UNITY_IOS` 완전 비활성화 준수) |
+| `Assets/_Project/Scripts/Editor/Patch2UIPackager.cs` | `StarForger.Editor` | 메뉴 `StarForger > Apply Patch 2 UI (...)` 및 `StarForger > Fix Patch 2 UI Overlap & Margins`로 실기기 비겹침 여백·로비/인게임 분리·불투명 5단 도감·스플래시/종료 모달 일괄 교정 (`#if UNITY_EDITOR`) |
 
 ---
 
@@ -151,14 +162,17 @@
 | **`TestStar`** | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | 위치 `(0, +1.6, 0)`, `StageLoader`가 스테이지별 데이터·아키타입으로 동적 초기화 |
 | ↳ **`ProgressRing`** *(Phase 3-5 추가)* | `LineRenderer`, `StarProgressRing` | 별 주위 원형 진화 오라 게이지 (`_ringLocalRadius = 0.65`, `_baseLineWidth = 0.055`) |
 | **`HUDCanvas`** | `Canvas`, `CanvasScaler(1080x1920)`, `GraphicRaycaster`, `HUDController` | 신규 하이퍼캐주얼 UI 및 모달/로비/결과 참조 일괄 연결 (`StarForger > Package Hyper-Casual UI`) |
-| ↳ **`SafeAreaRoot`** *(Phase 3-6 추가)* | `SafeAreaFitter` | `TopProgressHUD`, `AmmoIconBar`, `LobbyOverlay`를 `Screen.safeArea` 안쪽으로 안전 배치 |
-| ↳↳ **`TopProgressHUD`** *(Phase 3-5 추가)* | `StarDustBadge`, `EncyclopediaIconButton`, `SettingsIconButton`, `StageProgressRow`, `StarSubtitleRow` | 우상단 재화/도감/설정 + Helix Jump 상단 `[현재] ━━ [다음]` 진행 바 + 별 이름/등급 |
-| ↳↳ **`AmmoIconBar`** *(Phase 3-5 추가)* | `AmmoIconBarUI`, `HorizontalLayoutGroup`, `AmmoIcon_01~15`, `OverflowText` | 하단 아이콘형 잔여 운석 바 (15슬롯 사전 풀링) |
-| ↳↳ **`LobbyOverlay`** *(Phase 3-5 추가)* | `CanvasGroup`, `LobbySlideContent`, `TitleLogoGroup`, `DragGuide`, `LobbyUpgradePanel`(`UpgradePanelUI`) | 비차단 심리스 로비 오버레이 (드래그 즉시 `0.2초` 페이드/슬라이드 아웃) |
+| ↳ **`SafeAreaRoot`** *(Phase 3-6 추가)* | `SafeAreaFitter` (`_minBottomPaddingPx=48`) | `TopProgressHUD`, `AmmoIconBar`, `LobbyOverlay`를 `Screen.safeArea` 및 최소 하단 패딩 안쪽으로 안전 배치 |
+| ↳↳ **`TopProgressHUD`** *(패치 2 보정)* | `TopActionRow`(`StarDustBadge` + `SettingsIconButton` 118px 일치/20px 간격), `StageInfoGroup`(`CanvasGroup`, `StageProgressRow`, `StarSubtitleRow`) | 우상단 재화·설정 정렬 + `Lobby` 숨김 / `Playing` 페이드 인 스테이지 진행 바 |
+| ↳↳ **`AmmoIconBar`** *(패치 2 보정)* | `AmmoIconBarUI`, `CanvasGroup`, `HorizontalLayoutGroup`, `AmmoIcon_01~15`, `OverflowText` | `SafeAreaRoot` 내 하단 `44px` 여백, `Lobby` 숨김 / `Playing` 페이드 인 아이콘형 잔여 운석 바 |
+| ↳↳ **`LobbyOverlay`** *(패치 2 보정)* | `CanvasGroup`, `LobbySlideContent`, `TitleLogoGroup`, `DragGuide`(LaunchOrigin 동적 정렬), `LobbyEncyclopediaButton`(좌측 `24px`, 업그레이드 `+26px`), `LobbyUpgradePanel`(좌우 `24px`, 간격 `14px`) | 비차단 심리스 로비 + 엄지 영역 도감 카드 + 여백/AutoSize 보정 3종 업그레이드 |
 | ↳ **`DopamineResultPanel`** *(Phase 3-5 추가, 초기 비활성)* | `ResultPanelUI`, `CanvasGroup`, `SafeAreaContent`(`SafeAreaFitter`), `ClearView`, `FailView`(`FailUpgradePanel`) | 풀스크린 딤 배경 + Safe Area 내 클리어 보상 카운팅/대형 `[NEXT]` 및 실패 진화% 게이지/인라인 업그레이드/`[RETRY]` |
-| ↳ **`EncyclopediaPanel`** *(Phase 3-2 추가, 초기 비활성)* | `EncyclopediaPanelUI`, `SafeAreaFitter`, `ScrollRect` (`GridLayoutGroup`), 상세 패널(`Image`, 7개 `TMP_Text`, `ChallengeButton`), `CloseButton` | `_stageDatabase`, `_upgradeManager`, `_gameManager`, `_slotPrefab`(`EncyclopediaSlotUI.prefab`), `_slotContainer` 및 상세 UI 연결 |
-| ↳ **`SettingsPanel`** *(Phase 3-5 추가, 초기 비활성)* | `SettingsPanelUI`, `SafeAreaContent`(`SafeAreaFitter`), `SoundToggleButton`, `HapticToggleButton`, `ResetDataButton`, `CloseButton` | 최상위 설정 모달 (풀스크린 딤 배경 + Safe Area 카드, 사운드·진동 토글 + 2회 확인 초기화) |
+| ↳ **`EncyclopediaPanel`** *(패치 2 보정, 초기 비활성)* | `EncyclopediaPanelUI`, 풀스크린 완전 불투명 `#0A0E1A` 배경 + `SafeAreaContent`(`SafeAreaFitter`) 내 5단(`Header` 100px / `FilterBar` Tab 72px + Filter 60px / `StarScrollView` 가변 21슬롯 / `DetailPanel` 450px) | 뒷배경 비침 차단, 5단 절대 비겹침, 수백 개 항성 대응 Zero-GC 가상화 도감 |
+| ↳ **`SettingsPanel`** *(Phase 3-5 추가, 초기 비활성)* | `SettingsPanelUI`, `SafeAreaContent`(`SafeAreaFitter`), `SoundToggleButton`, `HapticToggleButton`, `ResetDataButton`, `CloseButton` | 설정 모달 (풀스크린 딤 배경 + Safe Area 카드, 사운드·진동 토글 + 2회 확인 초기화) |
+| ↳ **`ExitConfirmPanel`** *(패치 2 추가, 초기 비활성)* | `ExitConfirmPanelUI`, `SafeAreaContent`(`SafeAreaFitter`), `CancelButton`, `ExitButton` | 안드로이드 뒤로가기 종료 확인 모달 (iOS 자동 비활성화) |
+| ↳ **`SplashLoadingPanel`** *(패치 2 추가, 최상위 활성)* | `SplashLoadingUI`, `CanvasGroup`, `SafeAreaContent`, `StarEmblem`, `LoadingProgressSlider`, `LoadingStatusText` | 앱 시작 `#0A0E1A` 부트/로딩 오버레이 (`1.0초` 채움 + `0.35초` 페이드 아웃) |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
+| **`AppLifecycleManager`** *(패치 2 추가)* | `AppLifecycleManager` | 백그라운드·종료 자동 저장 + New Input System 안드로이드 Back 우선순위 스택 제어 |
 | **`VFXManager`** *(Phase 3-3 추가)* | `VFXManager` | `_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab` 연결 (시스템 참조 자동 탐색 지원) |
 | **`FeedbackManager`** *(Phase 3-3 추가)* | `FeedbackManager` | 발사/행성 충돌/별 흡수/진화 클리어 카메라 쉐이크 및 히트스톱 수치 제어 (참조 자동 탐색 지원) |
 | **`AudioManager`** *(Phase 3-3 추가)* | `AudioManager` | `_bgmClip` 및 7종 SFX `AudioClip` 슬롯(`_swingByClip` 포함), `_muteToggleButton`(선택), 6채널 SFX 풀 자동 생성 |
@@ -174,12 +188,6 @@
 
 ## 3. 향후 작업 로드맵 (Next Steps)
 
-### 패치 2 — UI/UX & 대규모 확장 기반
-* 도감/설정 버튼 확대 및 한 손 엄지 영역 재배치
-* 수백 개 실제 항성 스테이지 대응 탭/필터 및 가상화(Virtualized) 천체 도감 UI
-* 첫 실행 로딩 화면(스플래시/부트 시퀀스)
-* 안드로이드 하드웨어 뒤로가기 키 종료/모달 닫기 처리
-
 ### 패치 3 — 볼륨 확장 후 엔드게임 과제 & 출시 폴리싱
-* 실제 천문 카탈로그 기반 대규모 별 스테이지(CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
+* 실제 천문 카탈로그 기반 대규모 별 스테이지(300~500+ 항성 CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
 * 업그레이드 만렙 이후 엔드게임 콘텐츠: 스테이지 3성 마스터리 시스템, 신규 천체 기믹(쌍성계·블랙홀·웜홀·아크 실드), 잔여 `StarDust` 영구 소비처 설계

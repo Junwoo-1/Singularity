@@ -37,12 +37,12 @@ Assets/
     │   └── MainGame.unity   # 단일 씬 기반 상태 전환 구조
     └── Scripts/
         ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
-        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager
+        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager, AppLifecycleManager
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing, OrbitalTrailEffect
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager (#if UNITY_EDITOR)
-        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager, Patch2UIPackager (#if UNITY_EDITOR)
+        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter, SplashLoadingUI, ExitConfirmPanelUI
 ```
 
 ---
@@ -71,7 +71,7 @@ Assets/
 1. **로컬 JSON 저장 (`PlayerSaveData`, `SaveSystem`):**
    * 저장 경로: `Application.persistentDataPath/starforger_save.json` (임시 파일 `.tmp` 기록 후 백업 `.bak`과 교체하는 크래시 안전 저장 방식 적용)
    * 직렬화 엔진: `UnityEngine.JsonUtility` (UTF-8). 주 파일이 누락·손상된 경우 `.bak` 백업 파일에서 자동 복구하며, 모두 실패 시 `PlayerSaveData.Sanitize()`를 거쳐 기본값(`saveVersion=1`, `massLevel=1`, `ammoLevel=1`, `multiShotLevel=1`)으로 복구한다.
-   * 저장 항목: `saveVersion`, `starDust`, `unlockedStageIndex`, `massLevel`, `ammoLevel`, `multiShotLevel`, `List<StageProgressRecord> stageRecords` (`stageNumber`, `isCleared`, `bestUsedAmmo`, `clearCount`). `Sanitize()`는 유효하지 않은 `stageNumber <= 0` 레코드를 제거하고 중복 `stageNumber`를 최선 기록으로 병합한다.
+   * 저장 항목: `saveVersion`, `starDust`, `unlockedStageIndex`, `massLevel`, `ammoLevel`, `multiShotLevel`, `hasUnseenEncyclopediaStar`(신규 해금 도감 Red Dot 알림 플래그), `List<StageProgressRecord> stageRecords` (`stageNumber`, `isCleared`, `bestUsedAmmo`, `clearCount`). `Sanitize()`는 유효하지 않은 `stageNumber <= 0` 레코드를 제거하고 중복 `stageNumber`를 최선 기록으로 병합한다.
 2. **업그레이드 매니저 (`UpgradeManager`):**
    * **질량 강화 (`Mass`):** 기본 `10`, 레벨당 `+5`, 최대 `Lv.20`, 기본 비용 `30`, 비용 배율 `1.35x`.
    * **보유량 증가 (`Ammo`):** 레벨당 `+1`발, 최대 `Lv.10`, 기본 비용 `50`, 비용 배율 `1.5x`.
@@ -91,13 +91,14 @@ Assets/
 
 ---
 
-## 5. 천체 도감 UI 및 모달 입력 잠금 (Star Encyclopedia & Input Lock)
-1. **수백 개 스테이지 대응 슬롯 재사용 최적화 (`EncyclopediaSlotUI` + `EncyclopediaPanelUI`):**
-   * `EncyclopediaPanelUI`는 최초 오픈 시 `LayoutGroup`/`ContentSizeFitter`를 일시 정지한 상태로 `StageDatabase.TotalStages`만큼 `EncyclopediaSlotUI` 프리팹을 1회 일괄 생성해 초기 레이아웃 재계산 부하를 최소화하며, 재오픈 시 `Instantiate`/`Destroy` 없이 `Setup`만 호출한다.
-   * `EncyclopediaSlotUI`는 정적 공유 `StringBuilder`와 직전 바인딩 상태 캐시(Dirty-Check)를 사용하여 데이터가 변하지 않은 슬롯의 TMP 메시 재빌드 및 `SetActive` 호출을 전면 생략한다.
-   * 슬롯 선택 강조는 이전·신규 인덱스 2개만 토글하는 O(1) 방식으로 처리하며, `StageDatabase.IndexOfStage` O(1) 조회 및 거리(`distanceLightYears`) 무할당 `StringBuilder` 포맷팅을 적용한다.
-   * 해금된 별(`isCleared == true`)은 `archetype.starSprite`(미지정 시 기본 스프라이트 유지)와 `starTintColor`, `starName`, 최소 발사 뱃지를 표시한다.
-   * 미해금 별(`isCleared == false`)은 실루엣 색상(`#1F1F26`, `(0.12, 0.12, 0.15, 1)`)과 `"???"`로 마스킹한다.
+## 5. 천체 도감 UI (가상화 스크롤·필터) 및 모달 입력 잠금 (Star Encyclopedia & Input Lock)
+1. **300~500+ 항성 대응 가상화 그리드 스크롤 & 2단 필터 (`EncyclopediaPanelUI` + `EncyclopediaSlotUI`):**
+   * `Content`에서 `GridLayoutGroup`과 `ContentSizeFitter`를 제거하고, `3열 × 7행 = 고정 21개` 슬롯 풀만 최초 1회 생성해 스크롤 중 `Instantiate`/`Destroy` 0회(Zero-GC)로 재사용한다.
+   * **6종 카테고리 탭 (`EncyclopediaCategory`):** `[전체]`, `[왜성]`(`Protostar`/`RedDwarf`), `[주계열성]`(`MainSequence`), `[거성]`(`Subgiant`/`RedGiant`), `[초거성]`(`Supergiant`), `[특이천체]`(`WhiteDwarf`/`NeutronStar`) 및 **`[발견한 별만 보기]`** 토글을 지원하며, 사전 할당된 `List<int> _filteredStageIndices` 버퍼를 재사용한다.
+   * 필터 결과 수에 따라 `Content` 높이를 수학적으로 산출하고, `ScrollRect.onValueChanged` 시 `firstVisibleRow` 변경 프레임에만 21개 풀 슬롯의 `anchoredPosition`과 `Setup()`을 교체한다. 결과가 0개면 `"아직 발견한 천체가 없습니다."` 빈 상태 텍스트를 표시한다.
+   * `EncyclopediaSlotUI`는 정적 공유 `StringBuilder`와 직전 바인딩 상태 캐시(Dirty-Check)를 사용하여 데이터가 변하지 않은 슬롯의 TMP 메시 재빌드를 생략한다.
+   * 해금된 별(`isCleared == true`)은 `archetype.starSprite`와 `starTintColor`, `starName`, 최소 발사 뱃지를 표시하고, 미해금 별은 실루엣(`#1F1F26`)과 `"???"`로 마스킹한다.
+   * 최초 별 해금 시 `PlayerSaveData.hasUnseenEncyclopediaStar = true`로 로비 엄지 영역 도감 카드의 Red Dot을 점등하고, `EncyclopediaPanelUI.Open()` 시 `UpgradeManager.MarkEncyclopediaSeen()`으로 즉시 해제·저장한다.
 2. **상세 정보 및 선택 플레이 (`Detail View`):**
    * 해금 별 선택 시 확대 이미지, 별 이름, `catalogId`, `spectralType`, `distanceLightYears`(광년), `tierDisplayName`, `최소 발사: N회`, `encyclopediaDescription` 및 **[이 별 도전하기]** 버튼을 활성화한다.
    * **[이 별 도전하기]** 클릭 시 도감 창을 닫고 입력 잠금을 해제한 뒤 `GameManager.StartStage(selectedStageIndex)`로 해당 스테이지를 즉시 시작한다.
@@ -147,9 +148,14 @@ Assets/
 4. **모바일 햅틱 피드백 (`FeedbackManager` + `SlingshotController`):**
    * `SlingshotController.OnMaxTensionReached` 이벤트(90% 히스테리시스 재무장)를 추가하고, `FeedbackManager`에 `HapticStrength` (`Light`/`Medium`/`Heavy`), `PlayerPrefs`(`StarForger_HapticEnabled`) 영구 저장, `0.045초` 쿨다운, Android JNI `Vibrator`/`VibrationEffect` 캐싱 및 iOS 폴백 진동을 구현했다.
 5. **모바일 Safe Area 자동 보정 & 에디터 UI 패키저 (`SafeAreaFitter`, `HyperCasualUIPackager`):**
-   * `SafeAreaFitter` (`StarForger.UI`): `Screen.safeArea`, 해상도, 화면 방향이 실제로 변경된 프레임에만 `RectTransform.anchorMin`/`anchorMax`를 갱신하는 Zero-GC 컴포넌트. 안드로이드 상단 상태바·노치 및 하단 내비게이션 바와의 UI 겹침을 원천 방지한다.
-   * `HyperCasualUIPackager` (`#if UNITY_EDITOR`, 메뉴 `StarForger > Package Hyper-Casual UI`): `HUDCanvas` 아래 `SafeAreaRoot`(`SafeAreaFitter`)를 배치해 `TopProgressHUD`·`AmmoIconBar`·`LobbyOverlay`를 안전 영역 내부로 정리하고, `DopamineResultPanel`·`SettingsPanel`은 풀스크린 어두운 배경 위에 내부 `SafeAreaContent`(`SafeAreaFitter`)를 구성하며, `EncyclopediaPanel`에도 `SafeAreaFitter`를 부착해 전 화면 시스템 바 겹침을 해소한다.
+   * `SafeAreaFitter` (`StarForger.UI`): `Screen.safeArea`, 해상도, 화면 방향, `Canvas.scaleFactor` 변경 시에만 `RectTransform` 앵커를 갱신하는 Zero-GC 컴포넌트. 일부 안드로이드 기기의 반투명 3버튼 내비게이션 바로 인해 `safeArea.yMin == 0`으로 보고되는 경우에도 최소 하단 안전 패딩(`_minBottomPaddingPx = 48f`)을 자동 보장하며 `OnSafeAreaApplied` 이벤트를 발행한다.
+   * `HyperCasualUIPackager` (`#if UNITY_EDITOR`, 메뉴 `StarForger > Package Hyper-Casual UI`): `HUDCanvas` 아래 `SafeAreaRoot`(`SafeAreaFitter`)를 배치해 `TopProgressHUD`·`AmmoIconBar`·`LobbyOverlay`를 안전 영역 내부로 정리하고, `DopamineResultPanel`·`SettingsPanel`·`EncyclopediaPanel`은 풀스크린 배경 위에 내부 `SafeAreaContent`(`SafeAreaFitter`)를 구성해 전 화면 시스템 바 겹침을 해소한다.
 6. **줌아웃 공간 스케일 및 비겹침 공전 궤도 규격 (`CameraViewportFitter`, `AlphaStageGenerator`, `SlingshotController`):**
    * `CameraViewportFitter._targetWorldWidth = 10.0f` (`x ∈ [-5.0, +5.0]`, 9:16 `y ∈ [-8.89, +8.89]`, 20:9 `y ∈ [-11.11, +11.11]`), 중심 별 `(0, +1.6)`, 발사대 `(0, -5.2)`(비행 활주로 `6.8` 단위)를 표준 좌표계로 사용한다.
    * 별 기본 스케일 `0.38 ~ 0.96`(`_maxScaleMultiplier = 1.35`), 행성 스케일 `0.30 ~ 0.36`(파괴 히트박스 `85%`, 스윙바이 반경 `3.3x` = `0.50 ~ 0.59`), 운석 스케일 `0.22`(트레일 폭 `0.13`)로 비율을 정리하고, 다중 행성 간 궤도 반지름 간격을 `1.25f ~ 1.35f`(예: 2궤도 `2.00 / 3.35`, 3궤도 `1.75 / 3.00 / 4.28`)와 고속 교차 공전(`64 ~ 135°/s`)으로 설계해 확장된 스윙바이 링도 절대 겹치지 않도록 보장한다.
    * `SlingshotController`(`_minDragDistance = 0.35f`, `_maxDragDistance = 4.6f`, `_launchForceMultiplier = 2.95f`, `_minLaunchSpeed = 2.4f`, `_dragPowerExponent = 1.35f`, `_shotCooldown = 0.65f`, 최대 속도 `13.57 u/s`) 및 확장된 중력(별 `GM 48 ~ 115` / `influenceRadius 10.5 ~ 12.5`, 행성 `GM 14 ~ 24` / `influenceRadius 3.2 ~ 3.8`)으로 중력 커브와 스윙바이의 정밀한 손맛을 제공한다.
+7. **엄지 영역 UX, 부트 스플래시, 플랫폼 규격 종료·자동 저장 및 실기기 UI 비겹침 규격 (`SplashLoadingUI`, `AppLifecycleManager`, `ExitConfirmPanelUI`, `Patch2UIPackager`):**
+   * **로비/인게임 HUD 분리 & 동적 드래그 가이드 (`HUDController` + `Patch2UIPackager`):** 우상단 `StarDustBadge`와 `[설정]` 버튼의 높이(`118px`)와 세로 중심(`y=0`)을 일치시키고 `20px` 간격을 확보했다. `Lobby`에서는 상단 `StageInfoGroup`(`alpha=0`)과 하단 `AmmoIconBar`(`alpha=0`)를 숨기고, `Playing` 진입 시 `0.2초` 페이드 인으로 전환해 타이틀·업그레이드 패널과의 겹침을 원천 차단한다. `DragGuide`는 `Camera.WorldToScreenPoint(launchOrigin.position)`으로 항상 `LaunchOrigin` 흰 점 위 `+82px` 및 하단 천체 도감 카드 위 최소 `36px` 간격을 유지한다.
+   * **하단 여백 & 도감 5단 비겹침 규격:** `AmmoIconBar`는 `SafeAreaRoot` 내부 하단 `44px` 여백, `LobbyUpgradePanel`은 좌우 `24px` 바깥 여백·카드 간격 `14px`·내부 `12px` 패딩(`AutoSize`)을 적용하고 `LobbyEncyclopediaButton`(`252×118`)은 좌측 `24px` 정렬·업그레이드 상단 `+26px` 간격으로 배치한다. `EncyclopediaPanel`은 루트를 풀스크린 완전 불투명 `#0A0E1A`(`alpha=1.0`)으로 분리하고 내부 `SafeAreaContent`에 5단 수직 분리(`Header 100px` / `Tab 72px` / `Filter 60px` / `ScrollRect` 가변 / `DetailPanel 450px` 내 설명·도전 버튼 `16px` 분리)를 적용하며, 메뉴 `StarForger > Fix Patch 2 UI Overlap & Margins`로 원클릭 보정할 수 있다.
+   * **부트 스플래시 (`SplashLoadingUI`):** `HUDCanvas` 최상위 레이어(`#0A0E1A`)에서 회전 엠블럼·진행 바·3단계 상태 문구를 최소 `1.0초`간 연출한 뒤 `0.35초` 페이드 아웃하며 `GameManager.SetGameplayInputLocked`를 해제한다(`_skipInEditor` 에디터 옵션 제공).
+   * **플랫폼 규격 라이프사이클 (`AppLifecycleManager` + `ExitConfirmPanelUI`):** `OnApplicationPause`/`OnApplicationFocus`/`OnApplicationQuit` 시 `UpgradeManager.SaveImmediate()`로 자동 저장하며, Android/Editor에서는 New Input System(`Keyboard.current.escapeKey.wasPressedThisFrame`)으로 `ExitConfirm → Settings → Encyclopedia → ExitConfirm 오픈` 우선순위 스택을 처리한다. `#if UNITY_IOS` 빌드에서는 종료 UI와 `Application.Quit()`을 완전히 제외해 App Store 심사 규정을 준수한다.

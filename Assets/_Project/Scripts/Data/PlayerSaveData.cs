@@ -50,6 +50,9 @@ namespace StarForger.Data
         [Tooltip("멀티 샷 업그레이드 레벨 (최소 1)")]
         public int multiShotLevel = 1;
 
+        [Tooltip("도감에서 아직 확인하지 않은 신규 해금 천체가 있는지 여부 (Red Dot 알림 배지용)")]
+        public bool hasUnseenEncyclopediaStar = false;
+
         [Tooltip("스테이지별 클리어 및 최소 운석 사용 기록 리스트")]
         public List<StageProgressRecord> stageRecords = new List<StageProgressRecord>();
 

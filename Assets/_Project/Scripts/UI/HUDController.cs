@@ -2,6 +2,7 @@ using System.Text;
 using StarForger.Celestial;
 using StarForger.Core;
 using StarForger.Data;
+using StarForger.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -25,6 +26,9 @@ namespace StarForger.UI
         [Tooltip("총 보유 StarDust 변경 이벤트를 구독할 UpgradeManager")]
         [SerializeField] private UpgradeManager _upgradeManager = null;
 
+        [Tooltip("도감 수집률(해금 수 / 전체 수) 표시에 사용할 StageLoader (비워 두면 Awake에서 자동 탐색)")]
+        [SerializeField] private StageLoader _stageLoader = null;
+
         [Header("상단 스테이지 및 재화 정보 UI")]
         [Tooltip("현재 스테이지 번호와 실제 별 이름을 표시할 TextMeshPro 텍스트 (예: STAGE 1 · 프록시마 센타우리)")]
         [SerializeField] private TMP_Text _stageTitleText = null;
@@ -41,12 +45,18 @@ namespace StarForger.UI
         [Tooltip("Helix Jump 스타일 상단 진행 바 우측의 다음 스테이지 번호 배지 텍스트")]
         [SerializeField] private TMP_Text _nextStageBadgeText = null;
 
+        [Tooltip("인게임(Playing) 상태에서만 표시하고 로비에서는 숨길 상단 스테이지 진행 바 + 별 이름 그룹 CanvasGroup")]
+        [SerializeField] private CanvasGroup _stageInfoGroup = null;
+
         [Header("인게임 HUD UI 요소")]
         [Tooltip("잔여 운석 수를 표시할 TextMeshPro 텍스트 (예: 운석: 5 / 5)")]
         [SerializeField] private TMP_Text _ammoText = null;
 
         [Tooltip("아이콘 기반 하단 잔여 운석 바 UI (연결 시 텍스트 대신 아이콘 바로 운석 수 표시)")]
         [SerializeField] private AmmoIconBarUI _ammoIconBar = null;
+
+        [Tooltip("인게임(Playing) 상태에서만 표시하고 로비에서는 숨길 하단 AmmoIconBar CanvasGroup (비워 두면 _ammoIconBar에서 자동 탐색)")]
+        [SerializeField] private CanvasGroup _ammoBarCanvasGroup = null;
 
         [Tooltip("별 진화 목표 달성률(0~1)을 표시할 UI Slider")]
         [SerializeField] private Slider _massSlider = null;
@@ -79,9 +89,27 @@ namespace StarForger.UI
         [Tooltip("드래그 가이드 위아래 움직임 속도(라디안/초)")]
         [SerializeField, Min(0.5f)] private float _dragGuideBobSpeed = 3.2f;
 
+        [Tooltip("드래그 가이드 자동 배치 기준이 되는 월드 발사 원점 Transform (비워 두면 SlingshotController.LaunchOrigin 자동 탐색)")]
+        [SerializeField] private Transform _launchOriginTransform = null;
+
+        [Tooltip("드래그 가이드가 겹치지 않도록 하단 여유를 계산할 로비 천체 도감 버튼 RectTransform (비워 두면 _encyclopediaButton에서 자동 탐색)")]
+        [SerializeField] private RectTransform _lobbyEncyclopediaRect = null;
+
+        [Tooltip("드래그 가이드 중심을 LaunchOrigin 흰 점 바로 위쪽에 배치할 기본 오프셋 (Canvas 픽셀, 권장 70~90)")]
+        [SerializeField, Range(40f, 160f)] private float _dragGuideOffsetAboveLaunchOrigin = 82f;
+
+        [Tooltip("드래그 가이드 최하단(바운스 포함)과 하단 천체 도감 버튼 상단 사이의 최소 간격 (Canvas 픽셀)")]
+        [SerializeField, Min(16f)] private float _dragGuideMinGapAboveEncyclopedia = 36f;
+
         [Header("도감 및 설정 모달 UI 연결")]
-        [Tooltip("상단 HUD에서 천체 도감 팝업을 열 [도감] 버튼")]
+        [Tooltip("로비 엄지 영역(또는 HUD)에서 천체 도감 팝업을 열 [도감] 버튼")]
         [SerializeField] private Button _encyclopediaButton = null;
+
+        [Tooltip("엄지 영역 도감 카드 버튼 내부에 수집률(예: 2 / 5)을 표시할 서브 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _encyclopediaCollectionText = null;
+
+        [Tooltip("신규 해금 천체가 있을 때 도감 버튼 우측 상단에 점등될 빨간 알림 점(Red Dot) 오브젝트")]
+        [SerializeField] private GameObject _encyclopediaRedDot = null;
 
         [Tooltip("열고 닫을 천체 도감 패널 UI (비워 두면 Awake에서 비활성 자식 포함 탐색)")]
         [SerializeField] private EncyclopediaPanelUI _encyclopediaPanel = null;
@@ -156,6 +184,28 @@ namespace StarForger.UI
         private bool _hasCachedLobbyPositions;
         private GameState _lastVisualState = GameState.Lobby;
 
+        private float _stageInfoFadeElapsed;
+        private float _stageInfoStartAlpha;
+        private float _stageInfoTargetAlpha;
+        private bool _isStageInfoFading;
+
+        private float _ammoBarFadeElapsed;
+        private float _ammoBarStartAlpha;
+        private float _ammoBarTargetAlpha;
+        private bool _isAmmoBarFading;
+
+        private Camera _mainCamera;
+        private Canvas _rootCanvas;
+        private RectTransform _dragGuideParentRect;
+        private SafeAreaFitter _lobbySafeAreaFitter;
+        private int _lastDragGuideScreenWidth = -1;
+        private int _lastDragGuideScreenHeight = -1;
+        private Rect _lastDragGuideSafeArea;
+        private float _lastDragGuideOrthoSize = -1f;
+        private float _lastDragGuideParentHeight = -1f;
+        private Vector3 _lastDragGuideOriginWorldPos;
+        private bool _hasPositionedDragGuide;
+
         private void Awake()
         {
             if (_gameManager == null)
@@ -173,6 +223,11 @@ namespace StarForger.UI
                 _upgradeManager = FindFirstObjectByType<UpgradeManager>();
             }
 
+            if (_stageLoader == null)
+            {
+                _stageLoader = FindFirstObjectByType<StageLoader>();
+            }
+
             if (_upgradePanel == null)
             {
                 _upgradePanel = GetComponentInChildren<UpgradePanelUI>(true);
@@ -181,6 +236,35 @@ namespace StarForger.UI
             if (_ammoIconBar == null)
             {
                 _ammoIconBar = GetComponentInChildren<AmmoIconBarUI>(true);
+            }
+
+            if (_ammoBarCanvasGroup == null && _ammoIconBar != null)
+            {
+                _ammoBarCanvasGroup = _ammoIconBar.GetComponent<CanvasGroup>();
+            }
+
+            if (_launchOriginTransform == null)
+            {
+                SlingshotController slingshot = FindFirstObjectByType<SlingshotController>();
+                if (slingshot != null)
+                {
+                    _launchOriginTransform = slingshot.LaunchOrigin;
+                }
+            }
+
+            if (_lobbyEncyclopediaRect == null && _encyclopediaButton != null)
+            {
+                _lobbyEncyclopediaRect = _encyclopediaButton.GetComponent<RectTransform>();
+            }
+
+            _mainCamera = Camera.main;
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            _rootCanvas = parentCanvas != null ? parentCanvas.rootCanvas : null;
+
+            if (_dragGuideTransform != null)
+            {
+                _dragGuideParentRect = _dragGuideTransform.parent as RectTransform;
+                _lobbySafeAreaFitter = _dragGuideTransform.GetComponentInParent<SafeAreaFitter>();
             }
 
             if (_dopamineResultPanel == null)
@@ -264,10 +348,19 @@ namespace StarForger.UI
             {
                 _settingsPanel.OnClosed += HandleSettingsClosed;
             }
+
+            if (_lobbySafeAreaFitter != null)
+            {
+                _lobbySafeAreaFitter.OnSafeAreaApplied += HandleSafeAreaApplied;
+            }
         }
 
         private void OnDisable()
         {
+            if (_lobbySafeAreaFitter != null)
+            {
+                _lobbySafeAreaFitter.OnSafeAreaApplied -= HandleSafeAreaApplied;
+            }
             if (_gameManager != null)
             {
                 _gameManager.OnStageLoaded -= HandleStageLoaded;
@@ -369,15 +462,216 @@ namespace StarForger.UI
                 }
             }
 
+            UpdateCanvasGroupFade(
+                _stageInfoGroup,
+                ref _isStageInfoFading,
+                ref _stageInfoFadeElapsed,
+                _stageInfoStartAlpha,
+                _stageInfoTargetAlpha);
+
+            UpdateCanvasGroupFade(
+                _ammoBarCanvasGroup,
+                ref _isAmmoBarFading,
+                ref _ammoBarFadeElapsed,
+                _ammoBarStartAlpha,
+                _ammoBarTargetAlpha);
+
             if (_lastVisualState == GameState.Lobby
                 && _dragGuideTransform != null
                 && _dragGuideTransform.gameObject.activeInHierarchy)
             {
+                if (!_isLobbyTransitioning && NeedsDragGuideReposition())
+                {
+                    RepositionDragGuideAboveLaunchOrigin(force: false);
+                }
+
                 float bobOffset = Mathf.Sin(Time.unscaledTime * _dragGuideBobSpeed) * _dragGuideBobAmplitude;
                 _dragGuideTransform.anchoredPosition = new Vector2(
                     _dragGuideBasePosition.x,
                     _dragGuideBasePosition.y + bobOffset);
             }
+        }
+
+        private void UpdateCanvasGroupFade(
+            CanvasGroup group,
+            ref bool isFading,
+            ref float elapsed,
+            float startAlpha,
+            float targetAlpha)
+        {
+            if (!isFading || group == null)
+            {
+                return;
+            }
+
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / _lobbyFadeDuration);
+            float inv = 1f - t;
+            float easeOut = 1f - (inv * inv);
+
+            group.alpha = Mathf.Lerp(startAlpha, targetAlpha, easeOut);
+            if (t >= 1f)
+            {
+                isFading = false;
+                group.alpha = targetAlpha;
+            }
+        }
+
+        private void HandleSafeAreaApplied()
+        {
+            if (_lastVisualState == GameState.Lobby && !_isLobbyTransitioning)
+            {
+                RepositionDragGuideAboveLaunchOrigin(force: true);
+            }
+        }
+
+        private bool NeedsDragGuideReposition()
+        {
+            if (!_hasPositionedDragGuide)
+            {
+                return true;
+            }
+
+            if (Screen.width != _lastDragGuideScreenWidth
+                || Screen.height != _lastDragGuideScreenHeight
+                || Screen.safeArea != _lastDragGuideSafeArea)
+            {
+                return true;
+            }
+
+            if (_mainCamera != null && !Mathf.Approximately(_mainCamera.orthographicSize, _lastDragGuideOrthoSize))
+            {
+                return true;
+            }
+
+            if (_dragGuideParentRect != null && !Mathf.Approximately(_dragGuideParentRect.rect.height, _lastDragGuideParentHeight))
+            {
+                return true;
+            }
+
+            if (_launchOriginTransform != null)
+            {
+                Vector3 currentPos = _launchOriginTransform.position;
+                if ((currentPos - _lastDragGuideOriginWorldPos).sqrMagnitude > 0.0001f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void RepositionDragGuideAboveLaunchOrigin(bool force)
+        {
+            if (_dragGuideTransform == null || _launchOriginTransform == null)
+            {
+                return;
+            }
+
+            if (!force && !NeedsDragGuideReposition())
+            {
+                return;
+            }
+
+            if (_dragGuideParentRect == null)
+            {
+                _dragGuideParentRect = _dragGuideTransform.parent as RectTransform;
+                if (_dragGuideParentRect == null)
+                {
+                    return;
+                }
+            }
+
+            if (_mainCamera == null)
+            {
+                _mainCamera = Camera.main;
+                if (_mainCamera == null)
+                {
+                    return;
+                }
+            }
+
+            Rect parentRect = _dragGuideParentRect.rect;
+            if (parentRect.height <= 1f)
+            {
+                return;
+            }
+
+            Vector3 originWorldPos = _launchOriginTransform.position;
+            Vector3 screenPos = _mainCamera.WorldToScreenPoint(originWorldPos);
+            if (screenPos.z < 0f)
+            {
+                return;
+            }
+
+            Camera uiCamera = (_rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                ? _rootCanvas.worldCamera
+                : null;
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    _dragGuideParentRect,
+                    new Vector2(screenPos.x, screenPos.y),
+                    uiCamera,
+                    out Vector2 originLocalPoint))
+            {
+                return;
+            }
+
+            float dragHeight = _dragGuideTransform.rect.height > 1f
+                ? _dragGuideTransform.rect.height
+                : _dragGuideTransform.sizeDelta.y;
+            float dragHalfHeight = dragHeight * 0.5f;
+
+            // LaunchOrigin 흰 점 중심 기준 위쪽(+70~+90px) 여유 공간에 가이드 중심을 배치
+            float targetCenterLocalY = originLocalPoint.y + _dragGuideOffsetAboveLaunchOrigin;
+
+            // 하단 천체 도감 버튼(LobbyEncyclopediaButton) 상단과 최소 36px 이상 간격 보장
+            if (_lobbyEncyclopediaRect != null && _lobbyEncyclopediaRect.gameObject.activeInHierarchy)
+            {
+                float encTopLocalY;
+                if (_lobbyEncyclopediaRect.parent == _dragGuideParentRect)
+                {
+                    float encHeight = _lobbyEncyclopediaRect.rect.height > 1f
+                        ? _lobbyEncyclopediaRect.rect.height
+                        : _lobbyEncyclopediaRect.sizeDelta.y;
+                    float encAnchorLocalY = parentRect.yMin + (_lobbyEncyclopediaRect.anchorMin.y * parentRect.height);
+                    encTopLocalY = encAnchorLocalY
+                        + _lobbyEncyclopediaRect.anchoredPosition.y
+                        + ((1f - _lobbyEncyclopediaRect.pivot.y) * encHeight);
+                }
+                else
+                {
+                    Vector3 encWorldTop = _lobbyEncyclopediaRect.TransformPoint(new Vector3(0f, _lobbyEncyclopediaRect.rect.yMax, 0f));
+                    encTopLocalY = _dragGuideParentRect.InverseTransformPoint(encWorldTop).y;
+                }
+
+                float minCenterLocalY = encTopLocalY + _dragGuideMinGapAboveEncyclopedia + dragHalfHeight + _dragGuideBobAmplitude;
+                if (targetCenterLocalY < minCenterLocalY)
+                {
+                    targetCenterLocalY = minCenterLocalY;
+                }
+            }
+
+            float maxCenterLocalY = parentRect.yMax - 360f;
+            if (targetCenterLocalY > maxCenterLocalY && maxCenterLocalY > parentRect.yMin + dragHalfHeight)
+            {
+                targetCenterLocalY = maxCenterLocalY;
+            }
+
+            float anchorLocalY = parentRect.yMin + (_dragGuideTransform.anchorMin.y * parentRect.height);
+            float pivotOffsetFromCenter = (_dragGuideTransform.pivot.y - 0.5f) * dragHeight;
+            float anchoredY = (targetCenterLocalY + pivotOffsetFromCenter) - anchorLocalY;
+
+            _dragGuideBasePosition = new Vector2(0f, anchoredY);
+            _dragGuideTransform.anchoredPosition = _dragGuideBasePosition;
+
+            _lastDragGuideScreenWidth = Screen.width;
+            _lastDragGuideScreenHeight = Screen.height;
+            _lastDragGuideSafeArea = Screen.safeArea;
+            _lastDragGuideOrthoSize = _mainCamera.orthographicSize;
+            _lastDragGuideParentHeight = parentRect.height;
+            _lastDragGuideOriginWorldPos = originWorldPos;
+            _hasPositionedDragGuide = true;
         }
 
         private void CacheLobbyPositions()
@@ -422,6 +716,33 @@ namespace StarForger.UI
             if (_starDustText != null && _upgradeManager != null)
             {
                 _starDustText.SetText(_starDustFormat, _upgradeManager.StarDust);
+            }
+
+            RefreshEncyclopediaButtonBadge();
+        }
+
+        private void RefreshEncyclopediaButtonBadge()
+        {
+            if (_upgradeManager == null)
+            {
+                return;
+            }
+
+            if (_encyclopediaRedDot != null)
+            {
+                bool showRedDot = _upgradeManager.HasUnseenEncyclopediaStar;
+                if (_encyclopediaRedDot.activeSelf != showRedDot)
+                {
+                    _encyclopediaRedDot.SetActive(showRedDot);
+                }
+            }
+
+            if (_encyclopediaCollectionText != null)
+            {
+                StageDatabase db = _stageLoader != null ? _stageLoader.Database : null;
+                int total = db != null ? db.ValidStageCount : 0;
+                int unlocked = db != null ? _upgradeManager.GetUnlockedCount(db) : _upgradeManager.GetUnlockedCount();
+                _encyclopediaCollectionText.SetText("{0} / {1}", unlocked, total);
             }
         }
 
@@ -476,6 +797,11 @@ namespace StarForger.UI
                     ? stageData.archetype.tierDisplayName
                     : string.Empty;
                 _starTierText.SetText(tierName);
+            }
+
+            if (_lastVisualState == GameState.Lobby)
+            {
+                RepositionDragGuideAboveLaunchOrigin(force: true);
             }
         }
 
@@ -582,6 +908,8 @@ namespace StarForger.UI
 
         private void UpdateLobbyOverlayForState(GameState state)
         {
+            UpdateInGameHudGroupsForState(state);
+
             if (_lobbyOverlayGroup == null)
             {
                 return;
@@ -611,6 +939,7 @@ namespace StarForger.UI
                 if (_dragGuideTransform != null)
                 {
                     _dragGuideTransform.anchoredPosition = _dragGuideBasePosition;
+                    RepositionDragGuideAboveLaunchOrigin(force: true);
                 }
 
                 if (lobbyUpgradeWasActive && _lobbyUpgradePanel != null)
@@ -652,6 +981,70 @@ namespace StarForger.UI
                     _lobbyOverlayGroup.gameObject.SetActive(false);
                 }
             }
+        }
+
+        private void UpdateInGameHudGroupsForState(GameState state)
+        {
+            if (state == GameState.Lobby)
+            {
+                // 로비에서는 상단 스테이지 진행 바/별 이름 및 하단 운석 바를 숨겨 타이틀·업그레이드 패널과 완전 분리
+                SetCanvasGroupImmediate(_stageInfoGroup, 0f, ref _isStageInfoFading);
+                SetCanvasGroupImmediate(_ammoBarCanvasGroup, 0f, ref _isAmmoBarFading);
+            }
+            else if (state == GameState.Playing)
+            {
+                // 인게임 전환 시 상단 스테이지 진행 바와 하단 운석 바를 부드럽게 페이드 인
+                BeginCanvasGroupFade(_stageInfoGroup, 1f, ref _isStageInfoFading, ref _stageInfoFadeElapsed, ref _stageInfoStartAlpha, ref _stageInfoTargetAlpha);
+                BeginCanvasGroupFade(_ammoBarCanvasGroup, 1f, ref _isAmmoBarFading, ref _ammoBarFadeElapsed, ref _ammoBarStartAlpha, ref _ammoBarTargetAlpha);
+            }
+            else
+            {
+                SetCanvasGroupImmediate(_stageInfoGroup, 1f, ref _isStageInfoFading);
+                SetCanvasGroupImmediate(_ammoBarCanvasGroup, 0f, ref _isAmmoBarFading);
+            }
+        }
+
+        private static void SetCanvasGroupImmediate(CanvasGroup group, float alpha, ref bool isFading)
+        {
+            isFading = false;
+            if (group == null)
+            {
+                return;
+            }
+
+            group.alpha = alpha;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+        }
+
+        private static void BeginCanvasGroupFade(
+            CanvasGroup group,
+            float targetAlpha,
+            ref bool isFading,
+            ref float elapsed,
+            ref float startAlpha,
+            ref float cachedTargetAlpha)
+        {
+            if (group == null)
+            {
+                isFading = false;
+                return;
+            }
+
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            if (Mathf.Approximately(group.alpha, targetAlpha))
+            {
+                isFading = false;
+                group.alpha = targetAlpha;
+                return;
+            }
+
+            startAlpha = group.alpha;
+            cachedTargetAlpha = targetAlpha;
+            elapsed = 0f;
+            isFading = true;
         }
 
         private void HandleDopamineResultPanel(GameState state)
@@ -717,6 +1110,11 @@ namespace StarForger.UI
             if (_settingsPanel != null && _settingsPanel.IsOpen)
             {
                 _settingsPanel.Close();
+            }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.MarkEncyclopediaSeen();
             }
 
             _encyclopediaPanel.Open();

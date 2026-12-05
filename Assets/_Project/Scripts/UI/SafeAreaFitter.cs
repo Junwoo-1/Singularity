@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace StarForger.UI
@@ -5,7 +6,7 @@ namespace StarForger.UI
     /// <summary>
     /// 모바일 기기의 Screen.safeArea(상단 상태 표시줄·노치·펀치홀, 하단 내비게이션 바·제스처 영역)에 맞춰
     /// 대상 RectTransform의 앵커를 자동 보정하는 Zero-GC 컴포넌트입니다.
-    /// 해상도, 안전 영역, 화면 방향이 실제로 변경된 프레임에만 갱신을 수행합니다.
+    /// 반투명 안드로이드 시스템 바로 인해 safeArea.yMin이 0으로 보고되는 기기에서도 최소 하단 안전 패딩을 보장합니다.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     public class SafeAreaFitter : MonoBehaviour
@@ -30,26 +31,30 @@ namespace StarForger.UI
         [Tooltip("Safe Area 하단 경계 안쪽으로 추가 확보할 여백 (Canvas 기준 픽셀)")]
         [SerializeField, Min(0f)] private float _extraBottomPadding = 0f;
 
+        [Tooltip("일부 안드로이드 기기(3버튼 내비게이션 바 반투명 겹침 등)에서 Screen.safeArea.yMin이 0 또는 과소 보고될 때 보장할 최소 하단 안전 패딩 (Canvas 기준 픽셀)")]
+        [SerializeField, Min(0f)] private float _minBottomPaddingPx = 48f;
+
         private RectTransform _rectTransform;
+        private Canvas _rootCanvas;
         private Rect _lastSafeArea;
         private int _lastScreenWidth;
         private int _lastScreenHeight;
+        private float _lastCanvasScaleFactor = -1f;
         private ScreenOrientation _lastOrientation = ScreenOrientation.AutoRotation;
         private bool _hasAppliedOnce;
 
+        /// <summary>SafeArea 보정이 실제로 갱신되었을 때 발행됩니다.</summary>
+        public event Action OnSafeAreaApplied;
+
         private void Awake()
         {
-            _rectTransform = GetComponent<RectTransform>();
+            CacheComponents();
             ApplySafeArea(force: true);
         }
 
         private void OnEnable()
         {
-            if (_rectTransform == null)
-            {
-                _rectTransform = GetComponent<RectTransform>();
-            }
-
+            CacheComponents();
             ApplySafeArea(force: true);
         }
 
@@ -59,12 +64,14 @@ namespace StarForger.UI
             int screenHeight = Screen.height;
             Rect safeArea = Screen.safeArea;
             ScreenOrientation orientation = Screen.orientation;
+            float scaleFactor = GetCanvasScaleFactor();
 
             if (!_hasAppliedOnce
                 || screenWidth != _lastScreenWidth
                 || screenHeight != _lastScreenHeight
                 || orientation != _lastOrientation
-                || safeArea != _lastSafeArea)
+                || safeArea != _lastSafeArea
+                || !Mathf.Approximately(scaleFactor, _lastCanvasScaleFactor))
             {
                 ApplySafeArea(force: false);
             }
@@ -78,15 +85,36 @@ namespace StarForger.UI
             ApplySafeArea(force: true);
         }
 
-        private void ApplySafeArea(bool force)
+        private void CacheComponents()
         {
             if (_rectTransform == null)
             {
                 _rectTransform = GetComponent<RectTransform>();
-                if (_rectTransform == null)
-                {
-                    return;
-                }
+            }
+
+            if (_rootCanvas == null)
+            {
+                Canvas canvas = GetComponentInParent<Canvas>();
+                _rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            }
+        }
+
+        private float GetCanvasScaleFactor()
+        {
+            if (_rootCanvas != null && _rootCanvas.scaleFactor > 0.01f)
+            {
+                return _rootCanvas.scaleFactor;
+            }
+
+            return 1f;
+        }
+
+        private void ApplySafeArea(bool force)
+        {
+            CacheComponents();
+            if (_rectTransform == null)
+            {
+                return;
             }
 
             int screenWidth = Screen.width;
@@ -103,12 +131,15 @@ namespace StarForger.UI
             }
 
             ScreenOrientation orientation = Screen.orientation;
+            float scaleFactor = GetCanvasScaleFactor();
+
             if (!force
                 && _hasAppliedOnce
                 && screenWidth == _lastScreenWidth
                 && screenHeight == _lastScreenHeight
                 && orientation == _lastOrientation
-                && safeArea == _lastSafeArea)
+                && safeArea == _lastSafeArea
+                && Mathf.Approximately(scaleFactor, _lastCanvasScaleFactor))
             {
                 return;
             }
@@ -117,6 +148,7 @@ namespace StarForger.UI
             _lastScreenHeight = screenHeight;
             _lastOrientation = orientation;
             _lastSafeArea = safeArea;
+            _lastCanvasScaleFactor = scaleFactor;
             _hasAppliedOnce = true;
 
             float invWidth = 1f / screenWidth;
@@ -140,10 +172,23 @@ namespace StarForger.UI
                 maxY = 1f;
             }
 
+            // 반투명 안드로이드 3버튼 내비게이션 바 등으로 safeArea.yMin이 0 또는 최소 기준 미만인 경우 보정
+            float fallbackBottomPadding = 0f;
+            if (_conformBottom && _minBottomPaddingPx > 0f)
+            {
+                float reportedBottomCanvasPx = safeArea.yMin / scaleFactor;
+                if (reportedBottomCanvasPx < _minBottomPaddingPx)
+                {
+                    fallbackBottomPadding = _minBottomPaddingPx - reportedBottomCanvasPx;
+                }
+            }
+
             _rectTransform.anchorMin = new Vector2(minX, minY);
             _rectTransform.anchorMax = new Vector2(maxX, maxY);
-            _rectTransform.offsetMin = new Vector2(0f, _extraBottomPadding);
+            _rectTransform.offsetMin = new Vector2(0f, _extraBottomPadding + fallbackBottomPadding);
             _rectTransform.offsetMax = new Vector2(0f, -_extraTopPadding);
+
+            OnSafeAreaApplied?.Invoke();
         }
 
 #if UNITY_EDITOR
@@ -151,6 +196,7 @@ namespace StarForger.UI
         {
             _extraTopPadding = Mathf.Max(0f, _extraTopPadding);
             _extraBottomPadding = Mathf.Max(0f, _extraBottomPadding);
+            _minBottomPaddingPx = Mathf.Max(0f, _minBottomPaddingPx);
 
             if (Application.isPlaying && _rectTransform != null)
             {
