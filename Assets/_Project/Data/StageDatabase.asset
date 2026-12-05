@@ -63,3 +63,154 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7c6ca420cc9b0364bb3fe33cbd581414, type: 2}
   - {fileID: 11400000, guid: faf86d7bf03ec9840a1ee040d9aff95d, type: 2}
   - {fileID: 11400000, guid: 19a27c3d3b0993f41ac74a46f3c2f09d, type: 2}
+  - {fileID: 11400000, guid: 9017d5970f19fa84faac6a2bc34aa0f8, type: 2}
+  - {fileID: 11400000, guid: 2d4886a571d03054d928f4892afbb8e9, type: 2}
+  - {fileID: 11400000, guid: 10e168ef95447d14f862a5dc143429a1, type: 2}
+  - {fileID: 11400000, guid: 510c98fe72177954d979694cda8110e1, type: 2}
+  - {fileID: 11400000, guid: 50ff7f7b8bafc24499ab12039d49766e, type: 2}
+  - {fileID: 11400000, guid: aa07653bd2565ea4188c61703369d43f, type: 2}
+  - {fileID: 11400000, guid: 02f9d7d795d2948469826d69748f4182, type: 2}
+  - {fileID: 11400000, guid: 9038baf1e940d834e8ee80b9d2fc65f5, type: 2}
+  - {fileID: 11400000, guid: 3164c4f72a83f58458930feebe229e4a, type: 2}
+  - {fileID: 11400000, guid: 31866d169cc04ee46b50e62d893c8cb9, type: 2}
+  - {fileID: 11400000, guid: e3b1c6103b351dd499c253e85d235dc7, type: 2}
+  - {fileID: 11400000, guid: 1447284b23126ee4bb91bd3d778194bf, type: 2}
+  - {fileID: 11400000, guid: f130dfb6a1cd4d3429327ca107efbb3c, type: 2}
+  - {fileID: 11400000, guid: 69a65583821ccc14c946e99973db51b3, type: 2}
+  - {fileID: 11400000, guid: 9cd807aa6182b2e41afcf7696635c617, type: 2}
+  - {fileID: 11400000, guid: 9169ccefd9ad79a4cb157898825baa5c, type: 2}
+  - {fileID: 11400000, guid: 973e081db9cf6624f9d6ad1fe57072d2, type: 2}
+  - {fileID: 11400000, guid: b6c14e20f314ceb448eb0405331346bd, type: 2}
+  - {fileID: 11400000, guid: f1da362cf3e13044b9c7fb03a12feb4b, type: 2}
+  - {fileID: 11400000, guid: 7a3a871daab6d3e46a30d546163bb2ab, type: 2}
+  - {fileID: 11400000, guid: b6e48e63153a95646aad17a3c1c95b34, type: 2}
+  - {fileID: 11400000, guid: ea96e0a497334fb4f97e3a06c466eefb, type: 2}
+  - {fileID: 11400000, guid: eb678d88ac128f849bc3e8234b5a4eeb, type: 2}
+  - {fileID: 11400000, guid: 38ce218dbee37be47979ffcf02918937, type: 2}
+  - {fileID: 11400000, guid: 6b2176e8fcc649b4bb5a2a7b76d1b8b8, type: 2}
+  - {fileID: 11400000, guid: 82a2e7aec406d3a428fcd2de83262303, type: 2}
+  - {fileID: 11400000, guid: 7970c7856d6451d4c83fb13adcee3e60, type: 2}
+  - {fileID: 11400000, guid: 2ef1795ad037ee249a7ae015965069ea, type: 2}
+  - {fileID: 11400000, guid: 19b48a0949bca6141ab876c73cce22fe, type: 2}
+  - {fileID: 11400000, guid: 7691a1051aec93740978b108f4343d47, type: 2}
+  - {fileID: 11400000, guid: a13b15f3d17a29d4d97b52c11a0cb325, type: 2}
+  - {fileID: 11400000, guid: 5a2efe6100e42f242960bb83833446d5, type: 2}
+  - {fileID: 11400000, guid: 08aa2fbc9d8610841be63e4954fc625e, type: 2}
+  - {fileID: 11400000, guid: 3e293d77c1f04c445a430fb4a863b8de, type: 2}
+  - {fileID: 11400000, guid: 255c4ac10db7c6346bde88f8d5c3281f, type: 2}
+  - {fileID: 11400000, guid: 4e7952c64fbd1d34d981376247b29e52, type: 2}
+  - {fileID: 11400000, guid: 5406b2eae2f164e43a9e91f940066534, type: 2}
+  - {fileID: 11400000, guid: 2fb44858d5e47574186edf51ed9b11cc, type: 2}
+  - {fileID: 11400000, guid: dac4fde6c5c43254ea3cb1633a537b35, type: 2}
+  - {fileID: 11400000, guid: 53bcf3221dcfc1f4e80a4f56cab0c80c, type: 2}
+  - {fileID: 11400000, guid: 281f922853f5fba4084e0c9f3bfcf501, type: 2}
+  - {fileID: 11400000, guid: 62ac68032e7bb4542babcde4fd325e8d, type: 2}
+  - {fileID: 11400000, guid: 8794063d941541544bb3975cd7aa2762, type: 2}
+  - {fileID: 11400000, guid: 5ef22f97aa831904c85f636eba468f77, type: 2}
+  - {fileID: 11400000, guid: b3d426f93610a5345a27fadcbab2d812, type: 2}
+  - {fileID: 11400000, guid: 0df5a0c2bb99d6b4b81e63dd070003d7, type: 2}
+  - {fileID: 11400000, guid: 75232ac6c6c6e554b90c6885b3d2238f, type: 2}
+  - {fileID: 11400000, guid: 65164e8f9582b89479178fb50ca43a3d, type: 2}
+  - {fileID: 11400000, guid: e8030e004a0cf1142913fd033dd608c3, type: 2}
+  - {fileID: 11400000, guid: 84ee68f2b7677e5498ccc747414385f1, type: 2}
+  chapters:
+  - chapterId: CH01_LOCAL
+    chapterNumber: 1
+    regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+    chapterName: "\uAC00\uAE4C\uC6B4 \uC774\uC6C3"
+    chapterSubtitle: "\uD0DC\uC591\uACC4\uC5D0\uC11C \uAC00\uC7A5 \uAC00\uAE4C\uC6B4
+      \uC774\uC6C3 \uD56D\uC131\uACFC \uC2DC\uB9AC\uC6B0\uC2A4 \uC131\uACC4"
+    themeColor: {r: 0.3, g: 0.8, b: 1, a: 1}
+    startStageNumber: 1
+    endStageNumber: 10
+    passiveRewardTag: CH01_STARDUST_5
+  - chapterId: CH02_ORION
+    chapterNumber: 2
+    regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+    chapterName: "\uC624\uB9AC\uC628 & \uACA8\uC6B8 \uB300\uC0BC\uAC01\uD615"
+    chapterSubtitle: "\uACA8\uC6B8 \uBC24\uD558\uB298\uC744 \uC218\uB193\uB294 \uAC70\uB300\uD55C
+      \uCCAD\uC0C9\xB7\uC801\uC0C9 \uCD08\uAC70\uC131 \uC9C0\uB300"
+    themeColor: {r: 0.45, g: 0.72, b: 1, a: 1}
+    startStageNumber: 11
+    endStageNumber: 20
+    passiveRewardTag: CH02_MASS_5
+  - chapterId: CH03_TAURUS
+    chapterNumber: 3
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uD669\uC18C & \uB9C8\uCC28\uBD80\uC790\uB9AC"
+    chapterSubtitle: "\uD50C\uB808\uC774\uC544\uB370\uC2A4 \uC0B0\uAC1C\uC131\uB2E8\uACFC
+      \uBD89\uC740 \uD669\uC18C\uC758 \uB208 \uC54C\uB370\uBC14\uB780"
+    themeColor: {r: 1, g: 0.68, b: 0.32, a: 1}
+    startStageNumber: 21
+    endStageNumber: 30
+    passiveRewardTag: CH03_SWINGBY_5
+  - chapterId: CH04_URSA
+    chapterNumber: 4
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uBD81\uB450\uCE60\uC131 & \uBD81\uADF9\uC131"
+    chapterSubtitle: "\uBD81\uCABD \uD558\uB298\uC758 \uAE38\uC7A1\uC774 \uBD81\uB450\uCE60\uC131\uACFC
+      \uBCC0\uAD11 \uCD08\uAC70\uC131 \uD3F4\uB77C\uB9AC\uC2A4"
+    themeColor: {r: 0.64, g: 0.86, b: 1, a: 1}
+    startStageNumber: 31
+    endStageNumber: 40
+    passiveRewardTag: CH04_AMMO_1
+  - chapterId: CH05_CYGNUS
+    chapterNumber: 5
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uBC31\uC870 & \uC5EC\uB984 \uB300\uC0BC\uAC01\uD615"
+    chapterSubtitle: "\uC740\uD558\uC218 \uC704\uB97C \uB098\uB294 \uC5EC\uB984 \uB300\uC0BC\uAC01\uD615\uACFC
+      \uCD5C\uCD08\uC758 \uBE14\uB799\uD640"
+    themeColor: {r: 0.52, g: 0.62, b: 1, a: 1}
+    startStageNumber: 41
+    endStageNumber: 50
+    passiveRewardTag: CH05_SWINGBY_8
+  - chapterId: CH06_SCORPIUS
+    chapterNumber: 6
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uC804\uAC08 & \uAD81\uC218\uC790\uB9AC"
+    chapterSubtitle: "\uC740\uD558\uC218 \uC911\uC2EC \uBC29\uD5A5\uC73C\uB85C \uBE5B\uB098\uB294
+      \uC804\uAC08\uC758 \uC2EC\uC7A5 \uC548\uD0C0\uB808\uC2A4"
+    themeColor: {r: 1, g: 0.42, b: 0.34, a: 1}
+    startStageNumber: 51
+    endStageNumber: 60
+    passiveRewardTag: CH06_MASS_8
+  - chapterId: CH07_PERSEUS
+    chapterNumber: 7
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uCE74\uC2DC\uC624\uD398\uC774\uC544 & \uD398\uB974\uC138\uC6B0\uC2A4"
+    chapterSubtitle: "\uC2DD\uBCC0\uAD11\uC131 \uC54C\uACE8\uACFC \uC740\uD558 \uC678\uACFD\uC758
+      \uCD08\uB300\uD615 \uADF9\uB300\uAC70\uC131"
+    themeColor: {r: 0.84, g: 0.54, b: 1, a: 1}
+    startStageNumber: 61
+    endStageNumber: 70
+    passiveRewardTag: CH07_STARDUST_10
+  - chapterId: CH08_SOUTHERN
+    chapterNumber: 8
+    regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+    chapterName: "\uB0A8\uC2ED\uC790 & \uB0A8\uBC18\uAD6C \uAC70\uC131"
+    chapterSubtitle: "\uCE74\uB178\uD478\uC2A4, \uC544\uD06C\uB8E9\uC2A4, \uD3ED\uBC1C\uD558\uB294
+      \uAC70\uC778 \uC5D0\uD0C0 \uCE74\uB9AC\uB098\uC774"
+    themeColor: {r: 0.32, g: 0.9, b: 0.78, a: 1}
+    startStageNumber: 71
+    endStageNumber: 80
+    passiveRewardTag: CH08_SWINGBY_10
+  - chapterId: CH09_CORE
+    chapterNumber: 9
+    regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+    chapterName: "\uC740\uD558 \uC911\uC2EC & \uADF9\uD55C \uCC9C\uCCB4"
+    chapterSubtitle: "\uCD08\uACE0\uBC00\uB3C4 \uD384\uC11C\xB7\uB9C8\uADF8\uB124\uD0C0\uC640
+      \uC6B0\uB9AC \uC740\uD558 \uC911\uC2EC \uAD81\uC218\uC790\uB9AC A*"
+    themeColor: {r: 1, g: 0.78, b: 0.24, a: 1}
+    startStageNumber: 81
+    endStageNumber: 90
+    passiveRewardTag: CH09_MASS_12
+  - chapterId: CH10_EXTRA
+    chapterNumber: 10
+    regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+    chapterName: "\uB9C8\uC824\uB780 & \uC678\uC740\uD558 \uB05D\uC790\uB77D"
+    chapterSubtitle: "\uB9C8\uC824\uB780\xB7\uC548\uB4DC\uB85C\uBA54\uB2E4 \uC740\uD558\uB97C
+      \uB118\uC5B4 \uD0DC\uCD08\uC758 \uBCC4 \uC5D0\uC544\uB80C\uB378\uAE4C\uC9C0"
+    themeColor: {r: 0.76, g: 0.4, b: 1, a: 1}
+    startStageNumber: 91
+    endStageNumber: 100
+    passiveRewardTag: CH10_COSMIC_MASTER

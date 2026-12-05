@@ -104,9 +104,15 @@ namespace StarForger.Core
                 return;
             }
 
-            // 3순위: 천체 도감이 열려 있으면 닫기
+            // 3순위: 천체 도감이 열려 있으면 (드롭다운이 펼쳐져 있으면 드롭다운만 먼저 닫고, 아니면 도감 닫기)
             if (_encyclopediaPanel != null && _encyclopediaPanel.IsOpen)
             {
+                if (_encyclopediaPanel.IsChapterDropdownOpen)
+                {
+                    _encyclopediaPanel.CloseChapterDropdown();
+                    return;
+                }
+
                 _encyclopediaPanel.Close();
                 return;
             }

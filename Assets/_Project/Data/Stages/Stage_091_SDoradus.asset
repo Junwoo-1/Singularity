@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_091_SDoradus
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 91
+  starName: "S \uB3C4\uB77C\uB3C4"
+  catalogId: S Doradus
+  spectralType: A0e-F5Ia
+  distanceLightYears: 169000
+  encyclopediaDescription: "\uB300\uB9C8\uC824\uB780\uC740\uD558\uC5D0\uC11C \uAC00\uC7A5
+    \uBC1D\uC740 \uBCC4 \uC911 \uD558\uB098\uC774\uC790 \uBC1C\uAD11 \uCCAD\uC0C9
+    \uBCC0\uAD11\uC131(S \uB3C4\uB77C\uB3C4\uD615 \uBCC0\uAD11\uC131)\uC758 \uC6D0\uD615\uC774
+    \uB41C \uC678\uC740\uD558 \uADF9\uB300\uAC70\uC131\uC785\uB2C8\uB2E4. \uC218\uC2ED
+    \uB144 \uC8FC\uAE30\uB85C \uD45C\uBA74 \uC628\uB3C4\uC640 \uD06C\uAE30\uAC00
+    \uADF9\uC801\uC73C\uB85C \uBCC0\uD558\uBA70 \uAC70\uB300\uD55C \uBB3C\uC9C8\uC744
+    \uBD84\uCD9C\uD569\uB2C8\uB2E4."
+  chapterId: CH10_EXTRA
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uB300\uB9C8\uC824\uB780\uC740\uD558"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
+  targetMassScore: 1030
+  startingAmmo: 12
+  starGravityStrength: 112
+  starInfluenceRadius: 12.6
+  launchOriginMode: 1
+  launchArcHalfAngle: 44
+  planets:
+  - orbitRadius: 1.86
+    angularSpeed: -139
+    initialAngle: 284
+    gravityStrength: 25.5
+    influenceRadius: 3.8
+    planetScale: 0.31
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 3.1599998
+    angularSpeed: 122
+    initialAngle: 20
+    gravityStrength: 26.800001
+    influenceRadius: 3.9
+    planetScale: 0.32999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 4.44
+    angularSpeed: -98
+    initialAngle: 154
+    gravityStrength: 27
+    influenceRadius: 3.9
+    planetScale: 0.34
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

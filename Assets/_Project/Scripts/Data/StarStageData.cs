@@ -74,6 +74,26 @@ namespace StarForger.Data
         [TextArea(3, 6)]
         public string encyclopediaDescription = string.Empty;
 
+        [Header("은하 / 별자리 챕터 소속 정보")]
+        [Tooltip("소속 챕터 고유 식별자 (예: CH01_LOCAL, CH02_ORION)")]
+        public string chapterId = string.Empty;
+
+        [Tooltip("상위 은하/우주 구역명 (예: 태양계 이웃, 우리 은하 별자리, 은하 중심 & 외은하)")]
+        public string regionName = string.Empty;
+
+        [Tooltip("소속 별자리 또는 성단/은하 명칭 (예: 오리온자리, 대마젤란은하)")]
+        public string constellationName = string.Empty;
+
+        [Tooltip("챕터 마지막 10번째 보스 스테이지 여부")]
+        public bool isBossStage = false;
+
+        [Header("패치 3 엔드게임 · 기믹 예약 필드")]
+        [Tooltip("3성 마스터리 기준 최소 발사 횟수 (CSV 미입력 시 StageBalanceGenerator가 자동 계산)")]
+        [Min(1)] public int parShots = 3;
+
+        [Tooltip("패치 3 천체 기믹 연동 태그 (None, ArcShield, BinaryStar, BlackHole, Wormhole 등)")]
+        public string gimmickTag = "None";
+
         [Header("게임플레이 밸런스 데이터")]
         [Tooltip("유형별 외형·기본 스케일 프리셋(StarArchetypeData) 참조")]
         public StarArchetypeData archetype = null;
@@ -111,6 +131,11 @@ namespace StarForger.Data
             starGravityStrength = Mathf.Max(0f, starGravityStrength);
             starInfluenceRadius = Mathf.Max(0.1f, starInfluenceRadius);
             launchArcHalfAngle = Mathf.Clamp(launchArcHalfAngle, 0f, 65f);
+            parShots = Mathf.Max(1, parShots);
+            if (string.IsNullOrWhiteSpace(gimmickTag))
+            {
+                gimmickTag = "None";
+            }
 
             if (planets != null)
             {

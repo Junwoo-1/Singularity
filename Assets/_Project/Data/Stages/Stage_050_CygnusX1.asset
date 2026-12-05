@@ -21,34 +21,40 @@ MonoBehaviour:
     \uD655\uC99D\uD55C \uD0DC\uC591 \uC9C8\uB7C9 21\uBC30 \uADDC\uBAA8\uC758 \uD56D\uC131\uC9C8\uB7C9
     \uBE14\uB799\uD640\uC785\uB2C8\uB2E4. \uB3D9\uBC18 \uCD08\uAC70\uC131\uC758 \uAC00\uC2A4\uB97C
     \uBE68\uC544\uB4E4\uC774\uBA70 \uD615\uC131\uD55C \uAC15\uCC29 \uC6D0\uBC18\uACFC
-    \uADF9\uD55C\uC758 3\uC911 \uACE0\uC18D \uADA4\uB3C4\uB97C \uB6AB\uACE0 \uCD5C\uD6C4\uC758
-    \uC911\uB825 \uC2DC\uB828\uC744 \uC815\uBCF5\uD558\uC138\uC694."
+    \uACE0\uC18D 3\uC911 \uADA4\uB3C4\uB97C \uB3CC\uD30C\uD574 \uCCAB \uBC88\uC9F8
+    \uC911\uB825 \uD2B9\uC774\uC810\uC744 \uC815\uBCF5\uD558\uC138\uC694."
+  chapterId: CH05_CYGNUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uBC31\uC870\uC790\uB9AC"
+  isBossStage: 1
+  parShots: 6
+  gimmickTag: BlackHole
   archetype: {fileID: 11400000, guid: a3b54a99bb36e594bb5c2c37b3233af1, type: 2}
-  targetMassScore: 1180
-  startingAmmo: 12
-  starGravityStrength: 136
-  starInfluenceRadius: 13.5
+  targetMassScore: 740
+  startingAmmo: 11
+  starGravityStrength: 146
+  starInfluenceRadius: 13.7
   launchOriginMode: 2
-  launchArcHalfAngle: 46
+  launchArcHalfAngle: 39
   planets:
-  - orbitRadius: 1.78
-    angularSpeed: 154
+  - orbitRadius: 1.76
+    angularSpeed: 134
     initialAngle: 0
-    gravityStrength: 24
-    influenceRadius: 3.7
+    gravityStrength: 21.5
+    influenceRadius: 3.6
     planetScale: 0.3
     planetColor: {r: 0.7137255, g: 0.41960785, b: 1, a: 1}
-  - orbitRadius: 3.06
-    angularSpeed: -126
+  - orbitRadius: 3.05
+    angularSpeed: -108
     initialAngle: 120
-    gravityStrength: 25.5
-    influenceRadius: 3.9
+    gravityStrength: 23
+    influenceRadius: 3.8
     planetScale: 0.33
     planetColor: {r: 0.36078432, g: 0.9098039, b: 1, a: 1}
-  - orbitRadius: 4.36
-    angularSpeed: 102
+  - orbitRadius: 4.34
+    angularSpeed: 88
     initialAngle: 240
-    gravityStrength: 27
-    influenceRadius: 4.1
+    gravityStrength: 24.5
+    influenceRadius: 4
     planetScale: 0.36
     planetColor: {r: 1, g: 0.5019608, b: 0.32156864, a: 1}

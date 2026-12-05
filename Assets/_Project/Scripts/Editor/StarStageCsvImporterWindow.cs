@@ -11,33 +11,59 @@ using UnityEngine;
 namespace StarForger.Editor
 {
     /// <summary>
-    /// RFC-4180 CSV 마스터 파일에서 대규모 실제 별 스테이지(StarStageData) 에셋을 GUID 보존(Upsert) 방식으로
-    /// 검증(Dry Run)·일괄 생성·StageDatabase 정렬 등록·UTF-8 BOM CSV 내보내기까지 수행하는 에디터 윈도우입니다.
+    /// 다중 챕터 CSV 폴더(Assets/_Project/Data/CSV/Chapters/) 일괄 병합 임포트 및 단일 CSV 임포트를 지원하는
+    /// Star Forger 대규모 스테이지·챕터 파이프라인 에디터 윈도우입니다.
+    /// 기존 StarStageData/StarArchetypeData GUID를 보존(Upsert)하며, Dry Run 밸런스·연속성 검증,
+    /// StageDatabase.chapters 자동 집계, UTF-8 BOM CSV 내보내기를 제공합니다.
     /// </summary>
     public class StarStageCsvImporterWindow : EditorWindow
     {
         private const string MenuPath = "StarForger/Stage CSV Pipeline Window";
+        private const string DefaultChaptersCsvFolder = "Assets/_Project/Data/CSV/Chapters";
         private const string DefaultMasterCsvPath = "Assets/_Project/Data/CSV/StarStagesMaster.csv";
         private const string DefaultStagesFolder = "Assets/_Project/Data/Stages";
         private const string DefaultArchetypesFolder = "Assets/_Project/Data/Archetypes";
         private const string DefaultDatabasePath = "Assets/_Project/Data/StageDatabase.asset";
+        private const string ChaptersMetaFileName = "ChaptersMeta.csv";
 
-        private static readonly string[] CanonicalHeaders =
+        private enum ImportSourceMode
+        {
+            ImportAllChapterCsvs = 0,
+            SingleCsvAsset = 1
+        }
+
+        private static readonly string[] ExtendedExportHeaders =
         {
             "stageNumber",
+            "chapterId",
+            "regionName",
+            "constellationName",
             "starName",
             "catalogId",
+            "archetypeKey",
             "spectralType",
             "distanceLightYears",
-            "archetypeKey",
-            "encyclopediaDescription",
+            "isBossStage",
             "targetMass",
             "startingAmmo",
+            "parShots",
+            "planetCount",
+            "launchMode",
+            "gimmickTag",
+            "customPlanets",
+            "encyclopediaDescription",
             "starGravity",
             "starInfluenceRadius",
-            "launchMode",
-            "launchArcHalfAngle",
-            "customPlanets"
+            "launchArcHalfAngle"
+        };
+
+        private static readonly HashSet<string> KnownGimmickTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "None",
+            "ArcShield",
+            "BinaryStar",
+            "BlackHole",
+            "Wormhole"
         };
 
         private enum LogSeverity
@@ -80,25 +106,63 @@ namespace StarForger.Editor
             }
         }
 
+        private readonly struct ChapterPreset
+        {
+            public readonly string ChapterId;
+            public readonly int ChapterNumber;
+            public readonly string RegionName;
+            public readonly string ChapterName;
+            public readonly string ChapterSubtitle;
+            public readonly Color ThemeColor;
+            public readonly string PassiveRewardTag;
+
+            public ChapterPreset(
+                string chapterId,
+                int chapterNumber,
+                string regionName,
+                string chapterName,
+                string chapterSubtitle,
+                Color themeColor,
+                string passiveRewardTag)
+            {
+                ChapterId = chapterId;
+                ChapterNumber = chapterNumber;
+                RegionName = regionName;
+                ChapterName = chapterName;
+                ChapterSubtitle = chapterSubtitle;
+                ThemeColor = themeColor;
+                PassiveRewardTag = passiveRewardTag;
+            }
+        }
+
         private sealed class ParsedStageRow
         {
+            public string SourceFileName;
             public int LineNumber;
             public int StageNumber;
+            public string ChapterId;
+            public string RegionName;
+            public string ConstellationName;
             public string StarName;
             public string CatalogId;
             public string SpectralType;
             public float DistanceLightYears;
             public string ArchetypeKey;
             public ArchetypePreset ArchetypePreset;
+            public bool IsBossStage;
             public string Description;
             public float CsvTargetMass;
             public int CsvStartingAmmo;
+            public int CsvParShots;
+            public int CsvPlanetCount;
             public float CsvStarGravity;
             public float CsvStarInfluenceRadius;
             public LaunchOriginMode? CsvLaunchMode;
             public float CsvLaunchArcHalfAngle;
+            public string GimmickTag;
             public string RawCustomPlanets;
             public List<PlanetOrbitConfig> CustomPlanets;
+            public StageBalanceGenerator.GeneratedStageBalance PreviewBalance;
         }
 
         // 도감 5대 분류(왜성/주계열성/거성/초거성/특이천체)를 빠짐없이 커버하는 12종 아키타입 프리셋
@@ -116,6 +180,31 @@ namespace StarForger.Editor
             new ArchetypePreset("WhiteDwarf",       "Archetype_WhiteDwarf.asset",       StarEvolutionTier.WhiteDwarf,   "백색왜성",        new Color(0.75f, 0.92f, 1.00f, 1f), 0.46f),
             new ArchetypePreset("NeutronStar",      "Archetype_NeutronStar.asset",      StarEvolutionTier.NeutronStar,  "중성자별",        new Color(0.55f, 0.82f, 1.00f, 1f), 0.38f),
             new ArchetypePreset("BlackHole",        "Archetype_BlackHole.asset",        StarEvolutionTier.NeutronStar,  "항성질량 블랙홀", new Color(0.62f, 0.34f, 1.00f, 1f), 0.42f)
+        };
+
+        // 10개 기본 챕터 메타데이터 프리셋 (11챕터 이후 추가 시 자동 생성 + ChaptersMeta.csv 오버라이드 지원)
+        private static readonly ChapterPreset[] BuiltinChapterPresets =
+        {
+            new ChapterPreset("CH01_LOCAL",    1,  "태양계 이웃",       "가까운 이웃",            "태양계에서 가장 가까운 이웃 항성과 시리우스 성계", new Color(0.30f, 0.80f, 1.00f, 1f), "CH01_STARDUST_5"),
+            new ChapterPreset("CH02_ORION",    2,  "태양계 이웃",       "오리온 & 겨울 대삼각형", "겨울 밤하늘을 수놓는 거대한 청색·적색 초거성 지대", new Color(0.45f, 0.72f, 1.00f, 1f), "CH02_MASS_5"),
+            new ChapterPreset("CH03_TAURUS",   3,  "우리 은하 별자리",  "황소 & 마차부자리",      "플레이아데스 산개성단과 붉은 황소의 눈 알데바란", new Color(1.00f, 0.68f, 0.32f, 1f), "CH03_SWINGBY_5"),
+            new ChapterPreset("CH04_URSA",     4,  "우리 은하 별자리",  "북두칠성 & 북극성",      "북쪽 하늘의 길잡이 북두칠성과 변광 초거성 폴라리스", new Color(0.64f, 0.86f, 1.00f, 1f), "CH04_AMMO_1"),
+            new ChapterPreset("CH05_CYGNUS",   5,  "우리 은하 별자리",  "백조 & 여름 대삼각형",   "은하수 위를 나는 여름 대삼각형과 최초의 블랙홀", new Color(0.52f, 0.62f, 1.00f, 1f), "CH05_SWINGBY_8"),
+            new ChapterPreset("CH06_SCORPIUS", 6,  "우리 은하 별자리",  "전갈 & 궁수자리",        "은하수 중심 방향으로 빛나는 전갈의 심장 안타레스", new Color(1.00f, 0.42f, 0.34f, 1f), "CH06_MASS_8"),
+            new ChapterPreset("CH07_PERSEUS",  7,  "우리 은하 별자리",  "카시오페이아 & 페르세우스", "식변광성 알골과 은하 외곽의 초대형 극대거성", new Color(0.84f, 0.54f, 1.00f, 1f), "CH07_STARDUST_10"),
+            new ChapterPreset("CH08_SOUTHERN", 8,  "우리 은하 별자리",  "남십자 & 남반구 거성",   "카노푸스, 아크룩스, 폭발하는 거인 에타 카리나이", new Color(0.32f, 0.90f, 0.78f, 1f), "CH08_SWINGBY_10"),
+            new ChapterPreset("CH09_CORE",     9,  "은하 중심 & 외은하", "은하 중심 & 극한 천체", "초고밀도 펄서·마그네타와 우리 은하 중심 궁수자리 A*", new Color(1.00f, 0.78f, 0.24f, 1f), "CH09_MASS_12"),
+            new ChapterPreset("CH10_EXTRA",    10, "은하 중심 & 외은하", "마젤란 & 외은하 끝자락", "마젤란·안드로메다 은하를 넘어 태초의 별 에아렌델까지", new Color(0.76f, 0.40f, 1.00f, 1f), "CH10_COSMIC_MASTER")
+        };
+
+        private static readonly Color[] FallbackChapterColors =
+        {
+            new Color(0.30f, 0.80f, 1.00f, 1f),
+            new Color(1.00f, 0.68f, 0.32f, 1f),
+            new Color(0.54f, 0.64f, 1.00f, 1f),
+            new Color(0.32f, 0.90f, 0.78f, 1f),
+            new Color(0.84f, 0.54f, 1.00f, 1f),
+            new Color(1.00f, 0.45f, 0.38f, 1f)
         };
 
         private static readonly Dictionary<string, string> ArchetypeAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -139,27 +228,30 @@ namespace StarForger.Editor
             { "펄서", "NeutronStar" },
             { "마그네타", "NeutronStar" },
             { "블랙홀", "BlackHole" },
+            { "초대질량 블랙홀", "BlackHole" },
             { "항성질량 블랙홀", "BlackHole" },
             { "특이천체", "NeutronStar" }
         };
 
+        private ImportSourceMode _sourceMode = ImportSourceMode.ImportAllChapterCsvs;
+        private string _chaptersCsvFolder = DefaultChaptersCsvFolder;
         private TextAsset _csvAsset;
         private string _stagesOutputFolder = DefaultStagesFolder;
         private string _archetypesFolder = DefaultArchetypesFolder;
         private StageDatabase _stageDatabase;
         private bool _cleanOrphanStageAssets = false;
 
-        private readonly List<LogEntry> _logs = new List<LogEntry>(128);
+        private readonly List<LogEntry> _logs = new List<LogEntry>(256);
         private Vector2 _logScrollPosition;
         private int _lastErrorCount;
         private int _lastWarningCount;
-        private string _lastSummaryBanner = "CSV 파일을 연결하고 [1. CSV 데이터 검증 (Dry Run)]을 실행해 주세요.";
+        private string _lastSummaryBanner = "기본 모드(Import All Chapter CSVs)에서 [1. CSV 데이터 검증 (Dry Run)]을 실행해 10개 챕터(100개 별)를 확인해 주세요.";
 
         [MenuItem(MenuPath)]
         public static void ShowWindow()
         {
             StarStageCsvImporterWindow window = GetWindow<StarStageCsvImporterWindow>("Stage CSV Pipeline");
-            window.minSize = new Vector2(640f, 560f);
+            window.minSize = new Vector2(680f, 620f);
             window.Show();
         }
 
@@ -206,38 +298,72 @@ namespace StarForger.Editor
             {
                 fontSize = 15
             };
-            EditorGUILayout.LabelField("Star Forger — CSV 스테이지 자동 생성 파이프라인", titleStyle);
+            EditorGUILayout.LabelField("Star Forger — 다중 챕터 CSV 스테이지 자동 생성 파이프라인", titleStyle);
             EditorGUILayout.LabelField(
-                "기존 StarStageData 에셋의 GUID를 보존(Upsert)하며 대규모 실제 별 스테이지와 StageDatabase를 안전하게 갱신합니다.",
+                "Chapters 폴더 내 모든 CSV를 파일명 순으로 병합 검증·GUID 보존 Upsert 생성하며, StageDatabase의 스테이지(1~100+) 및 챕터 메타데이터를 자동 갱신합니다.",
                 EditorStyles.wordWrappedMiniLabel);
-            EditorGUILayout.Space(8f);
+            EditorGUILayout.Space(6f);
         }
 
         private void DrawConfigurationSection()
         {
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
-            // CSV TextAsset 슬롯
-            EditorGUILayout.BeginHorizontal();
-            _csvAsset = (TextAsset)EditorGUILayout.ObjectField(
-                new GUIContent("마스터 CSV 파일", "UTF-8(BOM 유무 무관) RFC-4180 형식의 별 스테이지 CSV TextAsset"),
-                _csvAsset,
-                typeof(TextAsset),
-                false);
-            if (GUILayout.Button("기본 CSV", GUILayout.Width(82f)))
+            // 임포트 모드 전환 툴바
+            _sourceMode = (ImportSourceMode)GUILayout.Toolbar(
+                (int)_sourceMode,
+                new[] { "Import All Chapter CSVs (폴더 일괄)", "Single CSV TextAsset (단일 파일)" },
+                GUILayout.Height(26f));
+            EditorGUILayout.Space(6f);
+
+            if (_sourceMode == ImportSourceMode.ImportAllChapterCsvs)
             {
-                _csvAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(DefaultMasterCsvPath);
-                if (_csvAsset == null)
+                EditorGUILayout.BeginHorizontal();
+                _chaptersCsvFolder = EditorGUILayout.TextField(
+                    new GUIContent("챕터 CSV 폴더", "Ch01_*.csv ~ Ch10_*.csv 등 챕터별 CSV 파일이 들어 있는 폴더"),
+                    _chaptersCsvFolder);
+                if (GUILayout.Button("선택", GUILayout.Width(54f)))
                 {
-                    AddLog(LogSeverity.Warning, $"기본 CSV 경로를 찾지 못했습니다: {DefaultMasterCsvPath}");
+                    string picked = PickProjectFolder("챕터 CSV 폴더 선택", _chaptersCsvFolder);
+                    if (!string.IsNullOrEmpty(picked))
+                    {
+                        _chaptersCsvFolder = picked;
+                    }
                 }
+                if (GUILayout.Button("기본값", GUILayout.Width(58f)))
+                {
+                    _chaptersCsvFolder = DefaultChaptersCsvFolder;
+                }
+                EditorGUILayout.EndHorizontal();
+
+                int discoveredCsvCount = CountChapterCsvFiles(_chaptersCsvFolder);
+                EditorGUILayout.LabelField($"  └ 감지된 챕터 CSV 파일: {discoveredCsvCount}개 ({_chaptersCsvFolder})", EditorStyles.miniLabel);
             }
-            EditorGUILayout.EndHorizontal();
+            else
+            {
+                EditorGUILayout.BeginHorizontal();
+                _csvAsset = (TextAsset)EditorGUILayout.ObjectField(
+                    new GUIContent("단일 CSV 파일", "UTF-8(BOM 유무 무관) RFC-4180 형식의 별 스테이지 CSV TextAsset"),
+                    _csvAsset,
+                    typeof(TextAsset),
+                    false);
+                if (GUILayout.Button("기본 CSV", GUILayout.Width(82f)))
+                {
+                    _csvAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(DefaultMasterCsvPath);
+                    if (_csvAsset == null)
+                    {
+                        AddLog(LogSeverity.Warning, $"기본 CSV 경로를 찾지 못했습니다: {DefaultMasterCsvPath}");
+                    }
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUILayout.Space(4f);
 
             // 스테이지 출력 폴더 경로
             EditorGUILayout.BeginHorizontal();
             _stagesOutputFolder = EditorGUILayout.TextField(
-                new GUIContent("스테이지 출력 폴더", "StarStageData .asset 파일이 Upsert 저장될 Assets 하위 폴더"),
+                new GUIContent("스테이지 출력 폴더", "StarStageData .asset 파일이 GUID 보존 Upsert 저장될 Assets 하위 폴더"),
                 _stagesOutputFolder);
             if (GUILayout.Button("선택", GUILayout.Width(54f)))
             {
@@ -267,7 +393,7 @@ namespace StarForger.Editor
             // StageDatabase 참조 슬롯
             EditorGUILayout.BeginHorizontal();
             _stageDatabase = (StageDatabase)EditorGUILayout.ObjectField(
-                new GUIContent("StageDatabase", "stageNumber 오름차순으로 자동 정렬·등록될 대상 StageDatabase 에셋"),
+                new GUIContent("StageDatabase", "stageNumber 오름차순 및 chapters 자동 집계 결과가 저장될 대상 에셋"),
                 _stageDatabase,
                 typeof(StageDatabase),
                 false);
@@ -291,9 +417,13 @@ namespace StarForger.Editor
 
         private void DrawActionButtonsSection()
         {
+            bool canRunSource = _sourceMode == ImportSourceMode.ImportAllChapterCsvs
+                ? CountChapterCsvFiles(_chaptersCsvFolder) > 0
+                : _csvAsset != null;
+
             EditorGUILayout.BeginHorizontal();
 
-            GUI.enabled = _csvAsset != null;
+            GUI.enabled = canRunSource;
             if (GUILayout.Button("1. CSV 데이터 검증 (Dry Run)", GUILayout.Height(34f)))
             {
                 RunDryRunValidation();
@@ -383,21 +513,22 @@ namespace StarForger.Editor
             _lastErrorCount = 0;
             _lastWarningCount = 0;
 
-            if (!ParseAndValidateCsv(out List<ParsedStageRow> parsedRows, out int errorCount, out int warningCount))
+            if (!ParseAndValidateSources(out List<ParsedStageRow> parsedRows, out List<StarChapterData> chapters, out int errorCount, out int warningCount))
             {
                 _lastErrorCount = errorCount;
                 _lastWarningCount = warningCount;
-                _lastSummaryBanner = $"Dry Run 실패 — 오류 {errorCount}건, 경고 {warningCount}건 (수정 후 다시 검증하세요).";
+                _lastSummaryBanner = $"Dry Run 실패 — 오류 {errorCount}건, 경고 {warningCount}건 (로그를 확인 후 수정하세요).";
                 return;
             }
 
-            LogCategoryBreakdown(parsedRows);
+            LogValidationAnalytics(parsedRows, chapters);
 
             _lastErrorCount = errorCount;
             _lastWarningCount = warningCount;
             if (errorCount == 0)
             {
-                _lastSummaryBanner = $"Dry Run 통과! 총 {parsedRows.Count}개 스테이지 유효 (오류 0건, 경고 {warningCount}건). 에셋 수정 없음.";
+                _lastSummaryBanner =
+                    $"Dry Run 통과! 총 {parsedRows.Count}개 스테이지 · {chapters.Count}개 챕터 유효 (오류 0건, 경고 {warningCount}건). 에셋 수정 없음.";
                 AddLog(LogSeverity.Success, _lastSummaryBanner);
             }
             else
@@ -412,7 +543,7 @@ namespace StarForger.Editor
             _lastErrorCount = 0;
             _lastWarningCount = 0;
 
-            if (!ParseAndValidateCsv(out List<ParsedStageRow> parsedRows, out int errorCount, out int warningCount))
+            if (!ParseAndValidateSources(out List<ParsedStageRow> parsedRows, out List<StarChapterData> aggregatedChapters, out int errorCount, out int warningCount))
             {
                 _lastErrorCount = errorCount;
                 _lastWarningCount = warningCount;
@@ -443,16 +574,16 @@ namespace StarForger.Editor
             {
                 EditorUtility.DisplayProgressBar("Star Forger CSV Pipeline", "기존 아키타입 및 스테이지 에셋 스캔 중...", 0.05f);
 
-                // 1. 기존 아키타입 로드 및 부족한 아키타입만 안전 생성 (기존 GUID 및 스프라이트 보호)
+                // 1. 기존 아키타입 로드 및 누락된 아키타입만 안전 생성 (기존 GUID·스프라이트 보존)
                 Dictionary<string, StarArchetypeData> archetypeMap = LoadOrCreateNeededArchetypes(
                     archetypesFolder,
                     parsedRows,
                     out createdArchetypeCount);
 
                 // 2. 기존 스테이지 에셋 스캔 -> stageNumber 기준 Upsert 맵 구축 (GUID 100% 보존!)
-                Dictionary<int, StarStageData> existingByStageNumber = new Dictionary<int, StarStageData>(128);
-                Dictionary<int, string> existingPathByStageNumber = new Dictionary<int, string>(128);
-                List<string> allExistingStagePaths = new List<string>(128);
+                Dictionary<int, StarStageData> existingByStageNumber = new Dictionary<int, StarStageData>(256);
+                Dictionary<int, string> existingPathByStageNumber = new Dictionary<int, string>(256);
+                List<string> allExistingStagePaths = new List<string>(256);
 
                 string[] stageGuids = AssetDatabase.FindAssets("t:StarStageData", new[] { stagesFolder });
                 for (int i = 0; i < stageGuids.Length; i++)
@@ -492,8 +623,11 @@ namespace StarForger.Editor
                         row.StageNumber,
                         row.ArchetypePreset.Tier,
                         starBaseScale,
+                        row.IsBossStage,
                         row.CsvTargetMass,
                         row.CsvStartingAmmo,
+                        row.CsvParShots,
+                        row.CsvPlanetCount,
                         row.CsvStarGravity,
                         row.CsvStarInfluenceRadius,
                         row.CsvLaunchMode,
@@ -532,6 +666,12 @@ namespace StarForger.Editor
                     stageAsset.spectralType = row.SpectralType;
                     stageAsset.distanceLightYears = row.DistanceLightYears;
                     stageAsset.encyclopediaDescription = row.Description;
+                    stageAsset.chapterId = row.ChapterId;
+                    stageAsset.regionName = row.RegionName;
+                    stageAsset.constellationName = row.ConstellationName;
+                    stageAsset.isBossStage = row.IsBossStage;
+                    stageAsset.parShots = resolved.ParShots;
+                    stageAsset.gimmickTag = string.IsNullOrWhiteSpace(row.GimmickTag) ? "None" : row.GimmickTag;
                     stageAsset.archetype = archetypeAsset;
                     stageAsset.targetMassScore = resolved.TargetMassScore;
                     stageAsset.startingAmmo = resolved.StartingAmmo;
@@ -546,8 +686,8 @@ namespace StarForger.Editor
                     keptAssetPaths.Add(assetPath);
                 }
 
-                // 4. stageNumber 오름차순 정렬 및 StageDatabase 갱신
-                EditorUtility.DisplayProgressBar("Star Forger CSV Pipeline", "StageDatabase 정렬 및 저장 중...", 0.92f);
+                // 4. stageNumber 오름차순 정렬 및 StageDatabase (stages + chapters) 갱신
+                EditorUtility.DisplayProgressBar("Star Forger CSV Pipeline", "StageDatabase 스테이지·챕터 정렬 및 저장 중...", 0.92f);
                 upsertedStages.Sort((a, b) => a.stageNumber.CompareTo(b.stageNumber));
 
                 if (_stageDatabase == null)
@@ -571,6 +711,17 @@ namespace StarForger.Editor
                 }
 
                 _stageDatabase.stages.AddRange(upsertedStages);
+
+                if (_stageDatabase.chapters == null)
+                {
+                    _stageDatabase.chapters = new List<StarChapterData>(aggregatedChapters.Count);
+                }
+                else
+                {
+                    _stageDatabase.chapters.Clear();
+                }
+
+                _stageDatabase.chapters.AddRange(aggregatedChapters);
                 _stageDatabase.InvalidateLookupCache();
                 EditorUtility.SetDirty(_stageDatabase);
 
@@ -623,12 +774,12 @@ namespace StarForger.Editor
                 EditorUtility.ClearProgressBar();
             }
 
-            LogCategoryBreakdown(parsedRows);
+            LogValidationAnalytics(parsedRows, aggregatedChapters);
 
             _lastErrorCount = 0;
             _lastWarningCount = warningCount;
             _lastSummaryBanner =
-                $"일괄 생성 완료! 총 {parsedRows.Count}개 등록 (기존 GUID 유지 갱신 {updatedCount}개 / 신규 생성 {createdCount}개 / 아키타입 추가 {createdArchetypeCount}개 / 잉여 삭제 {deletedOrphanCount}개 / 경고 {warningCount}건)";
+                $"일괄 생성 완료! 총 {parsedRows.Count}개 스테이지 · {aggregatedChapters.Count}개 챕터 등록 (기존 GUID 유지 갱신 {updatedCount} / 신규 {createdCount} / 아키타입 추가 {createdArchetypeCount} / 잉여 삭제 {deletedOrphanCount} / 경고 {warningCount}건)";
             AddLog(LogSeverity.Success, _lastSummaryBanner);
             Debug.Log($"[StarStageCsvImporterWindow] {_lastSummaryBanner}");
         }
@@ -675,27 +826,35 @@ namespace StarForger.Editor
                 StarStageData stage = sorted[i];
                 string archetypeKey = ResolveArchetypeKeyFromAsset(stage.archetype);
                 string customPlanets = StageBalanceGenerator.FormatCustomPlanets(stage.planets);
+                int planetCount = stage.planets != null ? stage.planets.Count : 0;
 
                 rows.Add(new[]
                 {
                     stage.stageNumber.ToString(CultureInfo.InvariantCulture),
+                    stage.chapterId ?? string.Empty,
+                    stage.regionName ?? string.Empty,
+                    stage.constellationName ?? string.Empty,
                     stage.starName ?? string.Empty,
                     stage.catalogId ?? string.Empty,
+                    archetypeKey,
                     stage.spectralType ?? string.Empty,
                     stage.distanceLightYears.ToString("0.####", CultureInfo.InvariantCulture),
-                    archetypeKey,
-                    stage.encyclopediaDescription ?? string.Empty,
+                    stage.isBossStage ? "true" : "false",
                     stage.targetMassScore.ToString("0.##", CultureInfo.InvariantCulture),
                     stage.startingAmmo.ToString(CultureInfo.InvariantCulture),
+                    stage.parShots.ToString(CultureInfo.InvariantCulture),
+                    planetCount.ToString(CultureInfo.InvariantCulture),
+                    stage.launchOriginMode.ToString(),
+                    string.IsNullOrWhiteSpace(stage.gimmickTag) ? "None" : stage.gimmickTag,
+                    customPlanets,
+                    stage.encyclopediaDescription ?? string.Empty,
                     stage.starGravityStrength.ToString("0.##", CultureInfo.InvariantCulture),
                     stage.starInfluenceRadius.ToString("0.##", CultureInfo.InvariantCulture),
-                    stage.launchOriginMode.ToString(),
-                    stage.launchArcHalfAngle.ToString("0.##", CultureInfo.InvariantCulture),
-                    customPlanets
+                    stage.launchArcHalfAngle.ToString("0.##", CultureInfo.InvariantCulture)
                 });
             }
 
-            CsvParser.WriteFileWithUtf8Bom(savePath, CanonicalHeaders, rows);
+            CsvParser.WriteFileWithUtf8Bom(savePath, ExtendedExportHeaders, rows);
 
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..")).Replace('\\', '/');
             string normalizedSave = Path.GetFullPath(savePath).Replace('\\', '/');
@@ -717,218 +876,617 @@ namespace StarForger.Editor
             Debug.Log($"[StarStageCsvImporterWindow] {_lastSummaryBanner}");
         }
 
-        private bool ParseAndValidateCsv(out List<ParsedStageRow> parsedRows, out int errorCount, out int warningCount)
+        private bool ParseAndValidateSources(
+            out List<ParsedStageRow> parsedRows,
+            out List<StarChapterData> aggregatedChapters,
+            out int errorCount,
+            out int warningCount)
         {
-            parsedRows = new List<ParsedStageRow>(64);
+            parsedRows = new List<ParsedStageRow>(128);
+            aggregatedChapters = new List<StarChapterData>(16);
             errorCount = 0;
             warningCount = 0;
 
-            if (_csvAsset == null)
-            {
-                AddLog(LogSeverity.Error, "CSV TextAsset이 할당되지 않았습니다.");
-                errorCount++;
-                return false;
-            }
+            List<(string displayName, CsvParser.CsvTable table)> loadedTables = new List<(string, CsvParser.CsvTable)>(16);
+            Dictionary<string, StarChapterData> metaOverrides = new Dictionary<string, StarChapterData>(StringComparer.OrdinalIgnoreCase);
 
-            CsvParser.CsvTable table;
-            try
+            if (_sourceMode == ImportSourceMode.ImportAllChapterCsvs)
             {
-                string assetPath = AssetDatabase.GetAssetPath(_csvAsset);
-                if (!string.IsNullOrEmpty(assetPath) && File.Exists(assetPath))
+                string folder = NormalizeProjectFolderPath(_chaptersCsvFolder, DefaultChaptersCsvFolder);
+                if (!Directory.Exists(folder))
                 {
-                    table = CsvParser.ParseFile(assetPath);
-                    AddLog(LogSeverity.Info, $"CSV 로드 완료: {assetPath} (데이터 {table.Rows.Count}행)");
+                    AddLog(LogSeverity.Error, $"챕터 CSV 폴더가 존재하지 않습니다: {folder}");
+                    errorCount++;
+                    return false;
                 }
-                else
+
+                string[] files = Directory.GetFiles(folder, "*.csv", SearchOption.TopDirectoryOnly);
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < files.Length; i++)
                 {
-                    table = CsvParser.Parse(_csvAsset.text);
-                    AddLog(LogSeverity.Info, $"CSV TextAsset 파싱 완료 (데이터 {table.Rows.Count}행)");
+                    string filePath = files[i];
+                    string fileName = Path.GetFileName(filePath);
+
+                    if (string.Equals(fileName, ChaptersMetaFileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LoadChaptersMetaOverrides(filePath, metaOverrides, ref warningCount);
+                        continue;
+                    }
+
+                    try
+                    {
+                        CsvParser.CsvTable table = CsvParser.ParseFile(filePath);
+                        loadedTables.Add((fileName, table));
+                        AddLog(LogSeverity.Info, $"챕터 CSV 로드: {fileName} ({table.Rows.Count}행)");
+                    }
+                    catch (Exception ex)
+                    {
+                        AddLog(LogSeverity.Error, $"{fileName} 파싱 예외: {ex.Message}");
+                        errorCount++;
+                    }
+                }
+
+                if (loadedTables.Count == 0)
+                {
+                    AddLog(LogSeverity.Error, $"폴더({folder})에 임포트할 챕터 CSV 파일이 없습니다.");
+                    errorCount++;
+                    return false;
                 }
             }
-            catch (Exception ex)
+            else
             {
-                AddLog(LogSeverity.Error, $"CSV 파싱 예외 발생: {ex.Message}");
-                errorCount++;
-                return false;
-            }
+                if (_csvAsset == null)
+                {
+                    AddLog(LogSeverity.Error, "단일 CSV TextAsset이 할당되지 않았습니다.");
+                    errorCount++;
+                    return false;
+                }
 
-            if (table.Headers.Count == 0 || table.Rows.Count == 0)
-            {
-                AddLog(LogSeverity.Error, "CSV에 헤더 또는 데이터 행이 비어 있습니다.");
-                errorCount++;
-                return false;
-            }
-
-            // 필수 컬럼 존재 확인
-            if (!table.HasColumn("stageNumber")) { AddLog(LogSeverity.Error, "필수 헤더 컬럼 누락: stageNumber"); errorCount++; }
-            if (!table.HasColumn("starName")) { AddLog(LogSeverity.Error, "필수 헤더 컬럼 누락: starName"); errorCount++; }
-            if (!table.HasColumn("archetypeKey", "archetype")) { AddLog(LogSeverity.Error, "필수 헤더 컬럼 누락: archetypeKey"); errorCount++; }
-
-            if (errorCount > 0)
-            {
-                return false;
+                try
+                {
+                    string assetPath = AssetDatabase.GetAssetPath(_csvAsset);
+                    CsvParser.CsvTable table = (!string.IsNullOrEmpty(assetPath) && File.Exists(assetPath))
+                        ? CsvParser.ParseFile(assetPath)
+                        : CsvParser.Parse(_csvAsset.text);
+                    string fileName = !string.IsNullOrEmpty(assetPath) ? Path.GetFileName(assetPath) : _csvAsset.name;
+                    loadedTables.Add((fileName, table));
+                    AddLog(LogSeverity.Info, $"단일 CSV 로드: {fileName} ({table.Rows.Count}행)");
+                }
+                catch (Exception ex)
+                {
+                    AddLog(LogSeverity.Error, $"CSV 파싱 예외: {ex.Message}");
+                    errorCount++;
+                    return false;
+                }
             }
 
             HashSet<int> seenStageNumbers = new HashSet<int>();
             HashSet<string> seenCatalogIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            for (int r = 0; r < table.Rows.Count; r++)
+            for (int t = 0; t < loadedTables.Count; t++)
             {
-                CsvParser.CsvRow row = table.Rows[r];
-                int line = row.LineNumber;
+                string fileName = loadedTables[t].displayName;
+                CsvParser.CsvTable table = loadedTables[t].table;
 
-                string stageNumRaw = table.GetValue(row, "stageNumber").Trim();
-                if (!int.TryParse(stageNumRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stageNumber) || stageNumber < 1)
+                if (table.Headers.Count == 0 || table.Rows.Count == 0)
                 {
-                    AddLog(LogSeverity.Error, $"Line {line}: stageNumber('{stageNumRaw}')는 1 이상의 정수여야 합니다.");
-                    errorCount++;
-                    continue;
-                }
-
-                if (!seenStageNumbers.Add(stageNumber))
-                {
-                    AddLog(LogSeverity.Error, $"Line {line}: 중복된 stageNumber({stageNumber})가 발견되었습니다.");
-                    errorCount++;
-                    continue;
-                }
-
-                string starName = table.GetValue(row, "starName").Trim();
-                if (string.IsNullOrEmpty(starName))
-                {
-                    AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}): starName이 비어 있습니다.");
-                    errorCount++;
-                    continue;
-                }
-
-                string catalogId = table.GetValue(row, "catalogId").Trim();
-                if (string.IsNullOrEmpty(catalogId))
-                {
-                    AddLog(LogSeverity.Warning, $"Line {line} (Stage {stageNumber}, {starName}): catalogId가 비어 있습니다.");
+                    AddLog(LogSeverity.Warning, $"{fileName}: 헤더 또는 데이터 행이 비어 있어 건너뜁니다.");
                     warningCount++;
-                }
-                else if (!seenCatalogIds.Add(catalogId))
-                {
-                    AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}, {starName}): 중복된 catalogId('{catalogId}')가 발견되었습니다.");
-                    errorCount++;
+                    continue;
                 }
 
-                string spectralType = table.GetValue(row, "spectralType").Trim();
-                if (string.IsNullOrEmpty(spectralType))
+                bool hasHeaderError = false;
+                if (!table.HasColumn("stageNumber")) { AddLog(LogSeverity.Error, $"{fileName}: 필수 헤더 누락 'stageNumber'"); errorCount++; hasHeaderError = true; }
+                if (!table.HasColumn("starName")) { AddLog(LogSeverity.Error, $"{fileName}: 필수 헤더 누락 'starName'"); errorCount++; hasHeaderError = true; }
+                if (!table.HasColumn("archetypeKey", "archetype")) { AddLog(LogSeverity.Error, $"{fileName}: 필수 헤더 누락 'archetypeKey'"); errorCount++; hasHeaderError = true; }
+                if (hasHeaderError)
                 {
-                    AddLog(LogSeverity.Warning, $"Line {line} (Stage {stageNumber}, {starName}): spectralType이 비어 있습니다.");
-                    warningCount++;
+                    continue;
                 }
 
-                float distanceLightYears = 0f;
-                string distRaw = table.GetValue(row, "distanceLightYears", "distance").Trim();
-                if (!string.IsNullOrEmpty(distRaw))
+                for (int r = 0; r < table.Rows.Count; r++)
                 {
-                    if (!float.TryParse(distRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out distanceLightYears) || distanceLightYears < 0f)
+                    CsvParser.CsvRow row = table.Rows[r];
+                    int line = row.LineNumber;
+
+                    string stageNumRaw = table.GetValue(row, "stageNumber").Trim();
+                    if (!int.TryParse(stageNumRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stageNumber) || stageNumber < 1)
                     {
-                        AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}): distanceLightYears('{distRaw}') 숫자 파싱 실패.");
+                        AddLog(LogSeverity.Error, $"{fileName} Line {line}: stageNumber('{stageNumRaw}')는 1 이상의 정수여야 합니다.");
+                        errorCount++;
+                        continue;
+                    }
+
+                    if (!seenStageNumbers.Add(stageNumber))
+                    {
+                        AddLog(LogSeverity.Error, $"{fileName} Line {line}: 중복된 stageNumber({stageNumber})가 발견되었습니다.");
+                        errorCount++;
+                        continue;
+                    }
+
+                    string starName = table.GetValue(row, "starName").Trim();
+                    if (string.IsNullOrEmpty(starName))
+                    {
+                        AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): starName이 비어 있습니다.");
+                        errorCount++;
+                        continue;
+                    }
+
+                    string catalogId = table.GetValue(row, "catalogId").Trim();
+                    if (string.IsNullOrEmpty(catalogId))
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): catalogId가 비어 있습니다.");
+                        warningCount++;
+                    }
+                    else if (!seenCatalogIds.Add(catalogId))
+                    {
+                        AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): 중복된 catalogId('{catalogId}')가 발견되었습니다.");
                         errorCount++;
                     }
-                }
 
-                string archetypeKeyRaw = table.GetValue(row, "archetypeKey", "archetype").Trim();
-                if (!TryResolveArchetypePreset(archetypeKeyRaw, out ArchetypePreset archetypePreset))
-                {
-                    AddLog(
-                        LogSeverity.Error,
-                        $"Line {line} (Stage {stageNumber}, {starName}): 존재하지 않는 archetypeKey('{archetypeKeyRaw}'). 지원 키: Protostar, RedDwarf, MainSequence, BlueMainSequence, Subgiant, RedGiant, Supergiant, BlueSupergiant, Hypergiant, WhiteDwarf, NeutronStar, BlackHole");
-                    errorCount++;
-                    continue;
-                }
-
-                string description = table.GetValue(row, "encyclopediaDescription", "description").Trim();
-                if (string.IsNullOrEmpty(description))
-                {
-                    AddLog(LogSeverity.Warning, $"Line {line} (Stage {stageNumber}, {starName}): encyclopediaDescription(한글 도감 설명)이 누락되었습니다.");
-                    warningCount++;
-                }
-                else if (description.Length < 12)
-                {
-                    AddLog(LogSeverity.Warning, $"Line {line} (Stage {stageNumber}, {starName}): 도감 설명이 너무 짧습니다({description.Length}자).");
-                    warningCount++;
-                }
-
-                float csvTargetMass = ParseOptionalFloat(table.GetValue(row, "targetMass", "targetMassScore"), line, stageNumber, "targetMass", ref errorCount);
-                int csvStartingAmmo = ParseOptionalInt(table.GetValue(row, "startingAmmo"), line, stageNumber, "startingAmmo", ref errorCount);
-                float csvStarGravity = ParseOptionalFloat(table.GetValue(row, "starGravity", "starGravityStrength"), line, stageNumber, "starGravity", ref errorCount);
-                float csvStarInfluence = ParseOptionalFloat(table.GetValue(row, "starInfluenceRadius"), line, stageNumber, "starInfluenceRadius", ref errorCount);
-                float csvLaunchArc = ParseOptionalFloat(table.GetValue(row, "launchArcHalfAngle"), line, stageNumber, "launchArcHalfAngle", ref errorCount);
-
-                LaunchOriginMode? csvLaunchMode = null;
-                string launchModeRaw = table.GetValue(row, "launchMode", "launchOriginMode").Trim();
-                if (!string.IsNullOrEmpty(launchModeRaw))
-                {
-                    if (Enum.TryParse(launchModeRaw, ignoreCase: true, out LaunchOriginMode parsedMode))
+                    string spectralType = table.GetValue(row, "spectralType").Trim();
+                    if (string.IsNullOrEmpty(spectralType))
                     {
-                        csvLaunchMode = parsedMode;
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): spectralType이 비어 있습니다.");
+                        warningCount++;
                     }
-                    else
+
+                    float distanceLightYears = 0f;
+                    string distRaw = table.GetValue(row, "distanceLightYears", "distance").Trim();
+                    if (!string.IsNullOrEmpty(distRaw))
                     {
-                        AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}): 알 수 없는 launchMode('{launchModeRaw}'). 허용값: FixedCenter, ShiftOnShot, PendulumOrbit");
+                        if (!float.TryParse(distRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out distanceLightYears) || distanceLightYears < 0f)
+                        {
+                            AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): distanceLightYears('{distRaw}') 숫자 파싱 실패.");
+                            errorCount++;
+                        }
+                    }
+
+                    string archetypeKeyRaw = table.GetValue(row, "archetypeKey", "archetype").Trim();
+                    if (!TryResolveArchetypePreset(archetypeKeyRaw, out ArchetypePreset archetypePreset))
+                    {
+                        AddLog(
+                            LogSeverity.Error,
+                            $"{fileName} Line {line} (Stage {stageNumber}, {starName}): 존재하지 않는 archetypeKey('{archetypeKeyRaw}').");
                         errorCount++;
+                        continue;
                     }
-                }
 
-                string rawCustomPlanets = table.GetValue(row, "customPlanets").Trim();
-                List<PlanetOrbitConfig> customPlanets = null;
-                if (!string.IsNullOrEmpty(rawCustomPlanets))
-                {
-                    if (!StageBalanceGenerator.TryParseCustomPlanets(rawCustomPlanets, stageNumber, out customPlanets, out string planetErr))
+                    string description = table.GetValue(row, "encyclopediaDescription", "description").Trim();
+                    if (string.IsNullOrEmpty(description))
                     {
-                        AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}, {starName}) customPlanets 파싱 실패: {planetErr}");
-                        errorCount++;
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): encyclopediaDescription이 누락되었습니다.");
+                        warningCount++;
                     }
+                    else if (description.Length < 12)
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): 도감 설명이 너무 짧습니다({description.Length}자).");
+                        warningCount++;
+                    }
+
+                    // 챕터 소속 및 패치 3 확장 컬럼 (구버전 14컬럼 CSV 하위 호환)
+                    string chapterId = table.GetValue(row, "chapterId").Trim();
+                    if (string.IsNullOrEmpty(chapterId))
+                    {
+                        int inferredChapterNum = ((stageNumber - 1) / 10) + 1;
+                        chapterId = $"CH{inferredChapterNum:D2}_AUTO";
+                    }
+
+                    string regionName = table.GetValue(row, "regionName").Trim();
+                    string constellationName = table.GetValue(row, "constellationName").Trim();
+
+                    bool isBossStage = ParseOptionalBool(table.GetValue(row, "isBossStage"), defaultValue: stageNumber >= 10 && stageNumber % 10 == 0);
+
+                    float csvTargetMass = ParseOptionalFloat(table.GetValue(row, "targetMass", "targetMassScore"), fileName, line, stageNumber, "targetMass", ref errorCount);
+                    int csvStartingAmmo = ParseOptionalInt(table.GetValue(row, "startingAmmo"), fileName, line, stageNumber, "startingAmmo", ref errorCount);
+                    int csvParShots = ParseOptionalInt(table.GetValue(row, "parShots"), fileName, line, stageNumber, "parShots", ref errorCount);
+                    int csvPlanetCount = ParseOptionalInt(table.GetValue(row, "planetCount"), fileName, line, stageNumber, "planetCount", ref errorCount);
+                    float csvStarGravity = ParseOptionalFloat(table.GetValue(row, "starGravity", "starGravityStrength"), fileName, line, stageNumber, "starGravity", ref errorCount);
+                    float csvStarInfluence = ParseOptionalFloat(table.GetValue(row, "starInfluenceRadius"), fileName, line, stageNumber, "starInfluenceRadius", ref errorCount);
+                    float csvLaunchArc = ParseOptionalFloat(table.GetValue(row, "launchArcHalfAngle"), fileName, line, stageNumber, "launchArcHalfAngle", ref errorCount);
+
+                    LaunchOriginMode? csvLaunchMode = null;
+                    string launchModeRaw = table.GetValue(row, "launchMode", "launchOriginMode").Trim();
+                    if (!string.IsNullOrEmpty(launchModeRaw))
+                    {
+                        if (Enum.TryParse(launchModeRaw, ignoreCase: true, out LaunchOriginMode parsedMode))
+                        {
+                            csvLaunchMode = parsedMode;
+                        }
+                        else
+                        {
+                            AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): 알 수 없는 launchMode('{launchModeRaw}').");
+                            errorCount++;
+                        }
+                    }
+
+                    string gimmickTag = table.GetValue(row, "gimmickTag").Trim();
+                    if (string.IsNullOrEmpty(gimmickTag))
+                    {
+                        gimmickTag = "None";
+                    }
+                    else if (!KnownGimmickTags.Contains(gimmickTag))
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): 미등록 gimmickTag('{gimmickTag}'). 표준 태그: None, ArcShield, BinaryStar, BlackHole, Wormhole");
+                        warningCount++;
+                    }
+
+                    string rawCustomPlanets = table.GetValue(row, "customPlanets").Trim();
+                    List<PlanetOrbitConfig> customPlanets = null;
+                    if (!string.IsNullOrEmpty(rawCustomPlanets))
+                    {
+                        if (!StageBalanceGenerator.TryParseCustomPlanets(rawCustomPlanets, stageNumber, out customPlanets, out string planetErr))
+                        {
+                            AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}, {starName}) customPlanets 파싱 실패: {planetErr}");
+                            errorCount++;
+                        }
+                    }
+                    else if (isBossStage)
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): 보스 스테이지(isBossStage=true)이지만 customPlanets가 비어 있어 자동 생성 궤도가 적용됩니다.");
+                        warningCount++;
+                    }
+
+                    StageBalanceGenerator.GeneratedStageBalance preview = StageBalanceGenerator.ResolveStageBalance(
+                        stageNumber,
+                        archetypePreset.Tier,
+                        archetypePreset.DefaultBaseScale,
+                        isBossStage,
+                        csvTargetMass,
+                        csvStartingAmmo,
+                        csvParShots,
+                        csvPlanetCount,
+                        csvStarGravity,
+                        csvStarInfluence,
+                        csvLaunchMode,
+                        csvLaunchArc,
+                        customPlanets);
+
+                    if (StageBalanceGenerator.HasOrbitOverlapOrBoundWarning(preview.Planets, out string orbitWarn))
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}): {orbitWarn}");
+                        warningCount++;
+                    }
+
+                    if (!StageBalanceGenerator.ValidateStageFeasibility(preview.TargetMassScore, preview.StartingAmmo, preview.ParShots, out string balanceWarn))
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}, {starName}) 밸런스 경고: {balanceWarn}");
+                        warningCount++;
+                    }
+
+                    parsedRows.Add(new ParsedStageRow
+                    {
+                        SourceFileName = fileName,
+                        LineNumber = line,
+                        StageNumber = stageNumber,
+                        ChapterId = chapterId,
+                        RegionName = regionName,
+                        ConstellationName = constellationName,
+                        StarName = starName,
+                        CatalogId = catalogId,
+                        SpectralType = spectralType,
+                        DistanceLightYears = distanceLightYears,
+                        ArchetypeKey = archetypePreset.Key,
+                        ArchetypePreset = archetypePreset,
+                        IsBossStage = isBossStage,
+                        Description = description,
+                        CsvTargetMass = csvTargetMass,
+                        CsvStartingAmmo = csvStartingAmmo,
+                        CsvParShots = csvParShots,
+                        CsvPlanetCount = csvPlanetCount,
+                        CsvStarGravity = csvStarGravity,
+                        CsvStarInfluenceRadius = csvStarInfluence,
+                        CsvLaunchMode = csvLaunchMode,
+                        CsvLaunchArcHalfAngle = csvLaunchArc,
+                        GimmickTag = gimmickTag,
+                        RawCustomPlanets = rawCustomPlanets,
+                        CustomPlanets = customPlanets,
+                        PreviewBalance = preview
+                    });
                 }
-
-                // 최종 적용될 행성 리스트(수동 또는 자동 생성)의 비겹침 반지름 검증
-                StageBalanceGenerator.GeneratedStageBalance preview = StageBalanceGenerator.ResolveStageBalance(
-                    stageNumber,
-                    archetypePreset.Tier,
-                    archetypePreset.DefaultBaseScale,
-                    csvTargetMass,
-                    csvStartingAmmo,
-                    csvStarGravity,
-                    csvStarInfluence,
-                    csvLaunchMode,
-                    csvLaunchArc,
-                    customPlanets);
-
-                if (StageBalanceGenerator.HasOrbitOverlapOrBoundWarning(preview.Planets, out string orbitWarn))
-                {
-                    AddLog(LogSeverity.Warning, $"Line {line} (Stage {stageNumber}, {starName}): {orbitWarn}");
-                    warningCount++;
-                }
-
-                parsedRows.Add(new ParsedStageRow
-                {
-                    LineNumber = line,
-                    StageNumber = stageNumber,
-                    StarName = starName,
-                    CatalogId = catalogId,
-                    SpectralType = spectralType,
-                    DistanceLightYears = distanceLightYears,
-                    ArchetypeKey = archetypePreset.Key,
-                    ArchetypePreset = archetypePreset,
-                    Description = description,
-                    CsvTargetMass = csvTargetMass,
-                    CsvStartingAmmo = csvStartingAmmo,
-                    CsvStarGravity = csvStarGravity,
-                    CsvStarInfluenceRadius = csvStarInfluence,
-                    CsvLaunchMode = csvLaunchMode,
-                    CsvLaunchArcHalfAngle = csvLaunchArc,
-                    RawCustomPlanets = rawCustomPlanets,
-                    CustomPlanets = customPlanets
-                });
             }
 
+            if (parsedRows.Count == 0)
+            {
+                AddLog(LogSeverity.Error, "유효하게 파싱된 스테이지 행이 없습니다.");
+                errorCount++;
+                return false;
+            }
+
+            // stageNumber 오름차순 정렬 후 1..N 연속성(누락 번호) 검사
+            parsedRows.Sort((a, b) => a.StageNumber.CompareTo(b.StageNumber));
+            int maxStageNumber = parsedRows[parsedRows.Count - 1].StageNumber;
+            List<int> missingNumbers = new List<int>();
+            for (int n = 1; n <= maxStageNumber; n++)
+            {
+                if (!seenStageNumbers.Contains(n))
+                {
+                    missingNumbers.Add(n);
+                }
+            }
+
+            if (missingNumbers.Count > 0)
+            {
+                string sample = missingNumbers.Count <= 10
+                    ? string.Join(", ", missingNumbers)
+                    : $"{string.Join(", ", missingNumbers.GetRange(0, 10))} 외 {missingNumbers.Count - 10}개";
+                AddLog(LogSeverity.Warning, $"스테이지 번호 1~{maxStageNumber} 연속성 누락 감지 ({missingNumbers.Count}개): {sample}");
+                warningCount++;
+            }
+
+            // 챕터 메타데이터 자동 집계
+            aggregatedChapters = AggregateChaptersFromRows(parsedRows, metaOverrides);
             return true;
         }
 
-        private float ParseOptionalFloat(string raw, int line, int stageNumber, string fieldName, ref int errorCount)
+        private List<StarChapterData> AggregateChaptersFromRows(
+            List<ParsedStageRow> sortedRows,
+            Dictionary<string, StarChapterData> metaOverrides)
+        {
+            Dictionary<string, StarChapterData> chapterMap = new Dictionary<string, StarChapterData>(StringComparer.OrdinalIgnoreCase);
+            List<StarChapterData> chapters = new List<StarChapterData>(16);
+
+            for (int i = 0; i < sortedRows.Count; i++)
+            {
+                ParsedStageRow row = sortedRows[i];
+                if (!chapterMap.TryGetValue(row.ChapterId, out StarChapterData chapter))
+                {
+                    chapter = CreateChapterMetadata(row, chapters.Count + 1, metaOverrides);
+                    chapterMap.Add(row.ChapterId, chapter);
+                    chapters.Add(chapter);
+                }
+                else
+                {
+                    if (row.StageNumber < chapter.startStageNumber)
+                    {
+                        chapter.startStageNumber = row.StageNumber;
+                    }
+                    if (row.StageNumber > chapter.endStageNumber)
+                    {
+                        chapter.endStageNumber = row.StageNumber;
+                    }
+                    if (string.IsNullOrEmpty(chapter.regionName) && !string.IsNullOrEmpty(row.RegionName))
+                    {
+                        chapter.regionName = row.RegionName;
+                    }
+                }
+            }
+
+            chapters.Sort((a, b) =>
+            {
+                int cmp = a.chapterNumber.CompareTo(b.chapterNumber);
+                return cmp != 0 ? cmp : a.startStageNumber.CompareTo(b.startStageNumber);
+            });
+
+            return chapters;
+        }
+
+        private static StarChapterData CreateChapterMetadata(
+            ParsedStageRow firstRow,
+            int fallbackOrder,
+            Dictionary<string, StarChapterData> metaOverrides)
+        {
+            if (metaOverrides != null && metaOverrides.TryGetValue(firstRow.ChapterId, out StarChapterData meta))
+            {
+                return new StarChapterData
+                {
+                    chapterId = firstRow.ChapterId,
+                    chapterNumber = meta.chapterNumber > 0 ? meta.chapterNumber : ParseChapterNumberFromId(firstRow.ChapterId, fallbackOrder),
+                    regionName = !string.IsNullOrEmpty(meta.regionName) ? meta.regionName : firstRow.RegionName,
+                    chapterName = !string.IsNullOrEmpty(meta.chapterName) ? meta.chapterName : firstRow.ConstellationName,
+                    chapterSubtitle = meta.chapterSubtitle ?? string.Empty,
+                    themeColor = meta.themeColor,
+                    startStageNumber = firstRow.StageNumber,
+                    endStageNumber = firstRow.StageNumber,
+                    passiveRewardTag = meta.passiveRewardTag ?? string.Empty
+                };
+            }
+
+            for (int i = 0; i < BuiltinChapterPresets.Length; i++)
+            {
+                ChapterPreset preset = BuiltinChapterPresets[i];
+                if (string.Equals(preset.ChapterId, firstRow.ChapterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new StarChapterData
+                    {
+                        chapterId = preset.ChapterId,
+                        chapterNumber = preset.ChapterNumber,
+                        regionName = !string.IsNullOrEmpty(firstRow.RegionName) ? firstRow.RegionName : preset.RegionName,
+                        chapterName = preset.ChapterName,
+                        chapterSubtitle = preset.ChapterSubtitle,
+                        themeColor = preset.ThemeColor,
+                        startStageNumber = firstRow.StageNumber,
+                        endStageNumber = firstRow.StageNumber,
+                        passiveRewardTag = preset.PassiveRewardTag
+                    };
+                }
+            }
+
+            int parsedNum = ParseChapterNumberFromId(firstRow.ChapterId, fallbackOrder);
+            string resolvedRegion = !string.IsNullOrEmpty(firstRow.RegionName) ? firstRow.RegionName : "심우주 확장 구역";
+            string resolvedName = !string.IsNullOrEmpty(firstRow.ConstellationName) ? firstRow.ConstellationName : $"챕터 {parsedNum:D2}";
+            Color fallbackColor = FallbackChapterColors[(Mathf.Max(1, parsedNum) - 1) % FallbackChapterColors.Length];
+
+            return new StarChapterData
+            {
+                chapterId = firstRow.ChapterId,
+                chapterNumber = parsedNum,
+                regionName = resolvedRegion,
+                chapterName = resolvedName,
+                chapterSubtitle = $"{resolvedRegion} · {resolvedName} 항성계 탐사",
+                themeColor = fallbackColor,
+                startStageNumber = firstRow.StageNumber,
+                endStageNumber = firstRow.StageNumber,
+                passiveRewardTag = $"{firstRow.ChapterId.ToUpperInvariant()}_REWARD"
+            };
+        }
+
+        private static int ParseChapterNumberFromId(string chapterId, int fallbackOrder)
+        {
+            if (string.IsNullOrEmpty(chapterId))
+            {
+                return fallbackOrder;
+            }
+
+            int start = -1;
+            int end = -1;
+            for (int i = 0; i < chapterId.Length; i++)
+            {
+                if (char.IsDigit(chapterId[i]))
+                {
+                    if (start < 0) start = i;
+                    end = i;
+                }
+                else if (start >= 0)
+                {
+                    break;
+                }
+            }
+
+            if (start >= 0 && end >= start
+                && int.TryParse(chapterId.Substring(start, end - start + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int num)
+                && num > 0)
+            {
+                return num;
+            }
+
+            return fallbackOrder;
+        }
+
+        private void LoadChaptersMetaOverrides(string metaCsvPath, Dictionary<string, StarChapterData> targetMap, ref int warningCount)
+        {
+            try
+            {
+                CsvParser.CsvTable table = CsvParser.ParseFile(metaCsvPath);
+                for (int i = 0; i < table.Rows.Count; i++)
+                {
+                    CsvParser.CsvRow row = table.Rows[i];
+                    string id = table.GetValue(row, "chapterId").Trim();
+                    if (string.IsNullOrEmpty(id))
+                    {
+                        continue;
+                    }
+
+                    int.TryParse(table.GetValue(row, "chapterNumber").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int num);
+                    Color color = FallbackChapterColors[i % FallbackChapterColors.Length];
+                    string colRaw = table.GetValue(row, "themeColor").Trim();
+                    if (!string.IsNullOrEmpty(colRaw))
+                    {
+                        ColorUtility.TryParseHtmlString(colRaw.StartsWith("#") ? colRaw : "#" + colRaw, out color);
+                    }
+
+                    targetMap[id] = new StarChapterData
+                    {
+                        chapterId = id,
+                        chapterNumber = num,
+                        regionName = table.GetValue(row, "regionName").Trim(),
+                        chapterName = table.GetValue(row, "chapterName").Trim(),
+                        chapterSubtitle = table.GetValue(row, "chapterSubtitle").Trim(),
+                        themeColor = color,
+                        passiveRewardTag = table.GetValue(row, "passiveRewardTag").Trim()
+                    };
+                }
+
+                AddLog(LogSeverity.Info, $"{ChaptersMetaFileName} 메타데이터 {targetMap.Count}개 챕터 오버라이드 로드");
+            }
+            catch (Exception ex)
+            {
+                AddLog(LogSeverity.Warning, $"{ChaptersMetaFileName} 로드 실패(기본 프리셋 사용): {ex.Message}");
+                warningCount++;
+            }
+        }
+
+        private void LogValidationAnalytics(List<ParsedStageRow> parsedRows, List<StarChapterData> chapters)
+        {
+            int dwarf = 0;
+            int mainSeq = 0;
+            int giant = 0;
+            int supergiant = 0;
+            int exotic = 0;
+            int bossCount = 0;
+            int customCount = 0;
+
+            float minMass = float.MaxValue;
+            float maxMass = 0f;
+            int minPar = int.MaxValue;
+            int maxPar = 0;
+            int feasibleCount = 0;
+
+            Dictionary<string, int> gimmickCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < parsedRows.Count; i++)
+            {
+                ParsedStageRow row = parsedRows[i];
+                if (row.IsBossStage) bossCount++;
+                if (row.CustomPlanets != null && row.CustomPlanets.Count > 0) customCount++;
+
+                float mass = row.PreviewBalance.TargetMassScore;
+                int par = row.PreviewBalance.ParShots;
+                if (mass < minMass) minMass = mass;
+                if (mass > maxMass) maxMass = mass;
+                if (par < minPar) minPar = par;
+                if (par > maxPar) maxPar = par;
+                if (StageBalanceGenerator.ValidateStageFeasibility(mass, row.PreviewBalance.StartingAmmo, par, out _))
+                {
+                    feasibleCount++;
+                }
+
+                string gTag = string.IsNullOrEmpty(row.GimmickTag) ? "None" : row.GimmickTag;
+                if (!gimmickCounts.TryGetValue(gTag, out int gCount)) gCount = 0;
+                gimmickCounts[gTag] = gCount + 1;
+
+                switch (row.ArchetypePreset.Tier)
+                {
+                    case StarEvolutionTier.Protostar:
+                    case StarEvolutionTier.RedDwarf:
+                        dwarf++;
+                        break;
+                    case StarEvolutionTier.MainSequence:
+                        mainSeq++;
+                        break;
+                    case StarEvolutionTier.Subgiant:
+                    case StarEvolutionTier.RedGiant:
+                        giant++;
+                        break;
+                    case StarEvolutionTier.Supergiant:
+                        supergiant++;
+                        break;
+                    case StarEvolutionTier.WhiteDwarf:
+                    case StarEvolutionTier.NeutronStar:
+                        exotic++;
+                        break;
+                }
+            }
+
+            AddLog(
+                LogSeverity.Info,
+                $"도감 5대 분류 분포 — 왜성: {dwarf} | 주계열성: {mainSeq} | 거성: {giant} | 초거성: {supergiant} | 특이천체: {exotic} (총 {parsedRows.Count}개)");
+            AddLog(
+                LogSeverity.Info,
+                $"밸런스 리포트 (UpgradeManager 최대 강화 기준) — 클리어 가능성 통과: {feasibleCount}/{parsedRows.Count} | targetMass: {minMass:0}~{maxMass:0} | parShots: {minPar}~{maxPar}발 | 보스: {bossCount}개 (커스텀 궤도 {customCount}개)");
+
+            StringBuilder gimmickSb = new StringBuilder("패치 3 기믹 태깅 현황 — ");
+            bool firstGimmick = true;
+            foreach (KeyValuePair<string, int> kv in gimmickCounts)
+            {
+                if (!firstGimmick) gimmickSb.Append(" | ");
+                gimmickSb.Append(kv.Key).Append(": ").Append(kv.Value);
+                firstGimmick = false;
+            }
+            AddLog(LogSeverity.Info, gimmickSb.ToString());
+
+            StringBuilder chapterSb = new StringBuilder($"집계된 챕터 ({chapters.Count}개): ");
+            for (int c = 0; c < chapters.Count; c++)
+            {
+                if (c > 0) chapterSb.Append(", ");
+                StarChapterData ch = chapters[c];
+                chapterSb.Append($"Ch.{ch.chapterNumber:D2} {ch.chapterName}({ch.startStageNumber}~{ch.endStageNumber})");
+            }
+            AddLog(LogSeverity.Info, chapterSb.ToString());
+        }
+
+        private float ParseOptionalFloat(string raw, string fileName, int line, int stageNumber, string fieldName, ref int errorCount)
         {
             string trimmed = raw != null ? raw.Trim() : string.Empty;
             if (string.IsNullOrEmpty(trimmed))
@@ -938,7 +1496,7 @@ namespace StarForger.Editor
 
             if (!float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) || parsed < 0f)
             {
-                AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 0 이상의 숫자여야 합니다.");
+                AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 0 이상의 숫자여야 합니다.");
                 errorCount++;
                 return 0f;
             }
@@ -946,7 +1504,7 @@ namespace StarForger.Editor
             return parsed;
         }
 
-        private int ParseOptionalInt(string raw, int line, int stageNumber, string fieldName, ref int errorCount)
+        private int ParseOptionalInt(string raw, string fileName, int line, int stageNumber, string fieldName, ref int errorCount)
         {
             string trimmed = raw != null ? raw.Trim() : string.Empty;
             if (string.IsNullOrEmpty(trimmed))
@@ -956,12 +1514,39 @@ namespace StarForger.Editor
 
             if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) || parsed < 0)
             {
-                AddLog(LogSeverity.Error, $"Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 0 이상의 정수여야 합니다.");
+                AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 0 이상의 정수여야 합니다.");
                 errorCount++;
                 return 0;
             }
 
             return parsed;
+        }
+
+        private static bool ParseOptionalBool(string raw, bool defaultValue)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return defaultValue;
+            }
+
+            string normalized = raw.Trim();
+            if (string.Equals(normalized, "true", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "1", StringComparison.Ordinal)
+                || string.Equals(normalized, "yes", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "y", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (string.Equals(normalized, "false", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "0", StringComparison.Ordinal)
+                || string.Equals(normalized, "no", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "n", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return defaultValue;
         }
 
         private Dictionary<string, StarArchetypeData> LoadOrCreateNeededArchetypes(
@@ -972,7 +1557,6 @@ namespace StarForger.Editor
             createdCount = 0;
             Dictionary<string, StarArchetypeData> result = new Dictionary<string, StarArchetypeData>(StringComparer.OrdinalIgnoreCase);
 
-            // 기존 아키타입 중 스프라이트가 지정된 에셋이 있다면 신규 아키타입 기본 스프라이트로 상속
             Sprite sharedStarSprite = null;
             string[] existingGuids = AssetDatabase.FindAssets("t:StarArchetypeData", new[] { archetypesFolder });
             for (int i = 0; i < existingGuids.Length; i++)
@@ -1022,49 +1606,25 @@ namespace StarForger.Editor
             return result;
         }
 
-        private void LogCategoryBreakdown(List<ParsedStageRow> parsedRows)
+        private static int CountChapterCsvFiles(string folderPath)
         {
-            int dwarf = 0;
-            int mainSeq = 0;
-            int giant = 0;
-            int supergiant = 0;
-            int exotic = 0;
-            int bossCustomCount = 0;
-
-            for (int i = 0; i < parsedRows.Count; i++)
+            string normalized = NormalizeProjectFolderPath(folderPath, DefaultChaptersCsvFolder);
+            if (!Directory.Exists(normalized))
             {
-                ParsedStageRow row = parsedRows[i];
-                if (row.CustomPlanets != null && row.CustomPlanets.Count > 0)
-                {
-                    bossCustomCount++;
-                }
+                return 0;
+            }
 
-                switch (row.ArchetypePreset.Tier)
+            string[] files = Directory.GetFiles(normalized, "*.csv", SearchOption.TopDirectoryOnly);
+            int count = 0;
+            for (int i = 0; i < files.Length; i++)
+            {
+                if (!string.Equals(Path.GetFileName(files[i]), ChaptersMetaFileName, StringComparison.OrdinalIgnoreCase))
                 {
-                    case StarEvolutionTier.Protostar:
-                    case StarEvolutionTier.RedDwarf:
-                        dwarf++;
-                        break;
-                    case StarEvolutionTier.MainSequence:
-                        mainSeq++;
-                        break;
-                    case StarEvolutionTier.Subgiant:
-                    case StarEvolutionTier.RedGiant:
-                        giant++;
-                        break;
-                    case StarEvolutionTier.Supergiant:
-                        supergiant++;
-                        break;
-                    case StarEvolutionTier.WhiteDwarf:
-                    case StarEvolutionTier.NeutronStar:
-                        exotic++;
-                        break;
+                    count++;
                 }
             }
 
-            AddLog(
-                LogSeverity.Info,
-                $"도감 5대 분류 분포 — 왜성: {dwarf}개 | 주계열성: {mainSeq}개 | 거성: {giant}개 | 초거성: {supergiant}개 | 특이천체: {exotic}개 (수동 커스텀 궤도 스테이지: {bossCustomCount}개)");
+            return count;
         }
 
         private static bool TryResolveArchetypePreset(string rawKey, out ArchetypePreset preset)

@@ -21,6 +21,7 @@ namespace StarForger.Editor
     {
         private const string ApplyPatch2MenuPath = "StarForger/Apply Patch 2 UI (Thumb Zone, Virtual Encyclopedia, Splash, Exit)";
         private const string FixOverlapMenuPath = "StarForger/Fix Patch 2 UI Overlap & Margins";
+        private const string SetupChapterDropdownMenuPath = "StarForger/Setup Chapter Dropdown UI";
         private const string BuiltinCircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b";
         private const string ProjectAssetsRoot = "Assets/_Project";
 
@@ -92,6 +93,22 @@ namespace StarForger.Editor
         {
             public Button SettingsButton;
             public CanvasGroup StageInfoGroup;
+            public Image CurrentStageBadgeBackground;
+        }
+
+        private struct EncyclopediaDetailExtras
+        {
+            public TMP_Text ChapterRegionText;
+            public GameObject BossBadge;
+        }
+
+        private struct ChapterDropdownRefs
+        {
+            public GameObject DropdownPanel;
+            public Button DismissBlocker;
+            public ScrollRect ScrollRect;
+            public Transform Content;
+            public Button ItemTemplate;
         }
 
         private struct ThumbEncyclopediaRefs
@@ -112,6 +129,76 @@ namespace StarForger.Editor
         public static void FixPatch2UIOverlapAndMargins()
         {
             RunPatch2Pipeline(includeFullModalBuild: true, logHeader: "실기기 UI 겹침 · 여백 · 하단 바 · 도감 레이아웃 일괄 교정이 완료되었습니다.");
+        }
+
+        [MenuItem(SetupChapterDropdownMenuPath)]
+        public static void SetupChapterDropdownUI()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (!activeScene.IsValid())
+            {
+                Debug.LogError("[Patch2UIPackager] 유효한 활성 씬이 없습니다. MainGame 씬을 연 뒤 실행해 주세요.");
+                return;
+            }
+
+            List<string> completedItems = new List<string>(12);
+            List<string> warnings = new List<string>(4);
+
+            Sprite uiPanelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+            TMP_FontAsset fontAsset = ResolvePreferredFontAsset();
+
+            if (fontAsset != null)
+            {
+                completedItems.Add($"한글 TMP 폰트 자동 적용: {fontAsset.name}");
+            }
+            else
+            {
+                warnings.Add("TMP_FontAsset을 찾지 못했습니다. 실행 후 StarForger > Apply Korean TMP Font로 한글 폰트를 적용해 주세요.");
+            }
+
+            EncyclopediaPanelUI encyclopediaPanel = UnityEngine.Object.FindFirstObjectByType<EncyclopediaPanelUI>(FindObjectsInactive.Include);
+            if (encyclopediaPanel == null)
+            {
+                Debug.LogError("[Patch2UIPackager] 씬에서 EncyclopediaPanelUI를 찾지 못했습니다.");
+                return;
+            }
+
+            Transform panelTransform = encyclopediaPanel.transform;
+            Transform safeContent = panelTransform.Find("SafeAreaContent");
+            if (safeContent == null)
+            {
+                safeContent = panelTransform;
+                warnings.Add("EncyclopediaPanel/SafeAreaContent가 없어 루트에 드롭다운을 배치했습니다. 'StarForger > Fix Patch 2 UI Overlap & Margins' 실행을 권장합니다.");
+            }
+
+            ChapterDropdownRefs dropdownRefs = BuildChapterDropdownHierarchy(safeContent, uiPanelSprite, fontAsset, completedItems);
+
+            SerializedObject encSo = new SerializedObject(encyclopediaPanel);
+            SetObjectReference(encSo, "_chapterDropdownPanel", dropdownRefs.DropdownPanel);
+            SetObjectReference(encSo, "_dropdownDismissBlocker", dropdownRefs.DismissBlocker);
+            SetObjectReference(encSo, "_chapterDropdownScrollRect", dropdownRefs.ScrollRect);
+            SetObjectReference(encSo, "_chapterDropdownContent", dropdownRefs.Content);
+            SetObjectReference(encSo, "_chapterDropdownItemTemplate", dropdownRefs.ItemTemplate);
+            SetFloatProperty(encSo, "_chapterDropdownMaxHeight", 520f);
+            encSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(encyclopediaPanel);
+            completedItems.Add("EncyclopediaPanelUI 드롭다운 패널 · 투명 Blocker · ScrollRect · 아이템 템플릿 참조 연결 완료");
+
+            // PendulumOrbit 조준 중 실시간 이동 Inspector 값 동기화
+            SlingshotController slingshot = UnityEngine.Object.FindFirstObjectByType<SlingshotController>(FindObjectsInactive.Include);
+            if (slingshot != null)
+            {
+                SerializedObject slingSo = new SerializedObject(slingshot);
+                SetBoolProperty(slingSo, "_continuePendulumWhileAiming", true);
+                SetFloatProperty(slingSo, "_pendulumAimSpeedMultiplier", 1f);
+                slingSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(slingshot);
+                completedItems.Add("SlingshotController PendulumOrbit 조준 중 실시간 이동(_continuePendulumWhileAiming=true, Multiplier=1.0) 동기화");
+            }
+
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            AssetDatabase.SaveAssets();
+            LogSummary("천체 도감 챕터 드롭다운 팝업 UI 자동 구축 및 연결이 완료되었습니다.", completedItems, warnings);
         }
 
         private static void RunPatch2Pipeline(bool includeFullModalBuild, string logHeader)
@@ -374,6 +461,12 @@ namespace StarForger.Editor
                 EnsureParent(progressRow, stageInfoGroupRect);
                 RectTransform progressRect = GetOrAddComponent<RectTransform>(progressRow.gameObject);
                 SetAnchoredRect(progressRect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(680f, 84f));
+
+                Transform currentBadgeTf = progressRow.Find("CurrentStageBadge");
+                if (currentBadgeTf != null)
+                {
+                    refs.CurrentStageBadgeBackground = currentBadgeTf.GetComponent<Image>();
+                }
             }
 
             Transform subtitleRow = FindChildWithFallback(stageInfoGroupRect, topHud, "StarSubtitleRow");
@@ -713,6 +806,11 @@ namespace StarForger.Editor
                 SetObjectReference(hudSo, "_stageInfoGroup", topHudRefs.StageInfoGroup);
             }
 
+            if (topHudRefs.CurrentStageBadgeBackground != null)
+            {
+                SetObjectReference(hudSo, "_currentStageBadgeBackground", topHudRefs.CurrentStageBadgeBackground);
+            }
+
             if (ammoBarGroup != null)
             {
                 SetObjectReference(hudSo, "_ammoBarCanvasGroup", ammoBarGroup);
@@ -888,7 +986,7 @@ namespace StarForger.Editor
                 }
             }
 
-            // Row 3: SubFilterRow (Row 2 아래 16px, 높이 60px)
+            // Row 3: SubFilterRow (Row 2 아래 16px, 높이 60px) — 좌측 [발견한 별만 보기] + 우측 [전체 챕터 ▼] 비겹침 분할
             RectTransform subFilterRow = FindOrCreateUIObject(filterBar, "SubFilterRow");
             SetTopStretchRect(subFilterRow, EncFilterRowHeightPx, EncCategoryRowHeightPx + EncRow2ToRow3GapPx, 0f, 0f);
 
@@ -900,19 +998,51 @@ namespace StarForger.Editor
                 fontAsset,
                 FilterOffColor,
                 Color.white,
-                24f,
+                22f,
                 out TMP_Text discoveredLabelText,
-                minAutoSize: 18f,
-                maxAutoSize: 26f,
-                textWrappingMode: TextWrappingModes.NoWrap);
-            SetAnchoredRect(discoveredBtn.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(360f, EncFilterRowHeightPx));
+                minAutoSize: 16f,
+                maxAutoSize: 24f,
+                textWrappingMode: TextWrappingModes.NoWrap,
+                horizontalInset: 10f);
+            RectTransform discoveredRect = discoveredBtn.GetComponent<RectTransform>();
+            Undo.RecordObject(discoveredRect, "Configure DiscoveredOnlyButton Split Rect");
+            discoveredRect.anchorMin = new Vector2(0f, 0f);
+            discoveredRect.anchorMax = new Vector2(0.44f, 1f);
+            discoveredRect.pivot = new Vector2(0.5f, 0.5f);
+            discoveredRect.offsetMin = Vector2.zero;
+            discoveredRect.offsetMax = new Vector2(-6f, 0f);
+            discoveredRect.localScale = Vector3.one;
 
-            // 5. Row 5: DetailPanel (하단 고정 높이 450px, 내부 좌우 24px 패딩, 설명 영역과 도전 버튼 완전 분리)
+            Button chapterFilterBtn = CreateStyledButton(
+                subFilterRow,
+                "ChapterFilterButton",
+                "전체 챕터 ▼",
+                uiPanelSprite,
+                fontAsset,
+                FilterOffColor,
+                Color.white,
+                22f,
+                out TMP_Text chapterFilterLabelText,
+                minAutoSize: 16f,
+                maxAutoSize: 24f,
+                textWrappingMode: TextWrappingModes.NoWrap,
+                horizontalInset: 12f);
+            RectTransform chapterBtnRect = chapterFilterBtn.GetComponent<RectTransform>();
+            Undo.RecordObject(chapterBtnRect, "Configure ChapterFilterButton Split Rect");
+            chapterBtnRect.anchorMin = new Vector2(0.44f, 0f);
+            chapterBtnRect.anchorMax = new Vector2(1f, 1f);
+            chapterBtnRect.pivot = new Vector2(0.5f, 0.5f);
+            chapterBtnRect.offsetMin = new Vector2(6f, 0f);
+            chapterBtnRect.offsetMax = Vector2.zero;
+            chapterBtnRect.localScale = Vector3.one;
+
+            // 5. Row 5: DetailPanel (하단 고정 높이 450px, 내부 좌우 24px 패딩, 소속 구역·별자리 + [BOSS] 배지 + 설명/도전 버튼 완전 분리)
+            EncyclopediaDetailExtras detailExtras = default;
             Transform detailTf = FindChildWithFallback(safeContent, panelTransform, "DetailPanel");
             if (detailTf != null)
             {
                 EnsureParent(detailTf, safeContent);
-                FixEncyclopediaDetailPanel(detailTf, uiPanelSprite, circleSprite, fontAsset);
+                detailExtras = FixEncyclopediaDetailPanel(detailTf, uiPanelSprite, circleSprite, fontAsset);
             }
             else
             {
@@ -992,7 +1122,10 @@ namespace StarForger.Editor
                 warnings.Add("EncyclopediaPanel 내부에서 ScrollRect를 찾지 못했습니다.");
             }
 
-            // 7. SerializedObject 참조 연결 (기존 참조 유지 + 가상화/필터 파라미터 설정)
+            // 6-2. 챕터 선택 드롭다운 팝업 및 투명 바깥 영역 닫기 Blocker 구축 (최상위 형제 순서)
+            ChapterDropdownRefs dropdownRefs = BuildChapterDropdownHierarchy(safeContent, uiPanelSprite, fontAsset, completedItems);
+
+            // 7. SerializedObject 참조 연결 (기존 참조 유지 + 가상화/필터/드롭다운 파라미터 설정)
             SerializedObject encSo = new SerializedObject(encyclopediaPanel);
             SetObjectReference(encSo, "_panelRoot", encyclopediaPanel.gameObject);
             if (closeButton != null)
@@ -1009,6 +1142,17 @@ namespace StarForger.Editor
             SetObjectReference(encSo, "_discoveredOnlyButton", discoveredBtn);
             SetObjectReference(encSo, "_discoveredOnlyBackground", discoveredBtn.GetComponent<Image>());
             SetObjectReference(encSo, "_discoveredOnlyLabelText", discoveredLabelText);
+            SetObjectReference(encSo, "_chapterFilterButton", chapterFilterBtn);
+            SetObjectReference(encSo, "_chapterFilterBackground", chapterFilterBtn.GetComponent<Image>());
+            SetObjectReference(encSo, "_chapterFilterLabelText", chapterFilterLabelText);
+            SetObjectReference(encSo, "_chapterDropdownPanel", dropdownRefs.DropdownPanel);
+            SetObjectReference(encSo, "_dropdownDismissBlocker", dropdownRefs.DismissBlocker);
+            SetObjectReference(encSo, "_chapterDropdownScrollRect", dropdownRefs.ScrollRect);
+            SetObjectReference(encSo, "_chapterDropdownContent", dropdownRefs.Content);
+            SetObjectReference(encSo, "_chapterDropdownItemTemplate", dropdownRefs.ItemTemplate);
+            SetFloatProperty(encSo, "_chapterDropdownMaxHeight", 520f);
+            SetObjectReference(encSo, "_detailChapterRegionText", detailExtras.ChapterRegionText);
+            SetObjectReference(encSo, "_detailBossBadge", detailExtras.BossBadge);
             SetObjectReference(encSo, "_emptyStateText", emptyStateText);
 
             if (scrollRect != null)
@@ -1040,12 +1184,170 @@ namespace StarForger.Editor
             completedItems.Add($"천체 도감 교정 완료: 풀스크린 완전 불투명 배경(#0A0E1A) + 내부 SafeAreaContent + 5단 비겹침(Header 100 / Tab 72 / Filter 60 / Scroll -{scrollTopInset:0}..+{scrollBottomInset:0} / Detail {EncDetailHeightPx:0}px)");
         }
 
-        private static void FixEncyclopediaDetailPanel(
+        private static ChapterDropdownRefs BuildChapterDropdownHierarchy(
+            Transform parentContainer,
+            Sprite uiPanelSprite,
+            TMP_FontAsset fontAsset,
+            List<string> completedItems)
+        {
+            // 1. 바깥 영역 터치 닫기용 전체 화면 투명 Blocker (드롭다운 바로 뒤 형제 순서)
+            RectTransform blockerRect = FindOrCreateUIObject(parentContainer, "ChapterDropdownDismissBlocker");
+            SetStretchRect(blockerRect, Vector2.zero, Vector2.zero);
+            Image blockerImage = ConfigureImage(blockerRect.gameObject, null, new Color(0.01f, 0.02f, 0.05f, 0.28f), Image.Type.Simple, raycastTarget: true);
+
+            Button blockerButton = GetOrAddComponent<Button>(blockerRect.gameObject);
+            Undo.RecordObject(blockerButton, "Configure ChapterDropdownDismissBlocker Button");
+            blockerButton.targetGraphic = blockerImage;
+            blockerButton.transition = Selectable.Transition.None;
+            EditorUtility.SetDirty(blockerButton);
+
+            // 2. 드롭다운 패널 루트 (Row 3 챕터 필터 버튼 바로 아래 y=-290px, 우측 정렬, 최대 높이 520px)
+            float dropdownTopInset = EncHeaderTopInsetPx + EncHeaderHeightPx + EncRow1ToRow2GapPx + EncCategoryRowHeightPx + EncRow2ToRow3GapPx + EncFilterRowHeightPx + 6f; // 290px
+            RectTransform dropdownRect = FindOrCreateUIObject(parentContainer, "ChapterDropdownPanel");
+            Undo.RecordObject(dropdownRect, "Configure ChapterDropdownPanel Rect");
+            dropdownRect.anchorMin = new Vector2(0.32f, 1f);
+            dropdownRect.anchorMax = new Vector2(1f, 1f);
+            dropdownRect.pivot = new Vector2(0.5f, 1f);
+            dropdownRect.offsetMin = new Vector2(0f, -dropdownTopInset - 520f);
+            dropdownRect.offsetMax = new Vector2(-ScreenHorizontalMarginPx, -dropdownTopInset);
+            dropdownRect.localScale = Vector3.one;
+
+            ConfigureImage(dropdownRect.gameObject, uiPanelSprite, new Color(0.07f, 0.11f, 0.21f, 0.99f), Image.Type.Sliced, raycastTarget: true);
+            Outline outline = GetOrAddComponent<Outline>(dropdownRect.gameObject);
+            Undo.RecordObject(outline, "Configure ChapterDropdownPanel Outline");
+            outline.effectColor = new Color(0.28f, 0.72f, 1f, 0.48f);
+            outline.effectDistance = new Vector2(2f, -2f);
+            EditorUtility.SetDirty(outline);
+
+            // 3. 세로 ScrollRect + Viewport(RectMask2D) + Content(VerticalLayoutGroup + ContentSizeFitter)
+            ScrollRect scrollRect = GetOrAddComponent<ScrollRect>(dropdownRect.gameObject);
+
+            RectTransform viewportRect = FindOrCreateUIObject(dropdownRect, "Viewport");
+            SetStretchRect(viewportRect, new Vector2(6f, 6f), new Vector2(-6f, -6f));
+            ConfigureImage(viewportRect.gameObject, null, new Color(0f, 0f, 0f, 0f), Image.Type.Simple, raycastTarget: true);
+            GetOrAddComponent<RectMask2D>(viewportRect.gameObject);
+
+            RectTransform contentRect = FindOrCreateUIObject(viewportRect, "Content");
+            Undo.RecordObject(contentRect, "Configure ChapterDropdown Content Rect");
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.anchoredPosition = Vector2.zero;
+            contentRect.sizeDelta = new Vector2(0f, 400f);
+            contentRect.localScale = Vector3.one;
+
+            VerticalLayoutGroup vLayout = GetOrAddComponent<VerticalLayoutGroup>(contentRect.gameObject);
+            Undo.RecordObject(vLayout, "Configure ChapterDropdown VerticalLayoutGroup");
+            vLayout.padding = new RectOffset(8, 8, 8, 8);
+            vLayout.spacing = 6f;
+            vLayout.childAlignment = TextAnchor.UpperCenter;
+            vLayout.childControlWidth = true;
+            vLayout.childControlHeight = false;
+            vLayout.childForceExpandWidth = true;
+            vLayout.childForceExpandHeight = false;
+            EditorUtility.SetDirty(vLayout);
+
+            ContentSizeFitter sizeFitter = GetOrAddComponent<ContentSizeFitter>(contentRect.gameObject);
+            Undo.RecordObject(sizeFitter, "Configure ChapterDropdown ContentSizeFitter");
+            sizeFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            sizeFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            EditorUtility.SetDirty(sizeFitter);
+
+            Undo.RecordObject(scrollRect, "Configure ChapterDropdown ScrollRect");
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = contentRect;
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Elastic;
+            scrollRect.elasticity = 0.08f;
+            scrollRect.inertia = true;
+            scrollRect.decelerationRate = 0.135f;
+            scrollRect.scrollSensitivity = 25f;
+            EditorUtility.SetDirty(scrollRect);
+
+            // 4. 챕터 항목 복제용 템플릿 버튼 (초기 비활성, LabelText + ProgressText 포함)
+            RectTransform itemRect = FindOrCreateUIObject(contentRect, "ChapterDropdownItemTemplate");
+            Undo.RecordObject(itemRect, "Configure ChapterDropdownItemTemplate Rect");
+            itemRect.anchorMin = new Vector2(0f, 1f);
+            itemRect.anchorMax = new Vector2(1f, 1f);
+            itemRect.pivot = new Vector2(0.5f, 1f);
+            itemRect.sizeDelta = new Vector2(0f, 68f);
+            itemRect.localScale = Vector3.one;
+
+            LayoutElement itemLayout = GetOrAddComponent<LayoutElement>(itemRect.gameObject);
+            Undo.RecordObject(itemLayout, "Configure ChapterDropdownItemTemplate LayoutElement");
+            itemLayout.minHeight = 68f;
+            itemLayout.preferredHeight = 68f;
+            EditorUtility.SetDirty(itemLayout);
+
+            Image itemBg = ConfigureImage(itemRect.gameObject, uiPanelSprite, new Color(0.12f, 0.16f, 0.26f, 0.98f), Image.Type.Sliced, raycastTarget: true);
+            Button itemButton = GetOrAddComponent<Button>(itemRect.gameObject);
+            Undo.RecordObject(itemButton, "Configure ChapterDropdownItemTemplate Button");
+            itemButton.targetGraphic = itemBg;
+            ConfigureButtonColors(itemButton);
+            EditorUtility.SetDirty(itemButton);
+
+            TMP_Text labelText = CreateOrUpdateText(
+                itemRect,
+                "LabelText",
+                "Ch.01 가까운 이웃",
+                fontAsset,
+                22f,
+                16f,
+                24f,
+                FontStyles.Bold,
+                Color.white,
+                TextAlignmentOptions.Left,
+                TextWrappingModes.NoWrap);
+            SetStretchRect(labelText.rectTransform, new Vector2(18f, 6f), new Vector2(-120f, -6f));
+
+            TMP_Text progressText = CreateOrUpdateText(
+                itemRect,
+                "ProgressText",
+                "0/10",
+                fontAsset,
+                20f,
+                15f,
+                22f,
+                FontStyles.Bold,
+                new Color(0.74f, 0.86f, 0.98f, 0.92f),
+                TextAlignmentOptions.Right,
+                TextWrappingModes.NoWrap);
+            Undo.RecordObject(progressText.rectTransform, "Configure Dropdown ProgressText Rect");
+            progressText.rectTransform.anchorMin = new Vector2(1f, 0f);
+            progressText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            progressText.rectTransform.pivot = new Vector2(1f, 0.5f);
+            progressText.rectTransform.offsetMin = new Vector2(-114f, 6f);
+            progressText.rectTransform.offsetMax = new Vector2(-16f, -6f);
+            progressText.rectTransform.localScale = Vector3.one;
+
+            // 형제 순서 보장: Blocker 뒤 -> Dropdown 최상위, 모두 초기 비활성
+            blockerRect.SetAsLastSibling();
+            dropdownRect.SetAsLastSibling();
+
+            itemRect.gameObject.SetActive(false);
+            dropdownRect.gameObject.SetActive(false);
+            blockerRect.gameObject.SetActive(false);
+
+            completedItems.Add("챕터 선택 드롭다운 팝업 구축 (ScrollRect 최대 높이 520px · 챕터명/수집률 템플릿 · 바깥 터치 닫기 Blocker)");
+
+            return new ChapterDropdownRefs
+            {
+                DropdownPanel = dropdownRect.gameObject,
+                DismissBlocker = blockerButton,
+                ScrollRect = scrollRect,
+                Content = contentRect,
+                ItemTemplate = itemButton
+            };
+        }
+
+        private static EncyclopediaDetailExtras FixEncyclopediaDetailPanel(
             Transform detailTf,
             Sprite uiPanelSprite,
             Sprite circleSprite,
             TMP_FontAsset fontAsset)
         {
+            EncyclopediaDetailExtras extras = default;
             RectTransform detailRect = GetOrAddComponent<RectTransform>(detailTf.gameObject);
             SetBottomStretchRect(detailRect, EncDetailHeightPx, EncDetailBottomMarginPx, ScreenHorizontalMarginPx, ScreenHorizontalMarginPx);
             ConfigureImage(detailTf.gameObject, uiPanelSprite, EncyclopediaDetailBgColor, Image.Type.Sliced, raycastTarget: true);
@@ -1072,14 +1374,51 @@ namespace StarForger.Editor
                 EditorUtility.SetDirty(detailStarImage);
             }
 
-            // 우측 메타데이터 6행 (좌측 224px ~ 우측 -24px, y = -18 ~ -208px)
+            // 우측 상단 [BOSS] 배지 (보스 별 선택 시만 활성화, 이름 텍스트와 우측 12px 분리)
+            RectTransform bossBadgeRect = FindOrCreateUIObject(detailTf, "DetailBossBadge");
+            SetAnchoredRect(bossBadgeRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-padX, -18f), new Vector2(96f, 34f));
+            ConfigureImage(bossBadgeRect.gameObject, uiPanelSprite, new Color(0.95f, 0.60f, 0.14f, 1f), Image.Type.Sliced, raycastTarget: false);
+
+            TMP_Text bossBadgeText = CreateOrUpdateText(
+                bossBadgeRect,
+                "BossLabel",
+                "BOSS",
+                fontAsset,
+                20f,
+                14f,
+                22f,
+                FontStyles.Bold,
+                new Color(0.08f, 0.08f, 0.12f, 1f),
+                TextAlignmentOptions.Center,
+                TextWrappingModes.NoWrap);
+            SetStretchRect(bossBadgeText.rectTransform, new Vector2(6f, 2f), new Vector2(-6f, -2f));
+            bossBadgeRect.gameObject.SetActive(false);
+            extras.BossBadge = bossBadgeRect.gameObject;
+
+            // 우측 메타데이터 7행 (좌측 224px ~ 우측 -24px, y = -16 ~ -212px -> 중단 설명(-220px)과 완전 분리)
             const float metaLeft = 224f;
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailStarNameText"), fontAsset, 18f, 44f, metaLeft, padX, 22f, 36f, FontStyles.Bold, new Color(0.97f, 0.98f, 1f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailTierText"), fontAsset, 64f, 28f, metaLeft, padX, 15f, 24f, FontStyles.Bold, new Color(0.62f, 0.84f, 1f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailCatalogIdText"), fontAsset, 94f, 26f, metaLeft, padX, 14f, 22f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailSpectralTypeText"), fontAsset, 122f, 26f, metaLeft, padX, 14f, 22f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailDistanceText"), fontAsset, 150f, 26f, metaLeft, padX, 14f, 22f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailBestRecordText"), fontAsset, 180f, 28f, metaLeft, padX, 15f, 24f, FontStyles.Bold, new Color(1f, 0.84f, 0.35f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailStarNameText"), fontAsset, 16f, 40f, metaLeft, padX + 108f, 20f, 34f, FontStyles.Bold, new Color(0.97f, 0.98f, 1f, 1f));
+
+            TMP_Text chapterRegionText = CreateOrUpdateText(
+                detailTf,
+                "DetailChapterRegionText",
+                "태양계 이웃 · 센타우루스자리",
+                fontAsset,
+                20f,
+                14f,
+                22f,
+                FontStyles.Bold,
+                new Color(0.76f, 0.84f, 1f, 0.95f),
+                TextAlignmentOptions.Left,
+                TextWrappingModes.NoWrap);
+            SetTopStretchRect(chapterRegionText.rectTransform, 26f, 58f, metaLeft, padX);
+            extras.ChapterRegionText = chapterRegionText;
+
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailTierText"), fontAsset, 86f, 24f, metaLeft, padX, 14f, 22f, FontStyles.Bold, new Color(0.56f, 0.86f, 1f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailCatalogIdText"), fontAsset, 112f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailSpectralTypeText"), fontAsset, 137f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailDistanceText"), fontAsset, 162f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailBestRecordText"), fontAsset, 187f, 25f, metaLeft, padX, 14f, 22f, FontStyles.Bold, new Color(1f, 0.84f, 0.35f, 1f));
 
             // 중단 천문 설명/미해금 안내 영역 (상단 -220px ~ 하단 +114px -> 높이 116px, 하단 버튼과 16px 완전 분리)
             TMP_Text detailDescriptionText = FindComponentInChild<TMP_Text>(detailTf, "DetailDescriptionText");
@@ -1128,6 +1467,8 @@ namespace StarForger.Editor
                     EditorUtility.SetDirty(btnLabel);
                 }
             }
+
+            return extras;
         }
 
         private static void ConfigureDetailRowText(

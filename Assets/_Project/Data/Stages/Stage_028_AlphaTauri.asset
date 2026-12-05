@@ -13,35 +13,48 @@ MonoBehaviour:
   m_Name: Stage_028_AlphaTauri
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 28
-  starName: "\uC54C\uB370\uBC14\uB780"
-  catalogId: Alpha Tauri
-  spectralType: K5III
-  distanceLightYears: 65.3
-  encyclopediaDescription: "\uD669\uC18C\uC790\uB9AC\uC758 \uBD89\uC740 \uB208\uC73C\uB85C
-    \uBD88\uB9AC\uB294 \uAC70\uB300\uD55C \uC801\uC0C9\uAC70\uC131\uC73C\uB85C, \uC9C0\uB984\uC774
-    \uD0DC\uC591\uC758 \uC57D 44\uBC30\uC5D0 \uC774\uB985\uB2C8\uB2E4. \uD604\uC7AC
-    \uBB34\uC778 \uD0D0\uC0AC\uC120 \uD30C\uC774\uC5B4\uB2C8\uC5B4 10\uD638\uAC00
-    \uC57D 200\uB9CC \uB144 \uB4A4 \uB3C4\uCC29\uC744 \uBAA9\uD45C\uB85C \uC774 \uBCC4\uC744
-    \uD5A5\uD574 \uB0A0\uC544\uAC00\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
-  targetMassScore: 630
-  startingAmmo: 11
-  starGravityStrength: 88
-  starInfluenceRadius: 11.8
-  launchOriginMode: 1
-  launchArcHalfAngle: 36
+  starName: "\uAC8C \uC131\uC6B4 \uD384\uC11C"
+  catalogId: PSR B0531+21
+  spectralType: PSR
+  distanceLightYears: 6500
+  encyclopediaDescription: "\uC11C\uAE30 1054\uB144 \uCD08\uC2E0\uC131 \uD3ED\uBC1C\uC758
+    \uC911\uC2EC\uC5D0 \uB0A8\uC740 \uC9C0\uB984 20km\uC758 \uCD08\uACE0\uBC00\uB3C4
+    \uC911\uC131\uC790\uBCC4\uC785\uB2C8\uB2E4. \uCD08\uB2F9 \uC57D 30\uD68C\uC529
+    \uB4F1\uB300\uCC98\uB7FC \uD68C\uC804\uD558\uBA70 \uAC15\uB825\uD55C \uC804\uC790\uAE30\uD30C
+    \uBE54\uC744 \uC3D8\uC544 \uC62C\uB824 \uAC8C \uC131\uC6B4 \uC804\uCCB4\uB97C
+    \uBC1D\uD788\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
+  chapterId: CH03_TAURUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uD669\uC18C\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: 25c50815cc711324d8be19cc3e516c72, type: 2}
+  targetMassScore: 440
+  startingAmmo: 10
+  starGravityStrength: 137
+  starInfluenceRadius: 13.400001
+  launchOriginMode: 2
+  launchArcHalfAngle: 35
   planets:
-  - orbitRadius: 2
-    angularSpeed: -109
-    initialAngle: 347
+  - orbitRadius: 1.76
+    angularSpeed: 102
+    initialAngle: 317
+    gravityStrength: 20
+    influenceRadius: 3.5
+    planetScale: 0.29999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3
+    angularSpeed: -91
+    initialAngle: 81
     gravityStrength: 20.1
     influenceRadius: 3.5
-    planetScale: 0.31
-    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
-  - orbitRadius: 3.3899999
-    angularSpeed: 91
-    initialAngle: 147
-    gravityStrength: 22.4
-    influenceRadius: 3.6000001
     planetScale: 0.32999998
-    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.39
+    angularSpeed: 74
+    initialAngle: 198
+    gravityStrength: 20.800001
+    influenceRadius: 3.5
+    planetScale: 0.35
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

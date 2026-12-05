@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_090_SagittariusA
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 90
+  starName: "\uAD81\uC218\uC790\uB9AC A*"
+  catalogId: Sagittarius A*
+  spectralType: SMBH
+  distanceLightYears: 26670
+  encyclopediaDescription: "\uC6B0\uB9AC \uC740\uD558 \uC815\uC911\uC559\uC5D0 \uAD70\uB9BC\uD558\uB294
+    \uD0DC\uC591 \uC9C8\uB7C9 430\uB9CC \uBC30 \uADDC\uBAA8\uC758 \uCD08\uB300\uC9C8\uB7C9
+    \uBE14\uB799\uD640\uC785\uB2C8\uB2E4. \uC0AC\uAC74\uC758 \uC9C0\uD3C9\uC120 \uB9DD\uC6D0\uACBD(EHT)\uC774
+    \uC9C1\uC811 \uD3EC\uCC29\uD55C \uD669\uAE08\uBE5B \uAC15\uCC29 \uACE0\uB9AC
+    \uB108\uBA38\uB85C \uADF9\uD55C\uC758 3\uC911 \uACE0\uC18D \uADA4\uB3C4\uB97C
+    \uB3CC\uD30C\uD558\uC138\uC694."
+  chapterId: CH09_CORE
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uAD81\uC218\uC790\uB9AC"
+  isBossStage: 1
+  parShots: 7
+  gimmickTag: BlackHole
+  archetype: {fileID: 11400000, guid: a3b54a99bb36e594bb5c2c37b3233af1, type: 2}
+  targetMassScore: 1100
+  startingAmmo: 12
+  starGravityStrength: 148
+  starInfluenceRadius: 13.8
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.76
+    angularSpeed: 152
+    initialAngle: 10
+    gravityStrength: 24.5
+    influenceRadius: 3.8
+    planetScale: 0.3
+    planetColor: {r: 1, g: 0.8235294, b: 0.29803923, a: 1}
+  - orbitRadius: 3.06
+    angularSpeed: -126
+    initialAngle: 130
+    gravityStrength: 26
+    influenceRadius: 4
+    planetScale: 0.33
+    planetColor: {r: 0.7137255, g: 0.41960785, b: 1, a: 1}
+  - orbitRadius: 4.36
+    angularSpeed: 100
+    initialAngle: 250
+    gravityStrength: 27.5
+    influenceRadius: 4.1
+    planetScale: 0.36
+    planetColor: {r: 0.36078432, g: 0.9098039, b: 1, a: 1}

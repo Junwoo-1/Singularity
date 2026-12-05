@@ -15,13 +15,24 @@ namespace StarForger.Data
         [Tooltip("플레이 순서대로 등록된 StarStageData 에셋 리스트")]
         public List<StarStageData> stages = new List<StarStageData>();
 
+        [Header("은하 / 별자리 챕터 목록")]
+        [Tooltip("chapterNumber 오름차순으로 정렬된 StarChapterData 챕터 메타데이터 리스트")]
+        public List<StarChapterData> chapters = new List<StarChapterData>();
+
         [NonSerialized] private Dictionary<StarStageData, int> _indexByStage;
         [NonSerialized] private Dictionary<int, int> _indexByStageNumber;
+        [NonSerialized] private Dictionary<string, StarChapterData> _chapterById;
+        [NonSerialized] private Dictionary<int, StarChapterData> _chapterByStageNumber;
+        [NonSerialized] private Dictionary<string, List<int>> _stageIndicesByChapterId;
         [NonSerialized] private int _cachedListCount = -1;
+        [NonSerialized] private int _cachedChapterCount = -1;
         [NonSerialized] private int _cachedValidStageCount;
 
         /// <summary>데이터베이스에 등록된 전체 스테이지 슬롯 수</summary>
         public int TotalStages => stages != null ? stages.Count : 0;
+
+        /// <summary>데이터베이스에 등록된 전체 챕터 수</summary>
+        public int TotalChapters => chapters != null ? chapters.Count : 0;
 
         /// <summary>null 슬롯을 제외한 유효한 스테이지 개수</summary>
         public int ValidStageCount
@@ -179,19 +190,118 @@ namespace StarForger.Data
         }
 
         /// <summary>
-        /// 런타임 또는 에디터에서 stages 리스트를 직접 변경한 뒤 캐시를 무효화합니다.
+        /// 인덱스에 해당하는 챕터 데이터를 범위 검사 후 안전하게 반환합니다. 유효하지 않으면 null을 반환합니다.
+        /// </summary>
+        public StarChapterData GetChapter(int index)
+        {
+            if (chapters == null || index < 0 || index >= chapters.Count)
+            {
+                return null;
+            }
+
+            return chapters[index];
+        }
+
+        /// <summary>
+        /// chapterId에 해당하는 챕터 메타데이터를 O(1) 캐시로 Zero-GC 조회합니다.
+        /// </summary>
+        public StarChapterData GetChapterById(string chapterId)
+        {
+            if (string.IsNullOrEmpty(chapterId))
+            {
+                return null;
+            }
+
+            EnsureLookupCache();
+            return _chapterById != null && _chapterById.TryGetValue(chapterId, out StarChapterData chapter)
+                ? chapter
+                : null;
+        }
+
+        /// <summary>
+        /// 지정한 stageNumber가 속한 챕터 메타데이터를 O(1) 캐시로 Zero-GC 조회합니다.
+        /// </summary>
+        public StarChapterData GetChapterForStage(int stageNumber)
+        {
+            if (stageNumber <= 0)
+            {
+                return null;
+            }
+
+            EnsureLookupCache();
+            if (_chapterByStageNumber != null && _chapterByStageNumber.TryGetValue(stageNumber, out StarChapterData cached))
+            {
+                return cached;
+            }
+
+            if (chapters != null)
+            {
+                for (int i = 0; i < chapters.Count; i++)
+                {
+                    StarChapterData chapter = chapters[i];
+                    if (chapter != null && chapter.ContainsStageNumber(stageNumber))
+                    {
+                        return chapter;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 지정한 chapterId에 속하는 스테이지 인덱스 목록을 호출자가 제공한 resultBuffer에 할당 없이 채웁니다 (Zero-GC).
+        /// </summary>
+        public void GetStageIndicesInChapter(string chapterId, List<int> resultBuffer)
+        {
+            if (resultBuffer == null)
+            {
+                return;
+            }
+
+            resultBuffer.Clear();
+            if (string.IsNullOrEmpty(chapterId))
+            {
+                return;
+            }
+
+            EnsureLookupCache();
+            if (_stageIndicesByChapterId != null
+                && _stageIndicesByChapterId.TryGetValue(chapterId, out List<int> cachedIndices))
+            {
+                int count = cachedIndices.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    resultBuffer.Add(cachedIndices[i]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 런타임 또는 에디터에서 stages 또는 chapters 리스트를 직접 변경한 뒤 캐시를 무효화합니다.
         /// </summary>
         public void InvalidateLookupCache()
         {
             _cachedListCount = -1;
+            _cachedChapterCount = -1;
             _indexByStage?.Clear();
             _indexByStageNumber?.Clear();
+            _chapterById?.Clear();
+            _chapterByStageNumber?.Clear();
+            _stageIndicesByChapterId?.Clear();
         }
 
         private void EnsureLookupCache()
         {
-            int count = stages != null ? stages.Count : 0;
-            if (_indexByStage != null && _indexByStageNumber != null && _cachedListCount == count)
+            int stageCount = stages != null ? stages.Count : 0;
+            int chapterCount = chapters != null ? chapters.Count : 0;
+            if (_indexByStage != null
+                && _indexByStageNumber != null
+                && _chapterById != null
+                && _chapterByStageNumber != null
+                && _stageIndicesByChapterId != null
+                && _cachedListCount == stageCount
+                && _cachedChapterCount == chapterCount)
             {
                 return;
             }
@@ -201,10 +311,12 @@ namespace StarForger.Data
 
         private void RebuildLookupCache()
         {
-            int count = stages != null ? stages.Count : 0;
+            int stageCount = stages != null ? stages.Count : 0;
+            int chapterCount = chapters != null ? chapters.Count : 0;
+
             if (_indexByStage == null)
             {
-                _indexByStage = new Dictionary<StarStageData, int>(Mathf.Max(16, count));
+                _indexByStage = new Dictionary<StarStageData, int>(Mathf.Max(16, stageCount));
             }
             else
             {
@@ -213,22 +325,67 @@ namespace StarForger.Data
 
             if (_indexByStageNumber == null)
             {
-                _indexByStageNumber = new Dictionary<int, int>(Mathf.Max(16, count));
+                _indexByStageNumber = new Dictionary<int, int>(Mathf.Max(16, stageCount));
             }
             else
             {
                 _indexByStageNumber.Clear();
             }
 
+            if (_chapterById == null)
+            {
+                _chapterById = new Dictionary<string, StarChapterData>(Mathf.Max(8, chapterCount), StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                _chapterById.Clear();
+            }
+
+            if (_chapterByStageNumber == null)
+            {
+                _chapterByStageNumber = new Dictionary<int, StarChapterData>(Mathf.Max(16, stageCount));
+            }
+            else
+            {
+                _chapterByStageNumber.Clear();
+            }
+
+            if (_stageIndicesByChapterId == null)
+            {
+                _stageIndicesByChapterId = new Dictionary<string, List<int>>(Mathf.Max(8, chapterCount), StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                _stageIndicesByChapterId.Clear();
+            }
+
             _cachedValidStageCount = 0;
-            _cachedListCount = count;
+            _cachedListCount = stageCount;
+            _cachedChapterCount = chapterCount;
+
+            if (chapters != null)
+            {
+                for (int c = 0; c < chapterCount; c++)
+                {
+                    StarChapterData chapter = chapters[c];
+                    if (chapter == null || string.IsNullOrEmpty(chapter.chapterId))
+                    {
+                        continue;
+                    }
+
+                    if (!_chapterById.ContainsKey(chapter.chapterId))
+                    {
+                        _chapterById.Add(chapter.chapterId, chapter);
+                    }
+                }
+            }
 
             if (stages == null)
             {
                 return;
             }
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < stageCount; i++)
             {
                 StarStageData stage = stages[i];
                 if (stage == null)
@@ -246,6 +403,46 @@ namespace StarForger.Data
                 if (stageNumber > 0 && !_indexByStageNumber.ContainsKey(stageNumber))
                 {
                     _indexByStageNumber.Add(stageNumber, i);
+                }
+
+                string stageChapterId = stage.chapterId;
+                StarChapterData resolvedChapter = null;
+
+                if (!string.IsNullOrEmpty(stageChapterId) && _chapterById.TryGetValue(stageChapterId, out StarChapterData directChapter))
+                {
+                    resolvedChapter = directChapter;
+                }
+                else if (chapters != null && stageNumber > 0)
+                {
+                    for (int c = 0; c < chapterCount; c++)
+                    {
+                        StarChapterData candidate = chapters[c];
+                        if (candidate != null && candidate.ContainsStageNumber(stageNumber))
+                        {
+                            resolvedChapter = candidate;
+                            if (string.IsNullOrEmpty(stageChapterId))
+                            {
+                                stageChapterId = candidate.chapterId;
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (resolvedChapter != null && stageNumber > 0 && !_chapterByStageNumber.ContainsKey(stageNumber))
+                {
+                    _chapterByStageNumber.Add(stageNumber, resolvedChapter);
+                }
+
+                if (!string.IsNullOrEmpty(stageChapterId))
+                {
+                    if (!_stageIndicesByChapterId.TryGetValue(stageChapterId, out List<int> chapterIndices))
+                    {
+                        chapterIndices = new List<int>(16);
+                        _stageIndicesByChapterId.Add(stageChapterId, chapterIndices);
+                    }
+
+                    chapterIndices.Add(i);
                 }
             }
         }

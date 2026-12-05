@@ -13,34 +13,41 @@ MonoBehaviour:
   m_Name: Stage_013_TTauri
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 13
-  starName: "\uD669\uC18C\uC790\uB9AC T"
-  catalogId: T Tauri
-  spectralType: K0IV-Ve
-  distanceLightYears: 471
-  encyclopediaDescription: "\uC774\uC81C \uB9C9 \uBD84\uC790\uAD6C\uB984\uC5D0\uC11C
-    \uD0DC\uC5B4\uB098 \uC218\uCD95 \uC911\uC778 \uC804\uC8FC\uACC4\uC5F4\uC131,
-    \uC989 \uC6D0\uC2DC\uC131\uC758 \uB300\uBA85\uC0AC\uAC00 \uB41C \uCC9C\uCCB4\uC785\uB2C8\uB2E4.
-    \uACA9\uB82C\uD55C \uD56D\uC131\uD48D\uACFC \uC6D0\uC2DC\uD589\uC131\uACC4 \uC6D0\uBC18\uC774
-    \uC5B4\uC6B0\uB7EC\uC838 \uBC1D\uAE30\uAC00 \uC218\uC2DC\uB85C \uC694\uB3D9\uCE69\uB2C8\uB2E4."
+  starName: "\uC624\uB9AC\uC628\uC790\uB9AC FU"
+  catalogId: FU Orionis
+  spectralType: F0I-G0I
+  distanceLightYears: 1360
+  encyclopediaDescription: "1936\uB144 \uBD88\uACFC \uBA87 \uB2EC \uB9CC\uC5D0 \uBC1D\uAE30\uAC00
+    100\uBC30 \uC774\uC0C1 \uD3ED\uBC1C\uC801\uC73C\uB85C \uCE58\uC19F\uC73C\uBA70
+    \uCC9C\uBB38\uD559\uACC4\uB97C \uB180\uB77C\uAC8C \uD55C \uC6D0\uC2DC\uC131\uC785\uB2C8\uB2E4.
+    \uC8FC\uC704 \uAC15\uCC29 \uC6D0\uBC18\uC758 \uBB3C\uC9C8\uC774 \uD55C\uAEBC\uBC88\uC5D0
+    \uBCC4 \uD45C\uBA74\uC73C\uB85C \uC3DF\uC544\uC838 \uB0B4\uB9AC\uBA70 \uBE5B\uC744
+    \uB0C5\uB2C8\uB2E4."
+  chapterId: CH02_ORION
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC624\uB9AC\uC628\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 4
+  gimmickTag: None
   archetype: {fileID: 11400000, guid: 98580ebe16807154cb05c2fee254f8af, type: 2}
-  targetMassScore: 250
+  targetMassScore: 190
   startingAmmo: 9
-  starGravityStrength: 54
-  starInfluenceRadius: 10.7
+  starGravityStrength: 63
+  starInfluenceRadius: 11
   launchOriginMode: 1
-  launchArcHalfAngle: 32
+  launchArcHalfAngle: 28
   planets:
-  - orbitRadius: 2.01
-    angularSpeed: 95
-    initialAngle: 93
-    gravityStrength: 17.300001
-    influenceRadius: 3.3
-    planetScale: 0.29
-    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
-  - orbitRadius: 3.53
-    angularSpeed: -85
-    initialAngle: 270
-    gravityStrength: 18.5
-    influenceRadius: 3.4
+  - orbitRadius: 2.05
+    angularSpeed: -80
+    initialAngle: 345
+    gravityStrength: 15.400001
+    influenceRadius: 3.2
     planetScale: 0.31
-    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 3.4099998
+    angularSpeed: 72
+    initialAngle: 168
+    gravityStrength: 18
+    influenceRadius: 3.4
+    planetScale: 0.32999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

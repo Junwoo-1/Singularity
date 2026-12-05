@@ -13,35 +13,41 @@ MonoBehaviour:
   m_Name: Stage_016_Kepler186
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 16
-  starName: "\uCF00\uD50C\uB7EC-186"
-  catalogId: Kepler-186
-  spectralType: M1V
-  distanceLightYears: 582
-  encyclopediaDescription: "\uBC31\uC870\uC790\uB9AC \uBC29\uD5A5\uC758 \uC801\uC0C9\uC65C\uC131\uC73C\uB85C,
-    \uB2E4\uB978 \uBCC4\uC758 \uC0DD\uBA85\uCCB4 \uAC70\uC8FC \uAC00\uB2A5 \uC601\uC5ED\uC5D0\uC11C
-    \uCD5C\uCD08\uB85C \uC9C0\uAD6C \uD06C\uAE30 \uD589\uC131(\uCF00\uD50C\uB7EC-186f)\uC774
-    \uBC1C\uACAC\uB41C \uACF3\uC785\uB2C8\uB2E4. \uBD89\uC740 \uB178\uC744\uBE5B\uC774
-    \uD589\uC131 \uD558\uB298\uC744 \uBB3C\uB4E4\uC774\uB294 \uC2E0\uBE44\uB85C\uC6B4
-    \uD56D\uC131\uACC4\uC785\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
-  targetMassScore: 310
-  startingAmmo: 10
-  starGravityStrength: 55
-  starInfluenceRadius: 10.7
-  launchOriginMode: 1
-  launchArcHalfAngle: 32
+  starName: "\uC54C\uB2D0\uB78C"
+  catalogId: Epsilon Orionis
+  spectralType: B0Ia
+  distanceLightYears: 2000
+  encyclopediaDescription: "\uC624\uB9AC\uC628\uC758 \uD5C8\uB9AC\uB760 \uC815\uC911\uC559\uC5D0\uC11C
+    \uBE5B\uB098\uB294 \uAC70\uB300\uD55C \uCCAD\uC0C9\uCD08\uAC70\uC131\uC73C\uB85C,
+    \uD0DC\uC591\uBCF4\uB2E4 \uC57D 30\uB9CC \uBC30 \uC774\uC0C1 \uBC1D\uC2B5\uB2C8\uB2E4.
+    \uC544\uB78D\uC5B4\uB85C \"\uC9C4\uC8FC \uBAA9\uAC78\uC774\"\uB77C\uB294 \uB73B\uC744
+    \uC9C0\uB2C8\uBA70 \uB9C9\uB300\uD55C \uC9C8\uB7C9\uC744 \uD56D\uC131\uD48D\uC73C\uB85C
+    \uC783\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
+  chapterId: CH02_ORION
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC624\uB9AC\uC628\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 4
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: d222d1e1d4e004c429a55c5971c5ba3f, type: 2}
+  targetMassScore: 270
+  startingAmmo: 11
+  starGravityStrength: 96
+  starInfluenceRadius: 12.1
+  launchOriginMode: 2
+  launchArcHalfAngle: 30
   planets:
-  - orbitRadius: 2.06
-    angularSpeed: -106
-    initialAngle: 122
-    gravityStrength: 17.4
+  - orbitRadius: 2.02
+    angularSpeed: -84
+    initialAngle: 174
+    gravityStrength: 16.9
     influenceRadius: 3.3
-    planetScale: 0.31
-    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
-  - orbitRadius: 3.46
-    angularSpeed: 78
-    initialAngle: 310
-    gravityStrength: 17.9
-    influenceRadius: 3.4
+    planetScale: 0.29
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.3799999
+    angularSpeed: 71
+    initialAngle: 8
+    gravityStrength: 16.5
+    influenceRadius: 3.3
     planetScale: 0.32
-    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

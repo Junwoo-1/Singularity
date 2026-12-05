@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_082_40EridaniB
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 82
+  starName: "\uC5D0\uB9AC\uB2E4\uB204\uC2A4\uC790\uB9AC 40 B"
+  catalogId: 40 Eridani B
+  spectralType: DA4
+  distanceLightYears: 16.34
+  encyclopediaDescription: "\uC778\uB958\uAC00 \uAC00\uC7A5 \uBA3C\uC800 \uC874\uC7AC\uB97C
+    \uD655\uC778\uD55C \uBC31\uC0C9\uC65C\uC131 \uC911 \uD558\uB098\uB85C, \uC18C\uD615
+    \uB9DD\uC6D0\uACBD\uC73C\uB85C\uB3C4 \uAD00\uCE21\uD560 \uC218 \uC788\uC744 \uB9CC\uD07C
+    \uBC1D\uC2B5\uB2C8\uB2E4. \uC9C0\uAD6C \uD06C\uAE30\uC758 \uC791\uC740 \uCCB4\uC801
+    \uC18D\uC5D0 \uD0DC\uC591 \uC808\uBC18 \uC774\uC0C1\uC758 \uC9C8\uB7C9\uC774
+    \uBE7D\uBE7D\uD558\uAC8C \uC555\uCD95\uB418\uC5B4 \uC788\uC2B5\uB2C8\uB2E4."
+  chapterId: CH09_CORE
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uC5D0\uB9AC\uB2E4\uB204\uC2A4\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: b947afe796b82fa41944d22d971df9e5, type: 2}
+  targetMassScore: 930
+  startingAmmo: 10
+  starGravityStrength: 133
+  starInfluenceRadius: 13.3
+  launchOriginMode: 2
+  launchArcHalfAngle: 41
+  planets:
+  - orbitRadius: 1.7199999
+    angularSpeed: 151
+    initialAngle: 68
+    gravityStrength: 25.7
+    influenceRadius: 3.8
+    planetScale: 0.29999998
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 2.97
+    angularSpeed: -123
+    initialAngle: 193
+    gravityStrength: 27.2
+    influenceRadius: 3.9
+    planetScale: 0.32
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 4.23
+    angularSpeed: 101
+    initialAngle: 304
+    gravityStrength: 28.5
+    influenceRadius: 3.9
+    planetScale: 0.34
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

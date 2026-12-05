@@ -22,13 +22,19 @@ MonoBehaviour:
     \uD0DC\uC591\uBCF4\uB2E4 \uC870\uAE08 \uB354 \uD070 \uBC1D\uC740 \uD56D\uC131\uC785\uB2C8\uB2E4.
     \uC54C\uD30C \uC13C\uD0C0\uC6B0\uB9AC \uC0BC\uC911\uC131\uACC4\uC758 \uC8FC\uC131\uC73C\uB85C\uC11C
     \uC548\uC815\uC801\uC778 \uC911\uB825\uC7A5\uC744 \uD615\uC131\uD569\uB2C8\uB2E4."
+  chapterId: CH01_LOCAL
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC13C\uD0C0\uC6B0\uB8E8\uC2A4\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 4
+  gimmickTag: BinaryStar
   archetype: {fileID: 11400000, guid: 4f4b5da9ecacaf44bb2437a8f33ee8c6, type: 2}
   targetMassScore: 60
   startingAmmo: 8
-  starGravityStrength: 60
-  starInfluenceRadius: 11
+  starGravityStrength: 72
+  starInfluenceRadius: 11.3
   launchOriginMode: 1
-  launchArcHalfAngle: 28
+  launchArcHalfAngle: 29
   planets:
   - orbitRadius: 2
     angularSpeed: 88

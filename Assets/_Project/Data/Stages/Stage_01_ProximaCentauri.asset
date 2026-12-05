@@ -23,11 +23,17 @@ MonoBehaviour:
     \uD65C\uBC1C\uD55C \uD50C\uB808\uC5B4 \uD65C\uB3D9\uC774 \uAD00\uCE21\uB418\uBA70
     \uC678\uACC4 \uD589\uC131 \uD504\uB85D\uC2DC\uB9C8 b\uB97C \uAC70\uB290\uB9AC\uACE0
     \uC788\uC2B5\uB2C8\uB2E4."
+  chapterId: CH01_LOCAL
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC13C\uD0C0\uC6B0\uB8E8\uC2A4\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 3
+  gimmickTag: None
   archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
   targetMassScore: 40
   startingAmmo: 6
-  starGravityStrength: 48
-  starInfluenceRadius: 10.5
+  starGravityStrength: 54
+  starInfluenceRadius: 10.7
   launchOriginMode: 0
   launchArcHalfAngle: 0
   planets:

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_077_AlphaCrucis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 77
+  starName: "\uC544\uD06C\uB8E9\uC2A4"
+  catalogId: Alpha Crucis
+  spectralType: B0.5IV
+  distanceLightYears: 321
+  encyclopediaDescription: "\uB0A8\uC2ED\uC790\uC790\uB9AC\uC758 \uCD5C\uB0A8\uB2E8\uC744
+    \uC774\uB8E8\uB294 \uB208\uBD80\uC2E0 \uCCAD\uBC31\uC0C9 \uB2E4\uC911\uC131\uACC4\uB85C,
+    \uBC24\uD558\uB298 1\uB4F1\uC131 \uC911 \uAC00\uC7A5 \uB0A8\uCABD\uC5D0 \uC704\uCE58\uD569\uB2C8\uB2E4.
+    \uB728\uAC70\uC6B4 B\uD615 \uC8FC\uC131 \uB450 \uAC1C\uAC00 1500\uB144 \uC8FC\uAE30\uB85C
+    \uACF5\uC804\uD558\uBA70 \uB0A8\uBC18\uAD6C \uD56D\uD574\uC758 \uAE30\uC900\uC774
+    \uB429\uB2C8\uB2E4."
+  chapterId: CH08_SOUTHERN
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uB0A8\uC2ED\uC790\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 870
+  startingAmmo: 11
+  starGravityStrength: 91
+  starInfluenceRadius: 11.900001
+  launchOriginMode: 2
+  launchArcHalfAngle: 44
+  planets:
+  - orbitRadius: 1.68
+    angularSpeed: 128
+    initialAngle: 3
+    gravityStrength: 22.2
+    influenceRadius: 3.6000001
+    planetScale: 0.31
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.01
+    angularSpeed: -117
+    initialAngle: 146
+    gravityStrength: 24.9
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.27
+    angularSpeed: 93
+    initialAngle: 239
+    gravityStrength: 25.7
+    influenceRadius: 3.8
+    planetScale: 0.34
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

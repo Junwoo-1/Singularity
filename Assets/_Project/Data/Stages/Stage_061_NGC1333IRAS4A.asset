@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_061_NGC1333IRAS4A
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 61
+  starName: "\uD398\uB974\uC138\uC6B0\uC2A4 \uBD84\uC790\uC6B4 IRAS 4A"
+  catalogId: NGC 1333 IRAS 4A
+  spectralType: Class 0
+  distanceLightYears: 980
+  encyclopediaDescription: "\uD398\uB974\uC138\uC6B0\uC2A4 \uBD84\uC790\uAD6C\uB984
+    \uAE4A\uC219\uD55C \uACF3\uC5D0\uC11C \uB9C9 \uD0C4\uC0DD\uD558\uACE0 \uC788\uB294
+    \uC30D\uC131 \uC6D0\uC2DC\uC131\uACC4\uC785\uB2C8\uB2E4. \uB450 \uC6D0\uC2DC
+    \uBCC4\uC774 \uAC70\uB300\uD55C \uBD84\uC790 \uC81C\uD2B8\uB97C \uC591\uADF9\uC73C\uB85C
+    \uBD84\uCD9C\uD558\uBA70 \uC720\uAE30 \uBD84\uC790\uAC00 \uD48D\uBD80\uD55C \uD589\uC131
+    \uC6D0\uBC18\uC744 \uD0A4\uC6CC \uB0B4\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
+  chapterId: CH07_PERSEUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uD398\uB974\uC138\uC6B0\uC2A4\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: 98580ebe16807154cb05c2fee254f8af, type: 2}
+  targetMassScore: 670
+  startingAmmo: 10
+  starGravityStrength: 71
+  starInfluenceRadius: 11.3
+  launchOriginMode: 1
+  launchArcHalfAngle: 35
+  planets:
+  - orbitRadius: 1.8399999
+    angularSpeed: -121
+    initialAngle: 273
+    gravityStrength: 21.2
+    influenceRadius: 3.5
+    planetScale: 0.31
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.24
+    angularSpeed: 97
+    initialAngle: 80
+    gravityStrength: 22.800001
+    influenceRadius: 3.6000001
+    planetScale: 0.32
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_067_CXOUJ2323278584842
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 67
+  starName: "\uCE74\uC2DC\uC624\uD398\uC774\uC544\uC790\uB9AC A \uC911\uC131\uC790\uBCC4"
+  catalogId: CXOU J232327.8+584842
+  spectralType: CCO
+  distanceLightYears: 11000
+  encyclopediaDescription: "\uC57D 340\uB144 \uC804 \uD3ED\uBC1C\uD55C \uCE74\uC2DC\uC624\uD398\uC774\uC544
+    A \uCD08\uC2E0\uC131 \uC794\uD574\uC758 \uC815\uC911\uC559\uC5D0 \uC228\uACA8\uC9C4
+    \uC80A\uC740 \uC911\uC131\uC790\uBCC4\uC785\uB2C8\uB2E4. \uD45C\uBA74\uC774 \uC587\uC740
+    \uD0C4\uC18C \uB300\uAE30\uB85C \uB36E\uC5EC \uC788\uC73C\uBA70 \uB0B4\uBD80\uC5D0\uC11C
+    \uC911\uC131\uC790 \uCD08\uC720\uCCB4\uAC00 \uAE09\uC18D \uB0C9\uAC01\uB418\uB294
+    \uD604\uC7A5\uC774 \uAD00\uCE21\uB418\uC5C8\uC2B5\uB2C8\uB2E4."
+  chapterId: CH07_PERSEUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uCE74\uC2DC\uC624\uD398\uC774\uC544\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: 25c50815cc711324d8be19cc3e516c72, type: 2}
+  targetMassScore: 860
+  startingAmmo: 11
+  starGravityStrength: 148
+  starInfluenceRadius: 13.8
+  launchOriginMode: 2
+  launchArcHalfAngle: 43
+  planets:
+  - orbitRadius: 1.75
+    angularSpeed: -138
+    initialAngle: 235
+    gravityStrength: 23.6
+    influenceRadius: 3.7
+    planetScale: 0.31
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 3.03
+    angularSpeed: 119
+    initialAngle: 338
+    gravityStrength: 26.2
+    influenceRadius: 3.8
+    planetScale: 0.31
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 4.2999997
+    angularSpeed: -97
+    initialAngle: 110
+    gravityStrength: 27.1
+    influenceRadius: 3.9
+    planetScale: 0.34
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

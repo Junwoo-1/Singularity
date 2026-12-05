@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_072_Lacaille9352
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 72
+  starName: "\uB77C\uCE74\uC720 9352"
+  catalogId: Lacaille 9352
+  spectralType: M1.5V
+  distanceLightYears: 10.72
+  encyclopediaDescription: "\uB0A8\uBC18\uAD6C\uC5D0\uC11C \uAD00\uCE21\uB418\uB294
+    \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC801\uC0C9\uC65C\uC131 \uC911 \uD558\uB098\uB85C,
+    \uCD08\uC18D 110km \uC774\uC0C1\uC758 \uBE60\uB978 \uACE0\uC720\uC6B4\uB3D9\uC744
+    \uBCF4\uC785\uB2C8\uB2E4. \uC8FC\uC704\uC5D0\uC11C 9\uC77C\uACFC 21\uC77C \uC8FC\uAE30\uB85C
+    \uACF5\uC804\uD558\uB294 \uC288\uD37C\uC9C0\uAD6C \uC678\uACC4 \uD589\uC131 \uB450
+    \uAC1C\uAC00 \uD655\uC778\uB418\uC5C8\uC2B5\uB2C8\uB2E4."
+  chapterId: CH08_SOUTHERN
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uD604\uBBF8\uACBD\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 770
+  startingAmmo: 10
+  starGravityStrength: 78
+  starInfluenceRadius: 11.5
+  launchOriginMode: 1
+  launchArcHalfAngle: 38
+  planets:
+  - orbitRadius: 2.05
+    angularSpeed: 127
+    initialAngle: 174
+    gravityStrength: 22.2
+    influenceRadius: 3.6000001
+    planetScale: 0.31
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.55
+    angularSpeed: -106
+    initialAngle: 355
+    gravityStrength: 23.7
+    influenceRadius: 3.7
+    planetScale: 0.32999998
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

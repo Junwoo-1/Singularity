@@ -13,42 +13,48 @@ MonoBehaviour:
   m_Name: Stage_040_Stephenson2DFK1
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 40
-  starName: "\uC2A4\uD2F0\uBE10\uC2A8 2-18"
-  catalogId: Stephenson 2 DFK 1
-  spectralType: M6 Ia+
-  distanceLightYears: 19000
-  encyclopediaDescription: "\uBC29\uD328\uC790\uB9AC \uC0B0\uAC1C\uC131\uB2E8\uC5D0\uC11C
-    \uBC1C\uACAC\uB41C \uC778\uB958 \uC5ED\uC0AC\uC0C1 \uCD5C\uC0C1\uC704\uAE09 \uD06C\uAE30\uC758
-    \uC801\uC0C9 \uADF9\uB300\uAC70\uC131\uC73C\uB85C, \uBC18\uC9C0\uB984\uC774 \uD0DC\uC591\uC758
-    \uC57D 2150\uBC30\uB85C \uCD94\uC815\uB429\uB2C8\uB2E4. \uC555\uB3C4\uC801\uC778
-    \uC911\uB825\uACFC 3\uC911 \uD589\uC131 \uBBF8\uAD81\uC744 \uC2A4\uC719\uBC14\uC774
-    \uCF64\uBCF4\uB85C \uAD00\uD1B5\uD574\uC57C \uD569\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
-  targetMassScore: 980
-  startingAmmo: 12
+  starName: "\uD3F4\uB77C\uB9AC\uC2A4"
+  catalogId: Alpha Ursae Minoris
+  spectralType: F7Ib
+  distanceLightYears: 433
+  encyclopediaDescription: "\uC9C0\uAD6C \uC790\uC804\uCD95\uC758 \uBD81\uCABD \uB05D\uC744
+    \uAC00\uB9AC\uD0A4\uBA70 \uC218\uCC9C \uB144\uAC04 \uD56D\uD574\uC790\uB4E4\uC758
+    \uAE38\uC7A1\uC774\uAC00 \uB418\uC5B4 \uC900 \uBD81\uADF9\uC131\uC785\uB2C8\uB2E4.
+    \uC0AC\uC2E4\uC740 \uD0DC\uC591\uBCF4\uB2E4 2000\uBC30 \uC774\uC0C1 \uBC1D\uACE0
+    4\uC77C \uC8FC\uAE30\uB85C \uBBF8\uC138\uD558\uAC8C \uB9E5\uB3D9\uD558\uB294
+    \uD669\uC0C9 \uCD08\uAC70\uC131 \uC138\uD398\uC774\uB4DC \uBCC0\uAD11\uC131\uC785\uB2C8\uB2E4."
+  chapterId: CH04_URSA
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uC791\uC740\uACF0\uC790\uB9AC"
+  isBossStage: 1
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: 9da03483386309940bf1d55df6075dcb, type: 2}
+  targetMassScore: 620
+  startingAmmo: 11
   starGravityStrength: 108
-  starInfluenceRadius: 12.8
+  starInfluenceRadius: 12.5
   launchOriginMode: 2
-  launchArcHalfAngle: 42
+  launchArcHalfAngle: 33
   planets:
-  - orbitRadius: 1.82
-    angularSpeed: 134
-    initialAngle: 45
-    gravityStrength: 21
-    influenceRadius: 3.6
+  - orbitRadius: 1.8
+    angularSpeed: 122
+    initialAngle: 35
+    gravityStrength: 19.5
+    influenceRadius: 3.5
     planetScale: 0.31
-    planetColor: {r: 1, g: 0.43137255, b: 0.2901961, a: 1}
-  - orbitRadius: 3.1
-    angularSpeed: -108
-    initialAngle: 165
-    gravityStrength: 23
-    influenceRadius: 3.8
+    planetColor: {r: 0.52156866, g: 0.9098039, b: 1, a: 1}
+  - orbitRadius: 3.08
+    angularSpeed: -98
+    initialAngle: 155
+    gravityStrength: 21.5
+    influenceRadius: 3.7
     planetScale: 0.34
-    planetColor: {r: 1, g: 0.81960785, b: 0.36078432, a: 1}
-  - orbitRadius: 4.38
-    angularSpeed: 88
-    initialAngle: 285
-    gravityStrength: 25
-    influenceRadius: 4
-    planetScale: 0.37
-    planetColor: {r: 0.42352942, g: 0.8980392, b: 0.8156863, a: 1}
+    planetColor: {r: 1, g: 0.8509804, b: 0.49019608, a: 1}
+  - orbitRadius: 4.36
+    angularSpeed: 80
+    initialAngle: 275
+    gravityStrength: 23
+    influenceRadius: 3.9
+    planetScale: 0.36
+    planetColor: {r: 0.6509804, g: 0.61960787, b: 0.9490196, a: 1}

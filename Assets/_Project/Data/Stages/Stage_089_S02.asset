@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_089_S02
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 89
+  starName: "\uBCC4 S2"
+  catalogId: S0-2
+  spectralType: B0-2.5V
+  distanceLightYears: 26670
+  encyclopediaDescription: "\uC6B0\uB9AC \uC740\uD558 \uC911\uC2EC\uC758 \uCD08\uB300\uC9C8\uB7C9
+    \uBE14\uB799\uD640 \uAD81\uC218\uC790\uB9AC A*\uB97C 16\uB144 \uC8FC\uAE30\uB85C
+    \uC544\uC2AC\uC544\uC2AC\uD558\uAC8C \uC2A4\uCCD0 \uB3C4\uB294 \uACE0\uC18D \uCCAD\uC0C9
+    \uD56D\uC131\uC785\uB2C8\uB2E4. \uADFC\uC810 \uD1B5\uACFC \uC2DC \uBE5B \uC18D\uB3C4\uC758
+    \uC57D 2.5%\uC778 \uCD08\uC18D 7650km\uB85C \uC9C8\uC8FC\uD558\uBA70 \uC911\uB825
+    \uC801\uC0C9\uD3B8\uC774\uB97C \uC99D\uBA85\uD588\uC2B5\uB2C8\uB2E4."
+  chapterId: CH09_CORE
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uAD81\uC218\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: BlackHole
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 940
+  startingAmmo: 11
+  starGravityStrength: 92
+  starInfluenceRadius: 12
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.6899999
+    angularSpeed: 146
+    initialAngle: 28
+    gravityStrength: 25.4
+    influenceRadius: 3.8
+    planetScale: 0.31
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 2.98
+    angularSpeed: -123
+    initialAngle: 167
+    gravityStrength: 26.2
+    influenceRadius: 3.8
+    planetScale: 0.32
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 4.43
+    angularSpeed: 103
+    initialAngle: 279
+    gravityStrength: 27.800001
+    influenceRadius: 3.9
+    planetScale: 0.35
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

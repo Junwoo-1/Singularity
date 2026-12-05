@@ -65,8 +65,10 @@ namespace StarForger.Core
         [Tooltip("멀티 샷 레벨당 비용 증가 배율")]
         [SerializeField, Min(1f)] private float _multiShotCostMultiplier = 1.8f;
 
-        private readonly Dictionary<int, int> _stageRecordIndexMap = new Dictionary<int, int>(64);
+        private readonly Dictionary<int, int> _stageRecordIndexMap = new Dictionary<int, int>(128);
+        private readonly List<int> _chapterStageIndexBuffer = new List<int>(16);
 
+        private StageLoader _cachedStageLoader;
         private PlayerSaveData _saveData;
         private int _cachedUnlockedCount;
         private bool _isLoaded;
@@ -445,6 +447,54 @@ namespace StarForger.Core
             }
 
             return count;
+        }
+
+        /// <summary>
+        /// 지정한 챕터(chapterId) 내 전체 스테이지 수와 클리어된 스테이지 수를 Zero-GC로 조회합니다.
+        /// 패치 3 챕터 완성 영구 보상 및 도감 챕터 수집률 표시에 사용됩니다.
+        /// </summary>
+        public void GetChapterClearProgress(string chapterId, out int cleared, out int total)
+        {
+            if (_cachedStageLoader == null)
+            {
+                _cachedStageLoader = FindFirstObjectByType<StageLoader>();
+            }
+
+            StageDatabase database = _cachedStageLoader != null ? _cachedStageLoader.Database : null;
+            GetChapterClearProgress(chapterId, database, out cleared, out total);
+        }
+
+        /// <summary>
+        /// 지정한 StageDatabase와 챕터 ID 기준으로 챕터 클리어 진행률(cleared / total)을 Zero-GC로 조회합니다.
+        /// </summary>
+        public void GetChapterClearProgress(string chapterId, StageDatabase database, out int cleared, out int total)
+        {
+            cleared = 0;
+            total = 0;
+
+            if (string.IsNullOrEmpty(chapterId) || database == null)
+            {
+                return;
+            }
+
+            EnsureLoaded();
+            database.GetStageIndicesInChapter(chapterId, _chapterStageIndexBuffer);
+            total = _chapterStageIndexBuffer.Count;
+
+            for (int i = 0; i < total; i++)
+            {
+                StarStageData stage = database.GetStage(_chapterStageIndexBuffer[i]);
+                if (stage == null)
+                {
+                    continue;
+                }
+
+                if (TryGetStageRecordIndex(stage.stageNumber, out int recordIndex)
+                    && _saveData.stageRecords[recordIndex].isCleared)
+                {
+                    cleared++;
+                }
+            }
         }
 
         /// <summary>

@@ -13,41 +13,48 @@ MonoBehaviour:
   m_Name: Stage_038_EtaCarinae
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 38
-  starName: "\uC6A9\uACE8\uC790\uB9AC \uC5D0\uD0C0"
-  catalogId: Eta Carinae
-  spectralType: LBV
-  distanceLightYears: 7500
-  encyclopediaDescription: "\uD0DC\uC591 \uC9C8\uB7C9\uC758 100\uBC30\uB97C \uC6C3\uB3C4\uB294
-    \uADF9\uB3C4\uB85C \uBD88\uC548\uC815\uD55C \uBC1C\uAD11 \uCCAD\uC0C9 \uBCC0\uAD11\uC131(\uADF9\uB300\uAC70\uC131)
-    \uC30D\uC131\uACC4\uC785\uB2C8\uB2E4. 1840\uB144\uB300 \uB300\uD3ED\uBC1C \uB2F9\uC2DC
-    \uC5C4\uCCAD\uB09C \uBB3C\uC9C8\uC744 \uBD84\uCD9C\uD574 \uBAA8\uB798\uC2DC\uACC4
-    \uBAA8\uC591\uC758 \uD638\uBB38\uCFE8\uB8E8\uC2A4 \uC131\uC6B4\uC744 \uBE5A\uC5B4\uB0C8\uC2B5\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
-  targetMassScore: 860
-  startingAmmo: 11
-  starGravityStrength: 101
-  starInfluenceRadius: 12.2
-  launchOriginMode: 1
+  starName: "\uC54C\uCE74\uC774\uB4DC"
+  catalogId: Eta Ursae Majoris
+  spectralType: B3V
+  distanceLightYears: 103.9
+  encyclopediaDescription: "\uBD81\uB450\uCE60\uC131 \uAD6D\uC790 \uC790\uB8E8\uC758
+    \uB9E8 \uB05D\uC744 \uC7A5\uC2DD\uD558\uB294 \uB728\uAC70\uC6B4 \uCCAD\uBC31\uC0C9
+    B\uD615 \uC8FC\uACC4\uC5F4\uC131\uC785\uB2C8\uB2E4. \uB098\uC774\uAC00 \uC57D
+    1000\uB9CC \uB144\uC5D0 \uBD88\uACFC\uD55C \uC80A\uC740 \uBCC4\uB85C, \uB098\uBA38\uC9C0
+    \uBD81\uB450\uCE60\uC131 \uBCC4\uB4E4\uACFC\uB294 \uBC18\uB300 \uBC29\uD5A5\uC73C\uB85C
+    \uC6B0\uC8FC \uACF5\uAC04\uC744 \uC774\uB3D9\uD569\uB2C8\uB2E4."
+  chapterId: CH04_URSA
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uD070\uACF0\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 530
+  startingAmmo: 9
+  starGravityStrength: 89
+  starInfluenceRadius: 11.900001
+  launchOriginMode: 2
   launchArcHalfAngle: 36
   planets:
-  - orbitRadius: 1.8399999
-    angularSpeed: 131
-    initialAngle: 223
-    gravityStrength: 22.6
-    influenceRadius: 3.6000001
+  - orbitRadius: 1.6899999
+    angularSpeed: 104
+    initialAngle: 122
+    gravityStrength: 18.6
+    influenceRadius: 3.4
     planetScale: 0.31
-    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
-  - orbitRadius: 3.09
-    angularSpeed: -102
-    initialAngle: 321
-    gravityStrength: 23.300001
-    influenceRadius: 3.7
-    planetScale: 0.32999998
-    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
-  - orbitRadius: 4.37
-    angularSpeed: 89
-    initialAngle: 92
-    gravityStrength: 23.800001
-    influenceRadius: 3.7
-    planetScale: 0.34
     planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 2.96
+    angularSpeed: -89
+    initialAngle: 249
+    gravityStrength: 18.800001
+    influenceRadius: 3.4
+    planetScale: 0.32
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 4.37
+    angularSpeed: 69
+    initialAngle: 3
+    gravityStrength: 21.800001
+    influenceRadius: 3.6000001
+    planetScale: 0.35
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

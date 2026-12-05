@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_057_LambdaScorpii
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 57
+  starName: "\uC0E4\uC6B8\uB77C"
+  catalogId: Lambda Scorpii
+  spectralType: B2IV
+  distanceLightYears: 570
+  encyclopediaDescription: "\uC804\uAC08\uC758 \uCE58\uCF1C\uB4E0 \uAF2C\uB9AC \uB3C5\uCE68
+    \uB05D\uC5D0\uC11C \uD478\uB974\uAC8C \uBC88\uCA4D\uC774\uB294 \uC0BC\uC911\uC131\uACC4
+    \uC8FC\uC131\uC785\uB2C8\uB2E4. \uB450 \uAC1C\uC758 \uB728\uAC70\uC6B4 B\uD615
+    \uBCC4\uACFC \uC804\uC8FC\uACC4\uC5F4\uC131\uC774 \uC11C\uB85C \uAC15\uD558\uAC8C
+    \uB04C\uC5B4\uB2F9\uAE30\uBA70 \uBCF5\uC7A1\uD55C \uC911\uB825\uC7A5\uC744 \uD615\uC131\uD569\uB2C8\uB2E4."
+  chapterId: CH06_SCORPIUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uC804\uAC08\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 720
+  startingAmmo: 10
+  starGravityStrength: 92
+  starInfluenceRadius: 12
+  launchOriginMode: 2
+  launchArcHalfAngle: 36
+  planets:
+  - orbitRadius: 1.67
+    angularSpeed: 115
+    initialAngle: 106
+    gravityStrength: 21
+    influenceRadius: 3.5
+    planetScale: 0.29999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 2.9399998
+    angularSpeed: -103
+    initialAngle: 207
+    gravityStrength: 21.1
+    influenceRadius: 3.5
+    planetScale: 0.32999998
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.23
+    angularSpeed: 76
+    initialAngle: 341
+    gravityStrength: 22.1
+    influenceRadius: 3.6000001
+    planetScale: 0.34
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}

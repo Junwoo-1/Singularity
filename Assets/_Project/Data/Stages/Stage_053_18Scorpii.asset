@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_053_18Scorpii
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 53
+  starName: "\uC804\uAC08\uC790\uB9AC 18"
+  catalogId: 18 Scorpii
+  spectralType: G2Va
+  distanceLightYears: 46.1
+  encyclopediaDescription: "\uC9C8\uB7C9, \uBC18\uC9C0\uB984, \uD45C\uBA74 \uC628\uB3C4,
+    \uD654\uD559 \uC870\uC131\uAE4C\uC9C0 \uC6B0\uB9AC \uD0DC\uC591\uACFC \uAC00\uC7A5
+    \uD761\uC0AC\uD55C \uB300\uD45C\uC801\uC778 \"\uD0DC\uC591 \uC30D\uB465\uC774\"
+    \uD56D\uC131\uC785\uB2C8\uB2E4. \uC0DD\uBA85\uCCB4\uB97C \uD488\uC740 \uC678\uACC4
+    \uD589\uC131 \uD0D0\uC0C9\uC5D0\uC11C \uCD5C\uC6B0\uC120 \uAD00\uCE21 \uD45C\uC801\uC73C\uB85C
+    \uAF3D\uD799\uB2C8\uB2E4."
+  chapterId: CH06_SCORPIUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uC804\uAC08\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 4f4b5da9ecacaf44bb2437a8f33ee8c6, type: 2}
+  targetMassScore: 680
+  startingAmmo: 11
+  starGravityStrength: 89
+  starInfluenceRadius: 11.900001
+  launchOriginMode: 2
+  launchArcHalfAngle: 40
+  planets:
+  - orbitRadius: 1.67
+    angularSpeed: 117
+    initialAngle: 314
+    gravityStrength: 20.7
+    influenceRadius: 3.5
+    planetScale: 0.31
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 3.07
+    angularSpeed: -94
+    initialAngle: 68
+    gravityStrength: 22.2
+    influenceRadius: 3.6000001
+    planetScale: 0.32
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 4.4
+    angularSpeed: 73
+    initialAngle: 196
+    gravityStrength: 23.800001
+    influenceRadius: 3.7
+    planetScale: 0.35
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

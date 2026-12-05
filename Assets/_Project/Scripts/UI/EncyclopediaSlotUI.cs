@@ -57,6 +57,7 @@ namespace StarForger.UI
         private int _cachedStageNumber;
         private int _cachedBestUsedAmmo;
         private bool _cachedIsCleared;
+        private bool _cachedIsBossStage;
         private bool _hasBoundVisualState;
         private bool _hasCachedDefaultSprite;
         private bool _isClickListenerRegistered;
@@ -104,7 +105,8 @@ namespace StarForger.UI
                 && ReferenceEquals(_cachedArchetype, data.archetype)
                 && string.Equals(_cachedStarName, data.starName, StringComparison.Ordinal)
                 && _cachedIsCleared == record.isCleared
-                && _cachedBestUsedAmmo == record.bestUsedAmmo)
+                && _cachedBestUsedAmmo == record.bestUsedAmmo
+                && _cachedIsBossStage == data.isBossStage)
             {
                 return;
             }
@@ -115,6 +117,7 @@ namespace StarForger.UI
             _cachedStarName = data.starName;
             _cachedIsCleared = record.isCleared;
             _cachedBestUsedAmmo = record.bestUsedAmmo;
+            _cachedIsBossStage = data.isBossStage;
             _hasBoundVisualState = true;
 
             if (_starIcon != null)
@@ -153,6 +156,10 @@ namespace StarForger.UI
                     s_numberBuilder.Append('0');
                 }
                 s_numberBuilder.Append(stageNumber);
+                if (data.isBossStage)
+                {
+                    s_numberBuilder.Append(" ★");
+                }
                 _numberText.SetText(s_numberBuilder);
             }
 

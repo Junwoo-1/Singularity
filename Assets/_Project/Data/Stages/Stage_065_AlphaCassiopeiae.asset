@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_065_AlphaCassiopeiae
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 65
+  starName: "\uC250\uB2E4\uB974"
+  catalogId: Alpha Cassiopeiae
+  spectralType: K0IIIa
+  distanceLightYears: 228
+  encyclopediaDescription: "\uCE74\uC2DC\uC624\uD398\uC774\uC544\uC790\uB9AC\uC758
+    \uAC00\uC7A5 \uBC1D\uC740 \uC624\uB80C\uC9C0\uC0C9 \uAC70\uC131\uC73C\uB85C,
+    \uD0DC\uC591\uBCF4\uB2E4 \uC57D 42\uBC30 \uD070 \uBC18\uC9C0\uB984\uACFC 770\uBC30\uC758
+    \uAD11\uB3C4\uB97C \uC9C0\uB2D9\uB2C8\uB2E4. \uCC28\uBD84\uD558\uACE0 \uC548\uC815\uC801\uC778
+    \uBE5B\uC744 \uB0B4\uBA70 \uBD81\uCABD \uD558\uB298\uC758 W\uC790 \uC724\uACFD\uC744
+    \uB610\uB837\uD558\uAC8C \uC7A1\uC544 \uC90D\uB2C8\uB2E4."
+  chapterId: CH07_PERSEUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uCE74\uC2DC\uC624\uD398\uC774\uC544\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
+  targetMassScore: 820
+  startingAmmo: 11
+  starGravityStrength: 104
+  starInfluenceRadius: 12.3
+  launchOriginMode: 1
+  launchArcHalfAngle: 37
+  planets:
+  - orbitRadius: 1.68
+    angularSpeed: 123
+    initialAngle: 339
+    gravityStrength: 21.5
+    influenceRadius: 3.6000001
+    planetScale: 0.31
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.04
+    angularSpeed: -99
+    initialAngle: 89
+    gravityStrength: 23.5
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 4.3399997
+    angularSpeed: 83
+    initialAngle: 236
+    gravityStrength: 23.6
+    influenceRadius: 3.7
+    planetScale: 0.35999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

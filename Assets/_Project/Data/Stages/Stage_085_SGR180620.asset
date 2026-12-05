@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_085_SGR180620
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 85
+  starName: SGR 1806-20
+  catalogId: SGR 1806-20
+  spectralType: Magnetar
+  distanceLightYears: 28000
+  encyclopediaDescription: "\uAD81\uC218\uC790\uB9AC \uBC29\uD5A5\uC5D0 \uC790\uB9AC\uD55C
+    \uADF9\uCD08\uAC15\uB825 \uC790\uAE30\uC7A5 \uC911\uC131\uC790\uBCC4, \uC989
+    \uB9C8\uADF8\uB124\uD0C0\uC785\uB2C8\uB2E4. 2004\uB144 \uC9C0\uAC01\uC774 \uAC08\uB77C\uC9C0\uBA70
+    \uC77C\uC73C\uD0A8 \uAC70\uB300 \uAC10\uB9C8\uC120 \uD3ED\uBC1C\uC740 2\uB9CC
+    8\uCC9C \uAD11\uB144 \uB5A8\uC5B4\uC9C4 \uC9C0\uAD6C \uC804\uB9AC\uCE35\uAE4C\uC9C0
+    \uD754\uB4E4\uC5B4 \uB193\uC558\uC2B5\uB2C8\uB2E4."
+  chapterId: CH09_CORE
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uAD81\uC218\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: 25c50815cc711324d8be19cc3e516c72, type: 2}
+  targetMassScore: 990
+  startingAmmo: 11
+  starGravityStrength: 145
+  starInfluenceRadius: 13.7
+  launchOriginMode: 1
+  launchArcHalfAngle: 39
+  planets:
+  - orbitRadius: 1.6899999
+    angularSpeed: -146
+    initialAngle: 272
+    gravityStrength: 24.7
+    influenceRadius: 3.7
+    planetScale: 0.29999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 2.9299998
+    angularSpeed: 121
+    initialAngle: 28
+    gravityStrength: 26.9
+    influenceRadius: 3.9
+    planetScale: 0.32999998
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.25
+    angularSpeed: -106
+    initialAngle: 134
+    gravityStrength: 28.5
+    influenceRadius: 3.9
+    planetScale: 0.35999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}

@@ -13,35 +13,41 @@ MonoBehaviour:
   m_Name: Stage_010_2MASSJ230629280502285
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 10
-  starName: "\uD2B8\uB77C\uD53C\uC2A4\uD2B8-1"
-  catalogId: 2MASS J23062928-0502285
-  spectralType: M8V
-  distanceLightYears: 40.66
-  encyclopediaDescription: "\uBAA9\uC131\uBCF4\uB2E4 \uC870\uAE08 \uD070 \uCD08\uC800\uC628
-    \uC801\uC0C9\uC65C\uC131 \uC8FC\uC704\uC5D0 \uC9C0\uAD6C\uD615 \uD589\uC131 7\uAC1C\uAC00
-    \uCD18\uCD18\uD55C \uADA4\uB3C4 \uACF5\uBA85\uC744 \uC774\uB8E8\uBA70 \uB3C4\uB294
-    \uACBD\uC774\uB85C\uC6B4 \uD589\uC131\uACC4\uC785\uB2C8\uB2E4. \uC881\uC740 \uAC04\uACA9\uC73C\uB85C
-    \uB9DE\uBB3C\uB9B0 2\uC911 \uACF5\uBA85 \uADA4\uB3C4\uB97C \uB6AB\uACE0 \uC2A4\uC719\uBC14\uC774\uB97C
-    \uB178\uB824\uBCF4\uC138\uC694."
-  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
-  targetMassScore: 230
-  startingAmmo: 11
-  starGravityStrength: 64
-  starInfluenceRadius: 11.4
+  starName: "\uC2DC\uB9AC\uC6B0\uC2A4 A"
+  catalogId: Alpha Canis Majoris A
+  spectralType: A1V
+  distanceLightYears: 8.6
+  encyclopediaDescription: "\uBC24\uD558\uB298\uC5D0\uC11C \uAC00\uC7A5 \uBC1D\uAC8C
+    \uBE5B\uB098\uB294 \uD070\uAC1C\uC790\uB9AC\uC758 \uC73C\uB738\uBCC4\uC774\uC790
+    \uD0DC\uC591\uACC4 \uC774\uC6C3 \uAD6C\uC5ED\uC758 \uC218\uD638\uC131\uC785\uB2C8\uB2E4.
+    \uD0DC\uC591 \uC9C8\uB7C9\uC758 \uC57D 2\uBC30\uC5D0 \uB2EC\uD558\uB294 \uB728\uAC70\uC6B4
+    A\uD615 \uC8FC\uACC4\uC5F4\uC131\uC73C\uB85C, \uACE0\uC18D \uAD50\uCC28 \uACF5\uC804\uD558\uB294
+    2\uC911 \uADA4\uB3C4\uB97C \uB6AB\uACE0 \uC9C4\uD654\uC2DC\uCF1C\uC57C \uD569\uB2C8\uB2E4."
+  chapterId: CH01_LOCAL
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uD070\uAC1C\uC790\uB9AC"
+  isBossStage: 1
+  parShots: 5
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 180
+  startingAmmo: 10
+  starGravityStrength: 85
+  starInfluenceRadius: 11.7
   launchOriginMode: 1
-  launchArcHalfAngle: 34
+  launchArcHalfAngle: 28
   planets:
-  - orbitRadius: 1.95
-    angularSpeed: 108
-    initialAngle: 30
-    gravityStrength: 17.5
+  - orbitRadius: 2
+    angularSpeed: 110
+    initialAngle: 45
+    gravityStrength: 18
     influenceRadius: 3.4
     planetScale: 0.32
-    planetColor: {r: 1, g: 0.54901963, b: 0.4, a: 1}
-  - orbitRadius: 3.25
-    angularSpeed: -86
-    initialAngle: 210
-    gravityStrength: 19.5
-    influenceRadius: 3.6
-    planetScale: 0.35
-    planetColor: {r: 0.41960785, g: 0.83137256, b: 1, a: 1}
+    planetColor: {r: 0.4509804, g: 0.8784314, b: 0.92156863, a: 1}
+  - orbitRadius: 3.35
+    angularSpeed: -88
+    initialAngle: 225
+    gravityStrength: 20
+    influenceRadius: 3.7
+    planetScale: 0.36
+    planetColor: {r: 0.92156863, g: 0.6392157, b: 0.41960785, a: 1}

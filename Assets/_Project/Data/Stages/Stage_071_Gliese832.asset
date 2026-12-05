@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_071_Gliese832
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 71
+  starName: "\uAE00\uB9AC\uC81C 832"
+  catalogId: Gliese 832
+  spectralType: M1.5V
+  distanceLightYears: 16.2
+  encyclopediaDescription: "\uB0A8\uBC18\uAD6C \uB450\uB8E8\uBBF8\uC790\uB9AC \uBC29\uD5A5
+    16\uAD11\uB144 \uAC70\uB9AC\uC5D0 \uC704\uCE58\uD55C \uC870\uC6A9\uD55C \uC801\uC0C9\uC65C\uC131\uC785\uB2C8\uB2E4.
+    \uBCC4\uC758 \uC678\uACFD\uC744 \uB3C4\uB294 \uBAA9\uC131\uD615 \uAC00\uC2A4
+    \uD589\uC131 \uAE00\uB9AC\uC81C 832 b\uAC00 \uBC1C\uACAC\uB418\uC5B4 \uD0DC\uC591\uACC4
+    \uCD95\uC18C\uD310 \uBAA8\uB378\uB85C \uC5F0\uAD6C\uB429\uB2C8\uB2E4."
+  chapterId: CH08_SOUTHERN
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uB450\uB8E8\uBBF8\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 760
+  startingAmmo: 10
+  starGravityStrength: 73
+  starInfluenceRadius: 11.3
+  launchOriginMode: 1
+  launchArcHalfAngle: 36
+  planets:
+  - orbitRadius: 1.9799999
+    angularSpeed: -130
+    initialAngle: 111
+    gravityStrength: 21.6
+    influenceRadius: 3.6000001
+    planetScale: 0.29999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.4199998
+    angularSpeed: 106
+    initialAngle: 300
+    gravityStrength: 23.4
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

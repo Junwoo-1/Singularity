@@ -13,35 +13,40 @@ MonoBehaviour:
   m_Name: Stage_014_FUOrionis
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 14
-  starName: "\uC624\uB9AC\uC628\uC790\uB9AC FU"
-  catalogId: FU Orionis
-  spectralType: F0I-G0I
-  distanceLightYears: 1360
-  encyclopediaDescription: "1936\uB144 \uBD88\uACFC \uBA87 \uB2EC \uB9CC\uC5D0 \uBC1D\uAE30\uAC00
-    100\uBC30 \uC774\uC0C1 \uD3ED\uBC1C\uC801\uC73C\uB85C \uCE58\uC19F\uC73C\uBA70
-    \uCC9C\uBB38\uD559\uACC4\uB97C \uB180\uB77C\uAC8C \uD55C \uC6D0\uC2DC\uC131\uC785\uB2C8\uB2E4.
-    \uC8FC\uC704 \uAC15\uCC29 \uC6D0\uBC18\uC758 \uBB3C\uC9C8\uC774 \uD55C\uAEBC\uBC88\uC5D0
-    \uBCC4 \uD45C\uBA74\uC73C\uB85C \uC3DF\uC544\uC838 \uB0B4\uB9AC\uBA70 \uBE5B\uC744
-    \uB0C5\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: 98580ebe16807154cb05c2fee254f8af, type: 2}
-  targetMassScore: 270
+  starName: "\uD2B8\uB77C\uD398\uC9C0\uC6C0 \uC138\uD0C01 C"
+  catalogId: Theta1 Orionis C
+  spectralType: O6Vp
+  distanceLightYears: 1344
+  encyclopediaDescription: "\uC624\uB9AC\uC628 \uB300\uC131\uC6B4 \uD55C\uBCF5\uD310\uC5D0\uC11C
+    \uAC00\uC7A5 \uB728\uAC70\uC6B4 \uC790\uC678\uC120\uC744 \uBFDC\uC5B4\uB0B4 \uC131\uC6B4
+    \uC804\uCCB4\uB97C \uBE5B\uB098\uAC8C \uD558\uB294 O\uD615 \uC8FC\uACC4\uC5F4\uC131\uC785\uB2C8\uB2E4.
+    \uD45C\uBA74 \uC628\uB3C4\uAC00 \uC57D 3\uB9CC 9\uCC9C \uCF08\uBE48\uC5D0 \uB2EC\uD574
+    \uAC00\uC7A5 \uAC15\uB825\uD55C \uD56D\uC131\uD48D\uC744 \uBC29\uCD9C\uD569\uB2C8\uB2E4."
+  chapterId: CH02_ORION
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC624\uB9AC\uC628\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 4
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 220
   startingAmmo: 9
-  starGravityStrength: 59
-  starInfluenceRadius: 10.900001
-  launchOriginMode: 1
-  launchArcHalfAngle: 28
+  starGravityStrength: 84
+  starInfluenceRadius: 11.7
+  launchOriginMode: 2
+  launchArcHalfAngle: 32
   planets:
   - orbitRadius: 1.8499999
-    angularSpeed: 98
-    initialAngle: 331
-    gravityStrength: 17.300001
+    angularSpeed: 90
+    initialAngle: 48
+    gravityStrength: 15.900001
     influenceRadius: 3.3
     planetScale: 0.29
     planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
-  - orbitRadius: 3.1799998
-    angularSpeed: -74
-    initialAngle: 151
-    gravityStrength: 18.300001
-    influenceRadius: 3.4
-    planetScale: 0.32999998
+  - orbitRadius: 3.29
+    angularSpeed: -72
+    initialAngle: 223
+    gravityStrength: 15.900001
+    influenceRadius: 3.3
+    planetScale: 0.32
     planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

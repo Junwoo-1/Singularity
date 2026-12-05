@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_093_WOHG64
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 93
+  starName: WOH G64
+  catalogId: WOH G64
+  spectralType: M5-7.5I
+  distanceLightYears: 163000
+  encyclopediaDescription: "\uB300\uB9C8\uC824\uB780\uC740\uD558\uC5D0\uC11C \uBC1C\uACAC\uB41C
+    \uAC70\uB300\uD55C \uC801\uC0C9\uCD08\uAC70\uC131\uC73C\uB85C, \uBCC4 \uC8FC\uC704\uB97C
+    \uB450\uAEBC\uC6B4 \uB3C4\uB11B \uBAA8\uC591\uC758 \uBA3C\uC9C0 \uC6D0\uD658\uC774
+    \uAC10\uC2F8\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uCD5C\uADFC \uC678\uC740\uD558
+    \uD56D\uC131 \uCD5C\uCD08\uB85C \uACE0\uD574\uC0C1\uB3C4 \uAC04\uC12D\uACC4\uB85C
+    \uBCC4 \uC8FC\uC704 \uBA3C\uC9C0 \uACE0\uCE58\uAC00 \uC9C1\uC811 \uCD2C\uC601\uB418\uC5C8\uC2B5\uB2C8\uB2E4."
+  chapterId: CH10_EXTRA
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uB300\uB9C8\uC824\uB780\uC740\uD558"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
+  targetMassScore: 1040
+  startingAmmo: 11
+  starGravityStrength: 113
+  starInfluenceRadius: 12.6
+  launchOriginMode: 1
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.79
+    angularSpeed: -144
+    initialAngle: 144
+    gravityStrength: 25.6
+    influenceRadius: 3.8
+    planetScale: 0.31
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.09
+    angularSpeed: 121
+    initialAngle: 270
+    gravityStrength: 25
+    influenceRadius: 3.8
+    planetScale: 0.32
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 4.39
+    angularSpeed: -94
+    initialAngle: 28
+    gravityStrength: 28.5
+    influenceRadius: 3.9
+    planetScale: 0.35
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

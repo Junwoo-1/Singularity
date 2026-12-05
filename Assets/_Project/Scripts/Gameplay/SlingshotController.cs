@@ -18,8 +18,9 @@ namespace StarForger.Gameplay
         private const int RailSegmentCount = 32;
         private const int RingSegmentCount = 32;
         private const int BeaconSegmentCount = 24;
+        private const float DefaultMinShiftDeltaRatio = 0.75f;
+        private const int MaxRandomShiftSampleAttempts = 10;
 
-        private static readonly float[] ShiftArcNormalizedSteps = { 0.92f, 0.72f, 1.0f, 0.58f, 0.84f, 0.66f };
         private static Material s_sharedVisualMaterial;
 
         [Header("발사 기준 및 조작 설정")]
@@ -83,11 +84,17 @@ namespace StarForger.Gameplay
         [Tooltip("ShiftOnShot 모드에서 SmoothStep으로 다음 지점까지 미끄러지는 이동 시간 (초, 쿨타임과 유사한 0.55~0.65 권장)")]
         [SerializeField, Min(0.15f)] private float _shiftSlideDuration = 0.62f;
 
+        [Tooltip("ShiftOnShot 랜덤 재배치 시 현재 각도와 보장할 최소 이동 각도 차이 (0 이하면 _launchArcHalfAngle × 0.75 자동 적용)")]
+        [SerializeField, Min(0f)] private float _minShiftAngleDelta = 0f;
+
         [Tooltip("PendulumOrbit 모드에서 하단 호를 왕복하는 편안한 각속도 (라디안/초)")]
         [SerializeField, Min(0.1f)] private float _pendulumSpeed = 0.48f;
 
-        [Tooltip("PendulumOrbit 모드에서 플레이어가 조준 드래그 중일 때의 이동 속도 배율 (0 = 안정적 일시정지)")]
-        [SerializeField, Range(0f, 1f)] private float _pendulumAimSpeedMultiplier = 0f;
+        [Tooltip("체크 시 PendulumOrbit 모드에서 드래그 조준 중에도 발사대가 멈추지 않고 호를 따라 계속 왕복 이동합니다.")]
+        [SerializeField] private bool _continuePendulumWhileAiming = true;
+
+        [Tooltip("PendulumOrbit 모드에서 플레이어가 조준 드래그 중일 때의 이동 속도 배율 (기본 1 = 조준 중에도 동일 속도로 실시간 왕복)")]
+        [SerializeField, Range(0f, 1f)] private float _pendulumAimSpeedMultiplier = 1f;
 
         [Tooltip("동적 발사대 모드에서 화면 하단에 표시할 은은한 발사 궤도 레일 색상 (alpha ≈ 0.15)")]
         [SerializeField] private Color _launchRailColor = new Color(0.75f, 0.92f, 1f, 0.15f);
@@ -160,7 +167,8 @@ namespace StarForger.Gameplay
         private bool _isAiming;
         private bool _hasValidDrag;
         private bool _hasReachedMaxTension;
-        private Vector2 _dragStartWorldPos;
+        private Vector2 _dragStartScreenPos;
+        private Vector2 _currentPointerScreenPos;
         private Vector2 _currentLaunchVelocity;
         private float _currentNormalizedPower;
 
@@ -771,7 +779,18 @@ namespace StarForger.Gameplay
             }
             else if (_launchOriginMode == LaunchOriginMode.PendulumOrbit)
             {
-                float speedScale = _isAiming ? _pendulumAimSpeedMultiplier : 1f;
+                float speedScale;
+                if (_isAiming)
+                {
+                    speedScale = _continuePendulumWhileAiming
+                        ? (_pendulumAimSpeedMultiplier > 0.01f ? _pendulumAimSpeedMultiplier : 1f)
+                        : _pendulumAimSpeedMultiplier;
+                }
+                else
+                {
+                    speedScale = 1f;
+                }
+
                 if (speedScale > 0f)
                 {
                     SetMoveTrailEmitting(true, clearExisting: false);
@@ -993,12 +1012,59 @@ namespace StarForger.Gameplay
                 return;
             }
 
-            float normalizedMagnitude = ShiftArcNormalizedSteps[_shiftStepIndex % ShiftArcNormalizedSteps.Length];
-            _shiftStepIndex++;
+            float halfAngle = _activeArcHalfAngle;
+            float minDelta = _minShiftAngleDelta > 0.01f
+                ? Mathf.Min(_minShiftAngleDelta, halfAngle * 1.45f)
+                : (halfAngle * DefaultMinShiftDeltaRatio);
 
-            _shiftStartAngle = _currentLaunchAngle;
-            _targetLaunchAngle = _shiftSideSign * normalizedMagnitude * _activeArcHalfAngle;
-            _shiftSideSign = -_shiftSideSign;
+            float current = _currentLaunchAngle;
+            float selectedAngle = current;
+            bool found = false;
+
+            // 호 범위 [-halfAngle, +halfAngle] 내에서 최소 minDelta 이상 떨어진 랜덤 지점 샘플링 (최대 10회, Zero-GC)
+            // 좌측 → 중앙/우측, 우측 → 중앙/좌측, 중앙 → 좌측/우측 자연 분포 보장
+            for (int attempt = 0; attempt < MaxRandomShiftSampleAttempts; attempt++)
+            {
+                float candidate = UnityEngine.Random.Range(-halfAngle, halfAngle);
+                if (Mathf.Abs(candidate - current) >= minDelta)
+                {
+                    selectedAngle = candidate;
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                float leftUpper = current - minDelta;
+                float rightLower = current + minDelta;
+                bool leftValid = leftUpper >= -halfAngle;
+                bool rightValid = rightLower <= halfAngle;
+
+                if (leftValid && rightValid)
+                {
+                    selectedAngle = UnityEngine.Random.value < 0.5f
+                        ? UnityEngine.Random.Range(-halfAngle, leftUpper)
+                        : UnityEngine.Random.Range(rightLower, halfAngle);
+                }
+                else if (leftValid)
+                {
+                    selectedAngle = UnityEngine.Random.Range(-halfAngle, leftUpper);
+                }
+                else if (rightValid)
+                {
+                    selectedAngle = UnityEngine.Random.Range(rightLower, halfAngle);
+                }
+                else
+                {
+                    selectedAngle = current >= 0f ? -halfAngle : halfAngle;
+                }
+            }
+
+            _shiftStartAngle = current;
+            _targetLaunchAngle = Mathf.Clamp(selectedAngle, -halfAngle, halfAngle);
+            _shiftSideSign = _targetLaunchAngle >= 0f ? -1 : 1;
+            _shiftStepIndex++;
             _shiftSlideElapsed = 0f;
             _isSlidingToNextShot = true;
 
@@ -1047,7 +1113,8 @@ namespace StarForger.Gameplay
             _isAiming = true;
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
-            _dragStartWorldPos = ScreenToWorld2D(screenPosition);
+            _dragStartScreenPos = screenPosition;
+            _currentPointerScreenPos = screenPosition;
             _currentLaunchVelocity = Vector2.zero;
             _currentNormalizedPower = 0f;
 
@@ -1056,10 +1123,11 @@ namespace StarForger.Gameplay
 
         private void UpdateAim(Vector2 screenPosition)
         {
-            Vector2 currentWorldPos = ScreenToWorld2D(screenPosition);
+            _currentPointerScreenPos = screenPosition;
 
-            // 상대 좌표 가상 슬링샷: 단일 진실 공급원(CalculateLaunchVelocity)으로 속도·정규화 파워 동시 계산
-            Vector2 pullVector = _dragStartWorldPos - currentWorldPos;
+            // 순수 스크린 드래그 변위(터치 시작점 → 현재 포인터)만 사용해
+            // PendulumOrbit 발사대 이동이나 카메라 쉐이크 중에도 조준 각도·세기가 뒤틀리지 않도록 보장
+            Vector2 pullVector = CalculateWorldPullVector(_dragStartScreenPos, _currentPointerScreenPos);
             Vector2 computedVelocity = CalculateLaunchVelocity(pullVector, out float normalizedPower);
 
             if (computedVelocity.sqrMagnitude <= Mathf.Epsilon)
@@ -1091,7 +1159,20 @@ namespace StarForger.Gameplay
                 }
             }
 
+            // PendulumOrbit 홀드 중에도 매 프레임 최신 LaunchOrigin.position 기준 궤적이 재계산되도록 이벤트 발행
             OnAimUpdated?.Invoke(_currentLaunchVelocity);
+        }
+
+        private Vector2 CalculateWorldPullVector(Vector2 startScreenPos, Vector2 currentScreenPos)
+        {
+            if (_mainCamera != null && _mainCamera.orthographic)
+            {
+                float screenHeight = Mathf.Max(1f, Screen.height);
+                float worldUnitsPerPixel = (2f * _mainCamera.orthographicSize) / screenHeight;
+                return (startScreenPos - currentScreenPos) * worldUnitsPerPixel;
+            }
+
+            return ScreenToWorld2D(startScreenPos) - ScreenToWorld2D(currentScreenPos);
         }
 
         private void EndAim()
@@ -1191,6 +1272,7 @@ namespace StarForger.Gameplay
             _launchArcHalfAngle = Mathf.Clamp(_launchArcHalfAngle, 0f, 65f);
             _launchSlideSpeed = Mathf.Max(0.5f, _launchSlideSpeed);
             _shiftSlideDuration = Mathf.Max(0.15f, _shiftSlideDuration);
+            _minShiftAngleDelta = Mathf.Max(0f, _minShiftAngleDelta);
             _pendulumSpeed = Mathf.Max(0.1f, _pendulumSpeed);
             _pendulumAimSpeedMultiplier = Mathf.Clamp01(_pendulumAimSpeedMultiplier);
             _launchRailWidth = Mathf.Max(0.005f, _launchRailWidth);

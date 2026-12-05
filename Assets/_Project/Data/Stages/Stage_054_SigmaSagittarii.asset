@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_054_SigmaSagittarii
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 54
+  starName: "\uB208\uD0A4"
+  catalogId: Sigma Sagittarii
+  spectralType: B2.5V
+  distanceLightYears: 228
+  encyclopediaDescription: "\uAD81\uC218\uC790\uB9AC \uCC3B\uC8FC\uC804\uC790 \uC190\uC7A1\uC774\uC5D0\uC11C
+    \uBC1D\uAC8C \uBE5B\uB098\uB294 \uACE0\uB300 \uBC14\uBE4C\uB85C\uB2C8\uC544 \uAE30\uC6D0
+    \uC774\uB984\uC758 \uB728\uAC70\uC6B4 B\uD615 \uC8FC\uACC4\uC5F4\uC131\uC785\uB2C8\uB2E4.
+    \uD0DC\uC591\uBCF4\uB2E4 \uC57D 3300\uBC30 \uBC1D\uC73C\uBA70 \uD669\uB3C4 \uADFC\uCC98\uC5D0
+    \uC788\uC5B4 \uB2EC\uACFC \uD589\uC131\uC5D0 \uC790\uC8FC \uAC00\uB824\uC9D1\uB2C8\uB2E4."
+  chapterId: CH06_SCORPIUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uAD81\uC218\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 690
+  startingAmmo: 11
+  starGravityStrength: 86
+  starInfluenceRadius: 11.8
+  launchOriginMode: 1
+  launchArcHalfAngle: 34
+  planets:
+  - orbitRadius: 1.6999999
+    angularSpeed: -120
+    initialAngle: 262
+    gravityStrength: 19.6
+    influenceRadius: 3.5
+    planetScale: 0.29999998
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 2.98
+    angularSpeed: 93
+    initialAngle: 13
+    gravityStrength: 21.300001
+    influenceRadius: 3.6000001
+    planetScale: 0.32
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 4.46
+    angularSpeed: -83
+    initialAngle: 152
+    gravityStrength: 22.2
+    influenceRadius: 3.6000001
+    planetScale: 0.35
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

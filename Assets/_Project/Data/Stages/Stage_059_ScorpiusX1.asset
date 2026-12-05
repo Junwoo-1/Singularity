@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_059_ScorpiusX1
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 59
+  starName: "\uC804\uAC08\uC790\uB9AC X-1"
+  catalogId: Scorpius X-1
+  spectralType: LMXB
+  distanceLightYears: 9000
+  encyclopediaDescription: "\uD0DC\uC591\uC744 \uC81C\uC678\uD558\uACE0 \uC9C0\uAD6C
+    \uBC24\uD558\uB298\uC5D0\uC11C \uAC00\uC7A5 \uBC1D\uC740 X\uC120\uC744 \uBC29\uCD9C\uD558\uB294
+    \uC800\uC9C8\uB7C9 X\uC120 \uC30D\uC131\uACC4 \uC911\uC131\uC790\uBCC4\uC785\uB2C8\uB2E4.
+    \uB3D9\uBC18\uC131\uC5D0\uC11C \uBB3C\uC9C8\uC744 \uB9F9\uB82C\uD788 \uBE68\uC544\uB4E4\uC774\uBA70
+    \uB9C9\uB300\uD55C \uACE0\uC5D0\uB108\uC9C0 \uBCF5\uC0AC\uC120\uC744 \uBFDC\uC5B4\uB0C5\uB2C8\uB2E4."
+  chapterId: CH06_SCORPIUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uC804\uAC08\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: BinaryStar
+  archetype: {fileID: 11400000, guid: 25c50815cc711324d8be19cc3e516c72, type: 2}
+  targetMassScore: 790
+  startingAmmo: 10
+  starGravityStrength: 142
+  starInfluenceRadius: 13.6
+  launchOriginMode: 2
+  launchArcHalfAngle: 39
+  planets:
+  - orbitRadius: 1.74
+    angularSpeed: 130
+    initialAngle: 327
+    gravityStrength: 23.1
+    influenceRadius: 3.7
+    planetScale: 0.29999998
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 3.09
+    angularSpeed: -111
+    initialAngle: 96
+    gravityStrength: 23.7
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 4.46
+    angularSpeed: 91
+    initialAngle: 216
+    gravityStrength: 25.7
+    influenceRadius: 3.8
+    planetScale: 0.35
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

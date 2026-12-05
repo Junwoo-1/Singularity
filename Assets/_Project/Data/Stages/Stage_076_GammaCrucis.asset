@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_076_GammaCrucis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 76
+  starName: "\uAC00\uD06C\uB8E9\uC2A4"
+  catalogId: Gamma Crucis
+  spectralType: M3.5III
+  distanceLightYears: 88.6
+  encyclopediaDescription: "\uB0A8\uC2ED\uC790\uC790\uB9AC\uC758 \uAF2D\uB300\uAE30\uB97C
+    \uC7A5\uC2DD\uD558\uB294 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 M\uD615 \uC801\uC0C9\uAC70\uC131\uC785\uB2C8\uB2E4.
+    \uC9C0\uB984\uC774 \uD0DC\uC591\uC758 84\uBC30\uC5D0 \uB2EC\uD574 \uC9C0\uAD6C
+    \uACF5\uC804 \uADA4\uB3C4\uC758 \uC808\uBC18\uC744 \uCC44\uC6B8 \uB9CC\uD07C
+    \uAC70\uB300\uD558\uBA70 \uC9D9\uC740 \uBD89\uC740\uBE5B\uC744 \uBC1C\uC0B0\uD569\uB2C8\uB2E4."
+  chapterId: CH08_SOUTHERN
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uB0A8\uC2ED\uC790\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
+  targetMassScore: 900
+  startingAmmo: 11
+  starGravityStrength: 101
+  starInfluenceRadius: 12.2
+  launchOriginMode: 1
+  launchArcHalfAngle: 40
+  planets:
+  - orbitRadius: 1.79
+    angularSpeed: 138
+    initialAngle: 55
+    gravityStrength: 23.4
+    influenceRadius: 3.7
+    planetScale: 0.31
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 3.05
+    angularSpeed: -118
+    initialAngle: 201
+    gravityStrength: 23.4
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 4.41
+    angularSpeed: 95
+    initialAngle: 320
+    gravityStrength: 24.9
+    influenceRadius: 3.7
+    planetScale: 0.34
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

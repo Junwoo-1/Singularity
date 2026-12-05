@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_088_Stephenson2DFK1
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 88
+  starName: "\uC2A4\uD2F0\uBE10\uC2A8 2-18"
+  catalogId: Stephenson 2 DFK 1
+  spectralType: M6 Ia+
+  distanceLightYears: 19000
+  encyclopediaDescription: "\uBC29\uD328\uC790\uB9AC \uC0B0\uAC1C\uC131\uB2E8\uC5D0\uC11C
+    \uBC1C\uACAC\uB41C \uC778\uB958 \uC5ED\uC0AC\uC0C1 \uCD5C\uC0C1\uC704\uAE09 \uD06C\uAE30\uC758
+    \uC801\uC0C9 \uADF9\uB300\uAC70\uC131\uC73C\uB85C, \uBC18\uC9C0\uB984\uC774 \uD0DC\uC591\uC758
+    \uC57D 2150\uBC30\uB85C \uCD94\uC815\uB429\uB2C8\uB2E4. \uD0DC\uC591 100\uC5B5
+    \uAC1C\uB97C \uC9D1\uC5B4\uB123\uC744 \uC218 \uC788\uC744 \uB9CC\uD07C \uC555\uB3C4\uC801\uC778
+    \uBD80\uD53C\uB97C \uC790\uB791\uD569\uB2C8\uB2E4."
+  chapterId: CH09_CORE
+  regionName: "\uC740\uD558 \uC911\uC2EC & \uC678\uC740\uD558"
+  constellationName: "\uBC29\uD328\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 6
+  gimmickTag: ArcShield
+  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
+  targetMassScore: 1010
+  startingAmmo: 12
+  starGravityStrength: 105
+  starInfluenceRadius: 12.400001
+  launchOriginMode: 2
+  launchArcHalfAngle: 46
+  planets:
+  - orbitRadius: 1.89
+    angularSpeed: 144
+    initialAngle: 80
+    gravityStrength: 24.1
+    influenceRadius: 3.7
+    planetScale: 0.29
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 3.1799998
+    angularSpeed: -123
+    initialAngle: 222
+    gravityStrength: 24.7
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 4.44
+    angularSpeed: 93
+    initialAngle: 324
+    gravityStrength: 27
+    influenceRadius: 3.9
+    planetScale: 0.35
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}

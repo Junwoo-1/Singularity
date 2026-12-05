@@ -13,41 +13,48 @@ MonoBehaviour:
   m_Name: Stage_029_OmicronCeti
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 29
-  starName: "\uBBF8\uB77C A"
-  catalogId: Omicron Ceti
-  spectralType: M7IIIe
-  distanceLightYears: 300
-  encyclopediaDescription: "\uACE0\uB798\uC790\uB9AC\uC5D0\uC11C 332\uC77C \uC8FC\uAE30\uB85C
-    \uBC1D\uAE30\uAC00 1000\uBC30 \uB118\uAC8C \uC624\uB974\uB0B4\uB9AC\uBA70 \"\uACBD\uC774\uB85C\uC6B4
-    \uBCC4\"\uC774\uB77C\uB294 \uC774\uB984\uC744 \uC5BB\uC740 \uB9E5\uB3D9 \uC801\uC0C9\uAC70\uC131\uC785\uB2C8\uB2E4.
-    \uCD08\uC18D 130km\uB85C \uC6B0\uC8FC\uB97C \uAC00\uB974\uBA70 13\uAD11\uB144
-    \uAE38\uC774\uC758 \uAC70\uB300\uD55C \uD61C\uC131 \uAF2C\uB9AC\uB97C \uB0A8\uAE41\uB2C8\uB2E4."
+  starName: "\uCE74\uD3A0\uB77C A"
+  catalogId: Alpha Aurigae Aa
+  spectralType: G8III
+  distanceLightYears: 42.92
+  encyclopediaDescription: "\uACA8\uC6B8\uCCA0 \uB9C8\uCC28\uBD80\uC790\uB9AC\uC758
+    \uC73C\uB738\uBCC4\uB85C, \uD0DC\uC591\uACFC \uD45C\uBA74 \uC628\uB3C4\uB294
+    \uBE44\uC2B7\uD558\uC9C0\uB9CC \uD06C\uAE30\uB294 12\uBC30\uB098 \uD070 \uD669\uC0C9
+    \uAC70\uC131\uC785\uB2C8\uB2E4. \uC2E4\uC81C\uB85C\uB294 \uBE44\uC2B7\uD55C \uAC70\uC131
+    \uC9DD\uBCC4\uACFC \uD568\uAED8 104\uC77C \uC8FC\uAE30\uB85C \uCDA4\uCD94\uB294
+    \uC0AC\uC911\uC131\uACC4\uC758 \uC8FC\uCD95\uC785\uB2C8\uB2E4."
+  chapterId: CH03_TAURUS
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uB9C8\uCC28\uBD80\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: BinaryStar
   archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
-  targetMassScore: 650
-  startingAmmo: 11
-  starGravityStrength: 93
-  starInfluenceRadius: 11.900001
-  launchOriginMode: 2
-  launchArcHalfAngle: 41
+  targetMassScore: 440
+  startingAmmo: 10
+  starGravityStrength: 100
+  starInfluenceRadius: 12.2
+  launchOriginMode: 1
+  launchArcHalfAngle: 28
   planets:
-  - orbitRadius: 1.68
-    angularSpeed: -114
-    initialAngle: 118
-    gravityStrength: 20.5
-    influenceRadius: 3.5
+  - orbitRadius: 1.8
+    angularSpeed: -94
+    initialAngle: 265
+    gravityStrength: 16.800001
+    influenceRadius: 3.3
     planetScale: 0.29999998
-    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
-  - orbitRadius: 3.01
-    angularSpeed: 102
-    initialAngle: 248
-    gravityStrength: 21.5
-    influenceRadius: 3.6000001
-    planetScale: 0.32
-    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
-  - orbitRadius: 4.41
-    angularSpeed: -74
-    initialAngle: 6
-    gravityStrength: 23.4
-    influenceRadius: 3.7
-    planetScale: 0.34
     planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.08
+    angularSpeed: 82
+    initialAngle: 26
+    gravityStrength: 19.6
+    influenceRadius: 3.5
+    planetScale: 0.32999998
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.3199997
+    angularSpeed: -65
+    initialAngle: 153
+    gravityStrength: 19.6
+    influenceRadius: 3.5
+    planetScale: 0.35
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}

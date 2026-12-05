@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_073_DeltaPavonis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 73
+  starName: "\uB378\uD0C0 \uACF5\uC791\uC790\uB9AC"
+  catalogId: Delta Pavonis
+  spectralType: G8IV
+  distanceLightYears: 19.9
+  encyclopediaDescription: "\uD0DC\uC591\uACC4\uC5D0\uC11C 20\uAD11\uB144 \uC774\uB0B4\uC5D0
+    \uC790\uB9AC\uD55C \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uD0DC\uC591\uD615 \uC900\uAC70\uC131\uC73C\uB85C,
+    \uB098\uC774\uB294 \uC57D 70\uC5B5 \uB144\uC5D0 \uB2EC\uD569\uB2C8\uB2E4. \uD0DC\uC591\uBCF4\uB2E4
+    \uB450 \uBC30 \uC774\uC0C1 \uBC1D\uC544\uC9C0\uBA70 \uBA3C \uBBF8\uB798 \uC6B0\uB9AC
+    \uD0DC\uC591\uC758 \uBAA8\uC2B5\uC744 \uBBF8\uB9AC \uBCF4\uC5EC \uC8FC\uB294
+    \uBCC4\uC785\uB2C8\uB2E4."
+  chapterId: CH08_SOUTHERN
+  regionName: "\uC6B0\uB9AC \uC740\uD558 \uBCC4\uC790\uB9AC"
+  constellationName: "\uACF5\uC791\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 5
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: ff81735007ea9b3478a84e08a24ad1e1, type: 2}
+  targetMassScore: 860
+  startingAmmo: 11
+  starGravityStrength: 96
+  starInfluenceRadius: 12.1
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.68
+    angularSpeed: -131
+    initialAngle: 247
+    gravityStrength: 22
+    influenceRadius: 3.6000001
+    planetScale: 0.29
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 2.96
+    angularSpeed: 107
+    initialAngle: 7
+    gravityStrength: 23.6
+    influenceRadius: 3.7
+    planetScale: 0.34
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.3399997
+    angularSpeed: -89
+    initialAngle: 130
+    gravityStrength: 25
+    influenceRadius: 3.8
+    planetScale: 0.35
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

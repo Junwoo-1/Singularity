@@ -42,6 +42,15 @@ namespace StarForger.UI
         [Tooltip("Helix Jump 스타일 상단 진행 바 좌측의 현재 스테이지 번호 배지 텍스트")]
         [SerializeField] private TMP_Text _currentStageBadgeText = null;
 
+        [Tooltip("현재 스테이지 번호 원형 배지 배경 Image (보스 스테이지 시 황금색 강조, 비워 두면 자동 탐색)")]
+        [SerializeField] private Image _currentStageBadgeBackground = null;
+
+        [Tooltip("일반 스테이지 번호 배지 색상")]
+        [SerializeField] private Color _normalStageBadgeColor = new Color(0.18f, 0.68f, 1.00f, 1f);
+
+        [Tooltip("보스 스테이지 번호 배지 강조 색상")]
+        [SerializeField] private Color _bossStageBadgeColor = new Color(0.96f, 0.62f, 0.16f, 1f);
+
         [Tooltip("Helix Jump 스타일 상단 진행 바 우측의 다음 스테이지 번호 배지 텍스트")]
         [SerializeField] private TMP_Text _nextStageBadgeText = null;
 
@@ -174,6 +183,7 @@ namespace StarForger.UI
         [SerializeField] private string _restartLoopLabel = "처음부터 도전";
 
         private readonly StringBuilder _stageTitleBuilder = new StringBuilder(64);
+        private readonly StringBuilder _starSubtitleBuilder = new StringBuilder(64);
 
         private Vector2 _lobbySlideBasePosition;
         private Vector2 _dragGuideBasePosition;
@@ -255,6 +265,11 @@ namespace StarForger.UI
             if (_lobbyEncyclopediaRect == null && _encyclopediaButton != null)
             {
                 _lobbyEncyclopediaRect = _encyclopediaButton.GetComponent<RectTransform>();
+            }
+
+            if (_currentStageBadgeBackground == null && _currentStageBadgeText != null && _currentStageBadgeText.transform.parent != null)
+            {
+                _currentStageBadgeBackground = _currentStageBadgeText.transform.parent.GetComponent<Image>();
             }
 
             _mainCamera = Camera.main;
@@ -750,10 +765,16 @@ namespace StarForger.UI
         {
             int currentStageNumber = stageData != null ? stageData.stageNumber : stageIndex + 1;
             bool isLastStage = _gameManager != null && _gameManager.IsLastStage;
+            bool isBossStage = stageData != null && stageData.isBossStage;
 
             if (_currentStageBadgeText != null)
             {
                 _currentStageBadgeText.SetText("{0}", currentStageNumber);
+            }
+
+            if (_currentStageBadgeBackground != null)
+            {
+                _currentStageBadgeBackground.color = isBossStage ? _bossStageBadgeColor : _normalStageBadgeColor;
             }
 
             if (_nextStageBadgeText != null)
@@ -772,14 +793,29 @@ namespace StarForger.UI
             {
                 if (_currentStageBadgeText != null && stageData != null && !string.IsNullOrEmpty(stageData.starName))
                 {
-                    // Helix Jump 상단 바 사용 시 번호 배지와 중복되지 않도록 별 이름만 간결하게 표시
-                    _stageTitleText.SetText(stageData.starName);
+                    // Helix Jump 상단 바 사용 시 별 이름만 간결히 표시 (보스 스테이지는 [BOSS] 강조)
+                    if (isBossStage)
+                    {
+                        _stageTitleBuilder.Clear();
+                        _stageTitleBuilder.Append("[BOSS] ");
+                        _stageTitleBuilder.Append(stageData.starName);
+                        _stageTitleText.SetText(_stageTitleBuilder);
+                    }
+                    else
+                    {
+                        _stageTitleText.SetText(stageData.starName);
+                    }
                 }
                 else
                 {
                     _stageTitleBuilder.Clear();
                     _stageTitleBuilder.Append("STAGE ");
                     _stageTitleBuilder.Append(currentStageNumber);
+
+                    if (isBossStage)
+                    {
+                        _stageTitleBuilder.Append(" [BOSS]");
+                    }
 
                     if (stageData != null && !string.IsNullOrEmpty(stageData.starName))
                     {
@@ -796,13 +832,68 @@ namespace StarForger.UI
                 string tierName = stageData != null && stageData.archetype != null && stageData.archetype.tierDisplayName != null
                     ? stageData.archetype.tierDisplayName
                     : string.Empty;
-                _starTierText.SetText(tierName);
+
+                StarChapterData chapter = ResolveChapterForStage(stageData, currentStageNumber);
+                _starSubtitleBuilder.Clear();
+
+                if (!string.IsNullOrEmpty(tierName))
+                {
+                    _starSubtitleBuilder.Append(tierName);
+                }
+
+                if (chapter != null && !string.IsNullOrEmpty(chapter.chapterName))
+                {
+                    if (_starSubtitleBuilder.Length > 0)
+                    {
+                        _starSubtitleBuilder.Append(" · ");
+                    }
+
+                    _starSubtitleBuilder.Append("Ch.");
+                    if (chapter.chapterNumber < 10)
+                    {
+                        _starSubtitleBuilder.Append('0');
+                    }
+                    _starSubtitleBuilder.Append(chapter.chapterNumber);
+                    _starSubtitleBuilder.Append(' ');
+                    _starSubtitleBuilder.Append(chapter.chapterName);
+                }
+                else if (stageData != null && !string.IsNullOrEmpty(stageData.constellationName))
+                {
+                    if (_starSubtitleBuilder.Length > 0)
+                    {
+                        _starSubtitleBuilder.Append(" · ");
+                    }
+
+                    _starSubtitleBuilder.Append(stageData.constellationName);
+                }
+
+                _starTierText.SetText(_starSubtitleBuilder);
             }
 
             if (_lastVisualState == GameState.Lobby)
             {
                 RepositionDragGuideAboveLaunchOrigin(force: true);
             }
+        }
+
+        private StarChapterData ResolveChapterForStage(StarStageData stageData, int stageNumber)
+        {
+            StageDatabase db = _stageLoader != null ? _stageLoader.Database : null;
+            if (db == null)
+            {
+                return null;
+            }
+
+            if (stageData != null && !string.IsNullOrEmpty(stageData.chapterId))
+            {
+                StarChapterData byId = db.GetChapterById(stageData.chapterId);
+                if (byId != null)
+                {
+                    return byId;
+                }
+            }
+
+            return db.GetChapterForStage(stageNumber);
         }
 
         private void HandleAmmoChanged(int currentAmmo, int maxAmmo)

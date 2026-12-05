@@ -9,9 +9,10 @@ using UnityEngine;
 namespace StarForger.Editor
 {
     /// <summary>
-    /// stageNumber 기반 결정론적 시드(stageNumber * 7919)로 스테이지 밸런스(목표 질량·운석 수·항성 중력·동적 발사대)와
-    /// 비겹침(Non-Overlapping, 인접 궤도 간격 >= 1.2f) 공전 행성 배치를 자동 생성하며,
-    /// 보스/커스텀 스테이지용 customPlanets 문자열 파싱·직렬화 및 궤도 겹침 검증을 제공합니다.
+    /// stageNumber 기반 결정론적 시드(stageNumber * 7919)로 100~500+ 스테이지 스케일에서도
+    /// 후반부 수치 인플레이션 벽 없이 쾌적한 난이도 곡선(로그/점근선 목표 질량, 3성 기준 parShots,
+    /// 비겹침 공전 궤도 ΔR >= 1.24f, 동적 발사대)을 생성하고, customPlanets 파싱·직렬화 및
+    /// UpgradeManager 최대 강화 스펙 기준 클리어 가능성 검증을 제공합니다.
     /// </summary>
     public static class StageBalanceGenerator
     {
@@ -25,10 +26,19 @@ namespace StarForger.Editor
         private const float MaxSafeOuterOrbitRadius = 4.46f;
 
         /// <summary>
-        /// UpgradeManager 최대 강화 스펙(질량 Lv.20 = 105, 멀티샷 Lv.5 = 5발×0.38 = 1.90x, 보유량 Lv.10 = +9발)을 고려한
-        /// 목표 질량 절대 상한선 (후반 스테이지가 단순 체력 벽이 되어 클리어 불가해지는 현상 방지)
+        /// UpgradeManager 최대 강화 스펙 상수 (Mass Lv.20 = 105, MultiShot Lv.5 = 5발 × 0.38 = 1.90x, Ammo Lv.10 = +9발)
         /// </summary>
-        private const float MaxTargetMassCap = 1650f;
+        public const float MaxUpgradeBaseMass = 105f;
+        public const float MaxUpgradeMultiShotTotalMultiplier = 5f * 0.38f; // 1.90x
+        public const int MaxUpgradeBonusAmmo = 9;
+
+        /// <summary>1발당 최대 이론 질량 (105 × 1.90 = 199.5) 및 장애물 회피 시 현실 기대 질량(~72% 명중 = 143.6)</summary>
+        public const float MaxTheoreticalMassPerShot = MaxUpgradeBaseMass * MaxUpgradeMultiShotTotalMultiplier;
+        public const float RealisticMaxSpecMassPerShot = MaxTheoreticalMassPerShot * 0.72f;
+
+        /// <summary>100~500+ 스테이지에서 일반/보스 목표 질량 절대 상한 (최대 강화 시 단순 체력 벽 방지)</summary>
+        private const float NormalTargetMassCap = 1480f;
+        private const float BossTargetMassCap = 1650f;
 
         private const int SeedPrimeMultiplier = 7919;
 
@@ -49,6 +59,7 @@ namespace StarForger.Editor
         {
             public float TargetMassScore;
             public int StartingAmmo;
+            public int ParShots;
             public float StarGravityStrength;
             public float StarInfluenceRadius;
             public LaunchOriginMode LaunchOriginMode;
@@ -63,8 +74,11 @@ namespace StarForger.Editor
             int stageNumber,
             StarEvolutionTier tier,
             float starBaseScale,
+            bool isBossStage,
             float csvTargetMass,
             int csvStartingAmmo,
+            int csvParShots,
+            int csvPlanetCount,
             float csvStarGravity,
             float csvStarInfluenceRadius,
             LaunchOriginMode? csvLaunchMode,
@@ -72,19 +86,24 @@ namespace StarForger.Editor
             List<PlanetOrbitConfig> parsedCustomPlanets)
         {
             int safeStage = Mathf.Max(1, stageNumber);
+            bool effectiveBoss = isBossStage || (safeStage >= 10 && safeStage % 10 == 0);
             System.Random rng = new System.Random(unchecked(safeStage * SeedPrimeMultiplier));
 
             float targetMass = csvTargetMass > 0f
                 ? csvTargetMass
-                : CalculateTargetMass(safeStage, tier);
+                : CalculateTargetMass(safeStage, tier, effectiveBoss);
 
             int startingAmmo = csvStartingAmmo > 0
                 ? csvStartingAmmo
-                : CalculateStartingAmmo(safeStage, tier, rng);
+                : CalculateStartingAmmo(safeStage, tier, effectiveBoss, rng);
+
+            int parShots = csvParShots > 0
+                ? Mathf.Clamp(csvParShots, 1, startingAmmo + MaxUpgradeBonusAmmo)
+                : CalculateParShots(safeStage, targetMass, startingAmmo, effectiveBoss);
 
             float starGravity = csvStarGravity > 0f
                 ? csvStarGravity
-                : CalculateStarGravity(safeStage, tier, rng);
+                : CalculateStarGravity(safeStage, tier, effectiveBoss, rng);
 
             float starInfluence = csvStarInfluenceRadius > 0f
                 ? csvStarInfluenceRadius
@@ -92,7 +111,7 @@ namespace StarForger.Editor
 
             LaunchOriginMode launchMode = csvLaunchMode.HasValue
                 ? csvLaunchMode.Value
-                : CalculateLaunchOriginMode(safeStage, rng);
+                : CalculateLaunchOriginMode(safeStage, effectiveBoss, rng);
 
             float launchArcHalfAngle;
             if (launchMode == LaunchOriginMode.FixedCenter)
@@ -110,12 +129,13 @@ namespace StarForger.Editor
 
             List<PlanetOrbitConfig> planets = parsedCustomPlanets != null && parsedCustomPlanets.Count > 0
                 ? parsedCustomPlanets
-                : GenerateNonOverlappingPlanets(safeStage, tier, starBaseScale, rng);
+                : GenerateNonOverlappingPlanets(safeStage, tier, starBaseScale, effectiveBoss, csvPlanetCount, rng);
 
             return new GeneratedStageBalance
             {
                 TargetMassScore = targetMass,
                 StartingAmmo = startingAmmo,
+                ParShots = parShots,
                 StarGravityStrength = starGravity,
                 StarInfluenceRadius = starInfluence,
                 LaunchOriginMode = launchMode,
@@ -125,30 +145,90 @@ namespace StarForger.Editor
         }
 
         /// <summary>
-        /// UpgradeManager의 최대 강화 스펙을 기준으로 S-커브 + 완만한 로그 꼬리를 결합한 목표 질량 점수를 계산합니다.
-        /// 스테이지 100~300+에서도 클리어 불가능한 체력 벽이 생기지 않도록 상한(1650)을 관리합니다.
+        /// 100~500+ 스테이지 스케일 대응 점근선 S-커브 + 로그 꼬리 목표 질량 공식입니다.
+        /// Stage 1(40) → Stage 10(180) → Stage 50(730) → Stage 100(1130) → Stage 500(1350~1650 cap)으로
+        /// UpgradeManager 최대 강화 스펙에서 항상 스윙바이 숙련 플레이로 클리어 가능한 범위를 유지합니다.
         /// </summary>
-        public static float CalculateTargetMass(int stageNumber, StarEvolutionTier tier)
+        public static float CalculateTargetMass(int stageNumber, StarEvolutionTier tier, bool isBossStage = false)
         {
             int x = Mathf.Max(0, stageNumber - 1);
 
-            // 완만한 S-커브(1~60 구간 성장) + 로그 포화 꼬리(60~500+ 완만 상승)
-            float u = x / 42f;
-            float sCurve = 1080f * (1f - Mathf.Exp(-Mathf.Pow(u, 1.35f)));
-            float logTail = 110f * Mathf.Log(1f + (x / 20f));
+            // 1~100+ 구간을 완만하게 포화시키는 S-커브 + 100~500+ 로그 점근선
+            float u = x / 62f;
+            float sCurve = 820f * (1f - Mathf.Exp(-Mathf.Pow(u, 1.25f)));
+            float logTail = 155f * Mathf.Log(1f + (x / 22f));
             float rawMass = 40f + sCurve + logTail;
 
             float tierMultiplier = GetTierMassMultiplier(tier);
-            float bossMultiplier = (stageNumber >= 10 && stageNumber % 10 == 0) ? 1.12f : 1f;
+            float bossMultiplier = isBossStage ? 1.12f : 1f;
+            float cap = isBossStage ? BossTargetMassCap : NormalTargetMassCap;
 
-            float scaled = Mathf.Clamp(rawMass * tierMultiplier * bossMultiplier, 40f, MaxTargetMassCap);
+            float scaled = Mathf.Clamp(rawMass * tierMultiplier * bossMultiplier, 40f, cap);
             return Mathf.Round(scaled / 10f) * 10f;
         }
 
         /// <summary>
-        /// 스테이지 구간과 천체 유형에 따라 기본 지급 운석 수(6~12발)를 산출합니다.
+        /// 패치 3 3성 마스터리 기준 최소 발사 횟수(parShots)를 자연 성장 예상 화력과 스윙바이 활용 기준으로 산출합니다.
         /// </summary>
-        public static int CalculateStartingAmmo(int stageNumber, StarEvolutionTier tier, System.Random rng)
+        public static int CalculateParShots(int stageNumber, float targetMass, int startingAmmo, bool isBossStage)
+        {
+            int safeStage = Mathf.Max(1, stageNumber);
+            float progress = Mathf.Clamp01((safeStage - 1f) / 99f);
+
+            // 해당 스테이지 시점의 예상 평균 강화 수준 (초반 Lv.1~2 -> 100스테이지 Lv.18~20, 멀티샷 Lv.1->5)
+            float expectedMassLevel = Mathf.Lerp(1f, 18.5f, Mathf.Pow(progress, 0.88f));
+            float expectedBaseMass = 10f + ((expectedMassLevel - 1f) * 5f);
+            float expectedMultiEff = Mathf.Lerp(1.0f, 1.48f, Mathf.Pow(progress, 0.72f));
+            // 3성 기준은 스윙바이(평균 1.28x 보너스)를 잘 활용한 숙련 샷 가정
+            float masteryMassPerShot = expectedBaseMass * expectedMultiEff * 1.28f;
+
+            int rawPar = Mathf.CeilToInt(targetMass / Mathf.Max(12f, masteryMassPerShot));
+            int minPar = isBossStage ? 3 : 2;
+            int maxPar = Mathf.Max(minPar, Mathf.Min(startingAmmo - 1, isBossStage ? 8 : 6));
+            return Mathf.Clamp(rawPar, minPar, maxPar);
+        }
+
+        /// <summary>
+        /// UpgradeManager 최대 강화 스펙 기준으로 스테이지의 targetMass 및 parShots 클리어 가능성을 검증합니다.
+        /// </summary>
+        public static bool ValidateStageFeasibility(
+            float targetMass,
+            int startingAmmo,
+            int parShots,
+            out string warningMessage)
+        {
+            warningMessage = string.Empty;
+            int maxTotalAmmo = startingAmmo + MaxUpgradeBonusAmmo;
+            // 최대 강화 시 스윙바이 없이도 75% 탄약 이내로 클리어 가능한 안전 상한선 체크
+            float realisticClearableMass = RealisticMaxSpecMassPerShot * (maxTotalAmmo * 0.85f);
+
+            if (targetMass > realisticClearableMass)
+            {
+                warningMessage =
+                    $"targetMass({targetMass:0})가 최대 강화 기준 현실적 클리어 상한({realisticClearableMass:0})을 초과합니다 (HP 벽 위험).";
+                return false;
+            }
+
+            if (parShots > maxTotalAmmo)
+            {
+                warningMessage = $"parShots({parShots})가 최대 보유 탄약({maxTotalAmmo})보다 큽니다.";
+                return false;
+            }
+
+            float minPossibleShotsAtMaxSpec = targetMass / (MaxTheoreticalMassPerShot * 2.0f); // x2 스윙바이 전탄 가정
+            if (parShots < Mathf.FloorToInt(minPossibleShotsAtMaxSpec))
+            {
+                warningMessage = $"parShots({parShots})가 최대 강화 스윙바이 기준 이론 최소 샷({minPossibleShotsAtMaxSpec:0.0})보다 지나치게 낮습니다.";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 스테이지 구간(1~100+)과 보스 여부에 따라 기본 지급 운석 수(6~12발)를 산출합니다.
+        /// </summary>
+        public static int CalculateStartingAmmo(int stageNumber, StarEvolutionTier tier, bool isBossStage, System.Random rng)
         {
             if (stageNumber <= 1)
             {
@@ -156,24 +236,24 @@ namespace StarForger.Editor
             }
 
             int baseAmmo;
-            if (stageNumber <= 5)
+            if (stageNumber <= 10)
             {
-                baseAmmo = 8 + (stageNumber / 2); // 9 ~ 10
+                baseAmmo = 8 + (stageNumber / 4); // 8 ~ 10
             }
-            else if (stageNumber <= 18)
+            else if (stageNumber <= 40)
             {
-                baseAmmo = 9 + (rng.NextDouble() < 0.45 ? 1 : 0); // 9 ~ 10
+                baseAmmo = 9 + (rng.NextDouble() < 0.50 ? 1 : 0); // 9 ~ 10
             }
-            else if (stageNumber <= 35)
+            else if (stageNumber <= 75)
             {
-                baseAmmo = 10 + (rng.NextDouble() < 0.50 ? 1 : 0); // 10 ~ 11
+                baseAmmo = 10 + (rng.NextDouble() < 0.55 ? 1 : 0); // 10 ~ 11
             }
             else
             {
-                baseAmmo = 10 + (rng.NextDouble() < 0.65 ? 1 : 0); // 10 ~ 11
+                baseAmmo = 10 + (rng.NextDouble() < 0.70 ? 1 : 0); // 10 ~ 11
             }
 
-            if (stageNumber >= 10 && stageNumber % 10 == 0)
+            if (isBossStage)
             {
                 baseAmmo = Mathf.Min(12, baseAmmo + 1);
             }
@@ -187,9 +267,9 @@ namespace StarForger.Editor
         }
 
         /// <summary>
-        /// 줌아웃 공간 스케일(가로 폭 10.0)에 맞춰 천체 유형과 스테이지 진행도에 따른 항성 중력(GM)을 산출합니다.
+        /// 줌아웃 공간 스케일(가로 폭 10.0)에 맞춰 천체 유형과 챕터 진행도에 따른 항성 중력(GM)을 산출합니다.
         /// </summary>
-        public static float CalculateStarGravity(int stageNumber, StarEvolutionTier tier, System.Random rng)
+        public static float CalculateStarGravity(int stageNumber, StarEvolutionTier tier, bool isBossStage, System.Random rng)
         {
             float tierBase = tier switch
             {
@@ -198,45 +278,52 @@ namespace StarForger.Editor
                 StarEvolutionTier.MainSequence => 66f,
                 StarEvolutionTier.Subgiant => 74f,
                 StarEvolutionTier.RedGiant => 80f,
-                StarEvolutionTier.Supergiant => 82f,
+                StarEvolutionTier.Supergiant => 84f,
                 StarEvolutionTier.WhiteDwarf => 108f,
                 StarEvolutionTier.NeutronStar => 122f,
                 _ => 66f
             };
 
-            float stageBonus = Mathf.Min(26f, Mathf.Max(0, stageNumber - 1) * 0.42f);
+            // 1~100+ 구간 완만한 로그 상승 (최대 +26)
+            float stageBonus = Mathf.Min(26f, 6.2f * Mathf.Log(1f + (Mathf.Max(0, stageNumber - 1) * 0.65f)));
+            float bossBonus = isBossStage ? 6f : 0f;
             float jitter = NextRange(rng, -4f, 4f);
-            float value = Mathf.Clamp(tierBase + stageBonus + jitter, 48f, 145f);
+            float value = Mathf.Clamp(tierBase + stageBonus + bossBonus + jitter, 48f, 148f);
             return Mathf.Round(value);
         }
 
         /// <summary>
-        /// 중심 별 중력 세기에 비례하는 영향 반경(10.5 ~ 13.5)을 산출합니다.
+        /// 중심 별 중력 세기에 비례하는 영향 반경(10.5 ~ 13.8)을 산출합니다.
         /// </summary>
         public static float CalculateStarInfluenceRadius(float starGravityStrength)
         {
-            float radius = 10.5f + ((starGravityStrength - 48f) * 0.032f);
-            return Mathf.Round(Mathf.Clamp(radius, 10.5f, 13.5f) * 10f) * 0.1f;
+            float radius = 10.5f + ((starGravityStrength - 48f) * 0.033f);
+            return Mathf.Round(Mathf.Clamp(radius, 10.5f, 13.8f) * 10f) * 0.1f;
         }
 
         /// <summary>
-        /// 스테이지가 올라갈수록 ShiftOnShot 및 PendulumOrbit 발사대 비율을 높여 조작 리듬 난이도를 상승시킵니다.
+        /// 챕터가 올라갈수록 ShiftOnShot 및 PendulumOrbit 발사대 비율을 점진적으로 높입니다.
         /// </summary>
-        public static LaunchOriginMode CalculateLaunchOriginMode(int stageNumber, System.Random rng)
+        public static LaunchOriginMode CalculateLaunchOriginMode(int stageNumber, bool isBossStage, System.Random rng)
         {
             if (stageNumber <= 1)
             {
                 return LaunchOriginMode.FixedCenter;
             }
 
-            if (stageNumber <= 4)
+            if (stageNumber <= 6)
             {
                 return LaunchOriginMode.ShiftOnShot;
             }
 
-            // Stage 5(0.25) -> Stage 50+(0.58)로 PendulumOrbit 비율 점진 상승
-            float progress = Mathf.Clamp01((stageNumber - 5f) / 45f);
-            float pendulumChance = Mathf.Lerp(0.25f, 0.58f, progress);
+            // Stage 7(0.22) -> Stage 100+(0.62)로 PendulumOrbit 비율 점진 상승
+            float progress = Mathf.Clamp01((stageNumber - 7f) / 93f);
+            float pendulumChance = Mathf.Lerp(0.22f, 0.62f, progress);
+            if (isBossStage && stageNumber >= 40)
+            {
+                pendulumChance = Mathf.Min(0.85f, pendulumChance + 0.18f);
+            }
+
             return rng.NextDouble() < pendulumChance
                 ? LaunchOriginMode.PendulumOrbit
                 : LaunchOriginMode.ShiftOnShot;
@@ -244,39 +331,48 @@ namespace StarForger.Editor
 
         private static float CalculateLaunchArcHalfAngle(int stageNumber, LaunchOriginMode mode, System.Random rng)
         {
-            float progress = Mathf.Clamp01((stageNumber - 1f) / 49f);
+            float progress = Mathf.Clamp01((stageNumber - 1f) / 99f);
             float baseAngle = mode == LaunchOriginMode.PendulumOrbit
-                ? Mathf.Lerp(30f, 44f, progress)
-                : Mathf.Lerp(26f, 42f, progress);
+                ? Mathf.Lerp(28f, 46f, progress)
+                : Mathf.Lerp(26f, 44f, progress);
 
             float jitter = NextRange(rng, -3f, 3f);
-            return Mathf.Round(Mathf.Clamp(baseAngle + jitter, 24f, 48f));
+            return Mathf.Round(Mathf.Clamp(baseAngle + jitter, 24f, 50f));
         }
 
         /// <summary>
         /// 인접 궤도 간 반지름 차이 >= 1.24f(최소 기준 1.2f 이상)를 수학적으로 보장하는 공전 행성 구성을 생성합니다.
-        /// 스테이지가 올라갈수록 행성 수(1 -> 3), 공전 속도, 교차 회전 및 행성 중력이 강화됩니다.
+        /// 10개 챕터(1~100+) 진행에 따라 행성 수(1 -> 3), 공전 속도, 교차 회전, 행성 중력이 점진적으로 정교해집니다.
         /// </summary>
         public static List<PlanetOrbitConfig> GenerateNonOverlappingPlanets(
             int stageNumber,
             StarEvolutionTier tier,
             float starBaseScale,
+            bool isBossStage,
+            int csvPlanetCount,
             System.Random rng)
         {
-            int planetCount = DeterminePlanetCount(stageNumber, rng);
+            int planetCount = csvPlanetCount > 0
+                ? Mathf.Clamp(csvPlanetCount, 1, 3)
+                : DeterminePlanetCount(stageNumber, isBossStage, rng);
+
             List<PlanetOrbitConfig> result = new List<PlanetOrbitConfig>(planetCount);
 
             float safeStarScale = Mathf.Clamp(starBaseScale > 0f ? starBaseScale : 0.75f, 0.35f, 1.15f);
-            // 진화 성장(1.35x) 후 항성 표면 + 내측 행성 스윙바이 링 간 충돌 방지 최소 반지름
             float minInnerRadius = Mathf.Max(1.66f, (safeStarScale * 0.72f) + 1.02f);
 
             float[] radii = BuildNonOverlappingRadii(planetCount, minInnerRadius, rng);
 
-            float progress = Mathf.Clamp01((stageNumber - 1f) / 49f);
-            float baseInnerSpeed = Mathf.Lerp(78f, 146f, progress);
+            // 1~100+ 구간 완만한 난이도 진행도 (100 이후에도 과속 방지 클램핑)
+            float progress = Mathf.Clamp01((stageNumber - 1f) / 99f);
+            float baseInnerSpeed = Mathf.Lerp(74f, 152f, progress);
             if (tier == StarEvolutionTier.WhiteDwarf || tier == StarEvolutionTier.NeutronStar)
             {
-                baseInnerSpeed += 12f;
+                baseInnerSpeed += 10f;
+            }
+            if (isBossStage)
+            {
+                baseInnerSpeed += 8f;
             }
 
             int startDirectionSign = rng.NextDouble() < 0.5 ? 1 : -1;
@@ -285,25 +381,22 @@ namespace StarForger.Editor
 
             for (int i = 0; i < planetCount; i++)
             {
-                // 내측 행성은 빠르고 외측 행성은 완만하며, 인접 궤도는 시계/반시계 교차 회전
-                float speedDecay = 1f - (i * 0.17f);
-                float speedMagnitude = Mathf.Clamp((baseInnerSpeed * speedDecay) + NextRange(rng, -7f, 7f), 58f, 165f);
+                float speedDecay = 1f - (i * 0.16f);
+                float speedMagnitude = Mathf.Clamp((baseInnerSpeed * speedDecay) + NextRange(rng, -6f, 6f), 58f, 168f);
                 int dirSign = (i % 2 == 0) ? startDirectionSign : -startDirectionSign;
                 float angularSpeed = Mathf.Round(speedMagnitude) * dirSign;
 
-                // 초기 위상은 360도를 고르게 분산 + 소폭 오프셋
                 float initialAngle = Mathf.Repeat(baseAngleOffset + (i * (360f / planetCount)) + NextRange(rng, -18f, 18f), 360f);
                 initialAngle = Mathf.Round(initialAngle);
 
-                // 행성 중력: 스윙바이 커브 손맛을 살리되 후반부일수록 강하게
-                float gravityBase = Mathf.Lerp(14.5f, 24.5f, progress) + (i * 1.4f);
+                float gravityBase = Mathf.Lerp(14.0f, 25.5f, progress) + (i * 1.4f);
                 if (tier == StarEvolutionTier.WhiteDwarf || tier == StarEvolutionTier.NeutronStar)
                 {
                     gravityBase += 2.0f;
                 }
-                float gravityStrength = Mathf.Round(Mathf.Clamp(gravityBase + NextRange(rng, -1.2f, 1.2f), 13.5f, 28.0f) * 10f) * 0.1f;
+                float gravityStrength = Mathf.Round(Mathf.Clamp(gravityBase + NextRange(rng, -1.2f, 1.2f), 13.5f, 28.5f) * 10f) * 0.1f;
 
-                float influenceRadius = Mathf.Round(Mathf.Clamp(3.15f + (gravityStrength - 14f) * 0.055f, 3.1f, 4.1f) * 10f) * 0.1f;
+                float influenceRadius = Mathf.Round(Mathf.Clamp(3.15f + ((gravityStrength - 14f) * 0.055f), 3.1f, 4.1f) * 10f) * 0.1f;
                 float planetScale = Mathf.Round(Mathf.Clamp(0.30f + (i * 0.022f) + NextRange(rng, -0.01f, 0.015f), 0.29f, 0.37f) * 100f) * 0.01f;
 
                 result.Add(new PlanetOrbitConfig
@@ -321,34 +414,34 @@ namespace StarForger.Editor
             return result;
         }
 
-        private static int DeterminePlanetCount(int stageNumber, System.Random rng)
+        private static int DeterminePlanetCount(int stageNumber, bool isBossStage, System.Random rng)
         {
             if (stageNumber <= 1)
             {
                 return 1;
             }
 
-            if (stageNumber >= 10 && stageNumber % 10 == 0)
+            if (isBossStage)
             {
-                return stageNumber >= 30 ? 3 : 2;
+                return stageNumber >= 20 ? 3 : 2;
             }
 
-            if (stageNumber <= 7)
+            if (stageNumber <= 10)
             {
-                return rng.NextDouble() < 0.22 ? 1 : 2;
+                return rng.NextDouble() < 0.30 ? 1 : 2;
             }
 
-            if (stageNumber <= 18)
+            if (stageNumber <= 30)
             {
-                return rng.NextDouble() < 0.65 ? 2 : 3;
+                return rng.NextDouble() < 0.72 ? 2 : 3;
             }
 
-            if (stageNumber <= 34)
+            if (stageNumber <= 60)
             {
-                return rng.NextDouble() < 0.32 ? 2 : 3;
+                return rng.NextDouble() < 0.38 ? 2 : 3;
             }
 
-            return rng.NextDouble() < 0.15 ? 2 : 3;
+            return rng.NextDouble() < 0.18 ? 2 : 3;
         }
 
         private static float[] BuildNonOverlappingRadii(int planetCount, float minInnerRadius, System.Random rng)
@@ -536,7 +629,7 @@ namespace StarForger.Editor
         }
 
         /// <summary>
-        /// PlanetOrbitConfig 리스트를 CSV customPlanets 호환 문자열로 직렬화합니다 (Export / 무손실 왕복용).
+        /// PlanetOrbitConfig 리스트를 CSV customPlanets 호환 문자열로 직렬화합니다.
         /// </summary>
         public static string FormatCustomPlanets(IReadOnlyList<PlanetOrbitConfig> planets)
         {
@@ -623,9 +716,9 @@ namespace StarForger.Editor
                 StarEvolutionTier.Protostar => 0.90f,
                 StarEvolutionTier.RedDwarf => 0.92f,
                 StarEvolutionTier.MainSequence => 1.00f,
-                StarEvolutionTier.Subgiant => 1.04f,
-                StarEvolutionTier.RedGiant => 1.06f,
-                StarEvolutionTier.Supergiant => 1.12f,
+                StarEvolutionTier.Subgiant => 1.03f,
+                StarEvolutionTier.RedGiant => 1.05f,
+                StarEvolutionTier.Supergiant => 1.09f,
                 StarEvolutionTier.WhiteDwarf => 1.04f,
                 StarEvolutionTier.NeutronStar => 1.08f,
                 _ => 1.0f

@@ -13,35 +13,40 @@ MonoBehaviour:
   m_Name: Stage_05_SiriusB
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
   stageNumber: 5
-  starName: "\uC2DC\uB9AC\uC6B0\uC2A4 B"
-  catalogId: Alpha Canis Majoris B
-  spectralType: DA2
-  distanceLightYears: 8.6
-  encyclopediaDescription: "\uC2DC\uB9AC\uC6B0\uC2A4 A\uC758 \uC9DD\uBCC4\uC774\uC790
-    \uC9C0\uAD6C\uC5D0\uC11C \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uACE0\uBC00\uB3C4 \uBC31\uC0C9\uC65C\uC131\uC785\uB2C8\uB2E4.
-    \uD06C\uAE30\uB294 \uC9C0\uAD6C\uC640 \uBE44\uC2B7\uD560 \uB9CC\uD07C \uC791\uC9C0\uB9CC
-    \uD0DC\uC591\uACFC \uB9DE\uBA39\uB294 \uC9C8\uB7C9\uC774 \uC555\uCD95\uB418\uC5B4
-    \uC788\uC5B4 \uADF9\uB3C4\uB85C \uAC15\uD55C \uC911\uB825 \uC2A4\uC719\uBC14\uC774\uAC00
-    \uC694\uAD6C\uB429\uB2C8\uB2E4."
-  archetype: {fileID: 11400000, guid: b947afe796b82fa41944d22d971df9e5, type: 2}
-  targetMassScore: 80
-  startingAmmo: 10
-  starGravityStrength: 115
-  starInfluenceRadius: 12.5
-  launchOriginMode: 2
-  launchArcHalfAngle: 32
+  starName: "\uC6B8\uD504 359"
+  catalogId: CN Leonis
+  spectralType: M6.5Ve
+  distanceLightYears: 7.86
+  encyclopediaDescription: "\uC0AC\uC790\uC790\uB9AC\uC5D0 \uC704\uCE58\uD55C \uCD08\uC800\uC9C8\uB7C9
+    \uC801\uC0C9\uC65C\uC131\uC73C\uB85C, \uD0DC\uC591 \uAD11\uB3C4\uC758 1000\uBD84\uC758
+    1\uC5D0\uB3C4 \uBBF8\uCE58\uC9C0 \uBABB\uD560 \uB9CC\uD07C \uD76C\uBBF8\uD569\uB2C8\uB2E4.
+    \uD558\uC9C0\uB9CC \uD45C\uBA74\uC5D0\uC11C\uB294 \uAC15\uB825\uD55C \uD50C\uB808\uC5B4\uAC00
+    \uBD88\uADDC\uCE59\uD558\uAC8C \uD3ED\uBC1C\uD558\uB294 \uC12C\uAD11\uC131\uC785\uB2C8\uB2E4."
+  chapterId: CH01_LOCAL
+  regionName: "\uD0DC\uC591\uACC4 \uC774\uC6C3"
+  constellationName: "\uC0AC\uC790\uC790\uB9AC"
+  isBossStage: 0
+  parShots: 4
+  gimmickTag: None
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 90
+  startingAmmo: 9
+  starGravityStrength: 57
+  starInfluenceRadius: 10.8
+  launchOriginMode: 1
+  launchArcHalfAngle: 28
   planets:
-  - orbitRadius: 2
-    angularSpeed: 135
-    initialAngle: 90
-    gravityStrength: 22
-    influenceRadius: 3.5
-    planetScale: 0.32
-    planetColor: {r: 0.4509804, g: 0.92156863, b: 0.98039216, a: 1}
+  - orbitRadius: 1.87
+    angularSpeed: -79
+    initialAngle: 197
+    gravityStrength: 15.6
+    influenceRadius: 3.2
+    planetScale: 0.29
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
   - orbitRadius: 3.35
-    angularSpeed: -110
-    initialAngle: 270
-    gravityStrength: 24
-    influenceRadius: 3.8
-    planetScale: 0.36
-    planetColor: {r: 0.85882354, g: 0.6784314, b: 1, a: 1}
+    angularSpeed: 69
+    initialAngle: 7
+    gravityStrength: 17
+    influenceRadius: 3.3
+    planetScale: 0.32
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
