@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_007_CNLeonis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 7
+  starName: "\uC6B8\uD504 359"
+  catalogId: CN Leonis
+  spectralType: M6.5Ve
+  distanceLightYears: 7.86
+  encyclopediaDescription: "\uC0AC\uC790\uC790\uB9AC\uC5D0 \uC704\uCE58\uD55C \uCD08\uC800\uC9C8\uB7C9
+    \uC801\uC0C9\uC65C\uC131\uC73C\uB85C, \uD0DC\uC591 \uAD11\uB3C4\uC758 1000\uBD84\uC758
+    1\uC5D0\uB3C4 \uBBF8\uCE58\uC9C0 \uBABB\uD560 \uB9CC\uD07C \uD76C\uBBF8\uD569\uB2C8\uB2E4.
+    \uD558\uC9C0\uB9CC \uD45C\uBA74\uC5D0\uC11C\uB294 \uAC15\uB825\uD55C \uD50C\uB808\uC5B4\uAC00
+    \uBD88\uADDC\uCE59\uD558\uAC8C \uD3ED\uBC1C\uD558\uB294 \uC12C\uAD11\uC131\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 130
+  startingAmmo: 10
+  starGravityStrength: 58
+  starInfluenceRadius: 10.8
+  launchOriginMode: 1
+  launchArcHalfAngle: 27
+  planets:
+  - orbitRadius: 1.91
+    angularSpeed: 86
+    initialAngle: 359
+    gravityStrength: 14.8
+    influenceRadius: 3.2
+    planetScale: 0.31
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.21
+    angularSpeed: -72
+    initialAngle: 153
+    gravityStrength: 17.4
+    influenceRadius: 3.3
+    planetScale: 0.32
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

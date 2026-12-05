@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_037_AlphaScorpii
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 37
+  starName: "\uC548\uD0C0\uB808\uC2A4"
+  catalogId: Alpha Scorpii
+  spectralType: M1.5Iab
+  distanceLightYears: 550
+  encyclopediaDescription: "\uC804\uAC08\uC790\uB9AC\uC758 \uC2EC\uC7A5\uC5D0\uC11C
+    \uBD89\uAC8C \uD0C0\uC624\uB974\uB294 \uC801\uC0C9\uCD08\uAC70\uC131\uC73C\uB85C,
+    \uD654\uC131(\uC544\uB808\uC2A4)\uC5D0 \uD544\uC801\uD558\uB294 \uBD89\uC740\uBE5B\uC774\uB77C\uB294
+    \uB73B\uC744 \uB2F4\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uBC18\uC9C0\uB984\uC774
+    \uD0DC\uC591\uC758 \uC57D 680\uBC30\uC5D0 \uB2EC\uD574 \uD654\uC131 \uACF5\uC804
+    \uADA4\uB3C4\uAE4C\uC9C0 \uC0BC\uD0AC \uD06C\uAE30\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 9da03483386309940bf1d55df6075dcb, type: 2}
+  targetMassScore: 840
+  startingAmmo: 11
+  starGravityStrength: 96
+  starInfluenceRadius: 12
+  launchOriginMode: 2
+  launchArcHalfAngle: 43
+  planets:
+  - orbitRadius: 1.74
+    angularSpeed: 123
+    initialAngle: 175
+    gravityStrength: 22.6
+    influenceRadius: 3.6000001
+    planetScale: 0.31
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.1
+    angularSpeed: -107
+    initialAngle: 276
+    gravityStrength: 23.6
+    influenceRadius: 3.7
+    planetScale: 0.32
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.4
+    angularSpeed: 85
+    initialAngle: 35
+    gravityStrength: 24
+    influenceRadius: 3.7
+    planetScale: 0.35999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}

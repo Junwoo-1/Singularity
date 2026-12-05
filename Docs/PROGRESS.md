@@ -124,6 +124,14 @@
 | `Assets/_Project/Scripts/UI/ExitConfirmPanelUI.cs` & `Core/AppLifecycleManager.cs` | `StarForger.UI` / `Core` | Android/iOS 공통 백그라운드·종료 자동 저장, New Input System(`Keyboard.current.escapeKey`) 기반 Android 뒤로가기 우선순위 스택 & 종료 확인 모달 (`#if UNITY_IOS` 완전 비활성화 준수) |
 | `Assets/_Project/Scripts/Editor/Patch2UIPackager.cs` | `StarForger.Editor` | 메뉴 `StarForger > Apply Patch 2 UI (...)` 및 `StarForger > Fix Patch 2 UI Overlap & Margins`로 실기기 비겹침 여백·로비/인게임 분리·불투명 5단 도감·스플래시/종료 모달 일괄 교정 (`#if UNITY_EDITOR`) |
 
+### 패치 3-1 — CSV 기반 대규모 실제 별 스테이지 자동 생성 파이프라인 & 50개 마스터 CSV *(완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Editor/CsvParser.cs` | `StarForger.Editor` | 쉼표·따옴표·줄바꿈 포함 한글 셀을 지원하는 RFC-4180 상태 머신 CSV 파서(헤더 기반 컬럼 매핑, UTF-8 BOM 대응 읽기/쓰기) (`#if UNITY_EDITOR`) |
+| `Assets/_Project/Scripts/Editor/StageBalanceGenerator.cs` | `StarForger.Editor` | `stageNumber * 7919` 결정론적 시드 기반 S-커브+로그 상한(`1650`) 밸런서, 인접 간격 `>= 1.2f` 수학적 비겹침 공전 궤도 생성기 및 `customPlanets` 파서/포매터 (`#if UNITY_EDITOR`) |
+| `Assets/_Project/Scripts/Editor/StarStageCsvImporterWindow.cs` | `StarForger.Editor` | 메뉴 `StarForger > Stage CSV Pipeline Window` — Dry Run 검증, 기존 GUID 보존 Upsert 일괄 생성, 12종 아키타입 자동 매핑, `StageDatabase` 오름차순 등록, 잉여 에셋 정리 토글 및 UTF-8 BOM CSV 내보내기 (`#if UNITY_EDITOR`) |
+| `Assets/_Project/Data/CSV/StarStagesMaster.csv` | *(데이터)* | 실제 천문학 검증 별 50개 마스터 CSV(UTF-8 BOM) — 기존 Stage 1~5 연속성 유지, 도감 5대 분류 각 10개 균등 배정, 10/20/30/40/50 보스 `customPlanets` 수동 궤도 퍼즐 탑재 |
+
 ---
 
 ## 2. 로컬 저장 파일 구조 및 `MainGame` 씬 구성
@@ -188,6 +196,6 @@
 
 ## 3. 향후 작업 로드맵 (Next Steps)
 
-### 패치 3 — 볼륨 확장 후 엔드게임 과제 & 출시 폴리싱
-* 실제 천문 카탈로그 기반 대규모 별 스테이지(300~500+ 항성 CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
+### 패치 3 (후속) — 100~300+ 볼륨 확장, 엔드게임 과제 & 출시 폴리싱
+* `StarStagesMaster.csv`를 100~300+ 실제 항성으로 확장(동일 CSV 파이프라인 무중단 Upsert), URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
 * 업그레이드 만렙 이후 엔드게임 콘텐츠: 스테이지 3성 마스터리 시스템, 신규 천체 기믹(쌍성계·블랙홀·웜홀·아크 실드), 잔여 `StarDust` 영구 소비처 설계

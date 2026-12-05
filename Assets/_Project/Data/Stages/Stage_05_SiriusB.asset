@@ -37,11 +37,11 @@ MonoBehaviour:
     gravityStrength: 22
     influenceRadius: 3.5
     planetScale: 0.32
-    planetColor: {r: 0.45, g: 0.92, b: 0.98, a: 1}
+    planetColor: {r: 0.4509804, g: 0.92156863, b: 0.98039216, a: 1}
   - orbitRadius: 3.35
     angularSpeed: -110
     initialAngle: 270
     gravityStrength: 24
     influenceRadius: 3.8
     planetScale: 0.36
-    planetColor: {r: 0.86, g: 0.68, b: 1, a: 1}
+    planetColor: {r: 0.85882354, g: 0.6784314, b: 1, a: 1}

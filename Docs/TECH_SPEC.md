@@ -27,6 +27,7 @@ Assets/
     │   └── VFX/             # 충돌/진화 파티클 프리팹
     ├── Audio/               # BGM 및 SFX
     ├── Data/
+    │   ├── CSV/             # StarStagesMaster.csv (50개 실제 별 마스터 CSV, UTF-8 BOM)
     │   ├── StageDatabase.asset  # 전체 스테이지 순서 목록 (StageDatabase)
     │   ├── Archetypes/      # 천체 유형별 공유 외형 프리셋 (StarArchetypeData)
     │   └── Stages/          # 개별 실제 별 스테이지 데이터 (StarStageData)
@@ -41,7 +42,7 @@ Assets/
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing, OrbitalTrailEffect
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager, Patch2UIPackager (#if UNITY_EDITOR)
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager, Patch2UIPackager, CsvParser, StageBalanceGenerator, StarStageCsvImporterWindow (#if UNITY_EDITOR)
         └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter, SplashLoadingUI, ExitConfirmPanelUI
 ```
 
@@ -159,3 +160,32 @@ Assets/
    * **하단 여백 & 도감 5단 비겹침 규격:** `AmmoIconBar`는 `SafeAreaRoot` 내부 하단 `44px` 여백, `LobbyUpgradePanel`은 좌우 `24px` 바깥 여백·카드 간격 `14px`·내부 `12px` 패딩(`AutoSize`)을 적용하고 `LobbyEncyclopediaButton`(`252×118`)은 좌측 `24px` 정렬·업그레이드 상단 `+26px` 간격으로 배치한다. `EncyclopediaPanel`은 루트를 풀스크린 완전 불투명 `#0A0E1A`(`alpha=1.0`)으로 분리하고 내부 `SafeAreaContent`에 5단 수직 분리(`Header 100px` / `Tab 72px` / `Filter 60px` / `ScrollRect` 가변 / `DetailPanel 450px` 내 설명·도전 버튼 `16px` 분리)를 적용하며, 메뉴 `StarForger > Fix Patch 2 UI Overlap & Margins`로 원클릭 보정할 수 있다.
    * **부트 스플래시 (`SplashLoadingUI`):** `HUDCanvas` 최상위 레이어(`#0A0E1A`)에서 회전 엠블럼·진행 바·3단계 상태 문구를 최소 `1.0초`간 연출한 뒤 `0.35초` 페이드 아웃하며 `GameManager.SetGameplayInputLocked`를 해제한다(`_skipInEditor` 에디터 옵션 제공).
    * **플랫폼 규격 라이프사이클 (`AppLifecycleManager` + `ExitConfirmPanelUI`):** `OnApplicationPause`/`OnApplicationFocus`/`OnApplicationQuit` 시 `UpgradeManager.SaveImmediate()`로 자동 저장하며, Android/Editor에서는 New Input System(`Keyboard.current.escapeKey.wasPressedThisFrame`)으로 `ExitConfirm → Settings → Encyclopedia → ExitConfirm 오픈` 우선순위 스택을 처리한다. `#if UNITY_IOS` 빌드에서는 종료 UI와 `Application.Quit()`을 완전히 제외해 App Store 심사 규정을 준수한다.
+
+---
+
+## 8. CSV 기반 대규모 실제 별 스테이지 자동 생성 파이프라인 (CSV Stage Pipeline)
+수십~수백 개 이상의 실제 우주 천체 스테이지를 스프레드시트(Excel/Google Sheets)에서 관리하고 Unity 에셋으로 안전하게 동기화하기 위한 에디터 파이프라인(`#if UNITY_EDITOR`)이다.
+
+1. **RFC-4180 호환 CSV 파서 (`Assets/_Project/Scripts/Editor/CsvParser.cs`):**
+   * 쉼표(`,`), 이중 따옴표(`""`), 셀 내 줄바꿈이 포함된 한글 천문 설명을 상태 머신으로 파싱하며, UTF-8 BOM 유무와 무관하게 읽고 헤더 이름(대소문자 무시·별칭 포함)으로 컬럼을 매핑한다.
+   * 내보내기(`WriteFileWithUtf8Bom`) 시 Windows Excel 한글 깨짐을 방지하는 UTF-8(BOM 포함) + RFC-4180 이스케이프로 저장한다.
+2. **결정론적 자동 밸런서 & 비겹침 궤도 생성기 (`Assets/_Project/Scripts/Editor/StageBalanceGenerator.cs`):**
+   * `stageNumber * 7919` 시드 기반 `System.Random`으로 비어 있거나 `0`인 밸런스 항목을 항상 동일하게 재현한다.
+   * **업그레이드 상한 연동 S-커브 + 로그 포화 `targetMass`:** `UpgradeManager` 최대 강화(`Mass Lv.20 = 105`, `MultiShot Lv.5 = 5발 × 0.38 = 1.90x`, `Ammo Lv.10 = +9발`)를 기준으로 `40 + 1080·(1 - e^(-(x/42)^1.35)) + 110·ln(1 + x/20)` 곡선과 절대 상한 **`1650`**을 적용해 후반 스테이지가 클리어 불가 HP 벽이 되지 않게 보호한다. 대신 행성 수(`1 → 3개`), 공전 각속도(`72 ~ 165°/s`), 시계/반시계 교차 공전, `ShiftOnShot`/`PendulumOrbit` 비율 증가로 실력·스윙바이 난이도를 상승시킨다.
+   * **비겹침 궤도 수학적 보장:** 줌아웃 스케일(`x ∈ [-5, +5]`, 발사 거리 `6.8`) 내에서 모든 인접 공전 궤도 반지름 차이(`ΔR`)를 최소 **`1.24f` 이상**(검증 기준 `>= 1.2f`), 외곽 상한 `<= 4.46f`로 보장한다.
+   * **보스/커스텀 궤도 문법 (`customPlanets`):** 세미콜론(`;`)으로 행성을 구분하고 쉼표(`,`)로 `key=value` 속성을 지정한다.
+     * 필수: `r`(반지름), 선택: `spd`(각속도, 음수=시계), `g`(중력), `sz`(크기), `inf`(영향 반경), `ang`(초기 각도), `col`(`#RRGGBB`).
+     * 예시: `r=2.05,spd=126,g=20.5,sz=0.33;r=3.40,spd=-98,g=22.0,sz=0.36`
+3. **CSV 일괄 임포터/엑스포터 윈도우 (`StarStageCsvImporterWindow.cs`, 메뉴 `StarForger > Stage CSV Pipeline Window`):**
+   * **Dry Run 검증:** 에셋 수정 없이 중복 `stageNumber`, 중복 `catalogId`, 미지원 `archetypeKey`, 궤도 겹침(`< 1.2f`), 누락된 한글 설명을 검사하고 도감 5대 분류 분포를 출력한다.
+   * **GUID 보존 Upsert 임포트:** 출력 폴더 내 기존 `StarStageData`를 `stageNumber` 기준으로 매칭해 필드만 덮어쓰고(`EditorUtility.SetDirty`), 신규 스테이지만 `Stage_XXX_<CatalogSlug>.asset`으로 생성한다. 누락된 아키타입 프리셋은 `Assets/_Project/Data/Archetypes/`에 자동 생성하며 기존 아키타입의 GUID·스프라이트는 보존한다. 완료 후 `StageDatabase.stages`를 `stageNumber` 오름차순으로 정렬·저장한다(`Clean Orphan Stage Assets` 기본 `false`).
+   * **DB → CSV 내보내기(Export):** 현재 `StageDatabase`를 14컬럼 표준 스키마의 UTF-8 BOM CSV로 무손실 백업한다.
+4. **CSV 표준 14컬럼 스키마 & 50개 실제 별 마스터 데이터 (`Assets/_Project/Data/CSV/StarStagesMaster.csv`):**
+   * 컬럼: `stageNumber, starName, catalogId, spectralType, distanceLightYears, archetypeKey, encyclopediaDescription, targetMass, startingAmmo, starGravity, starInfluenceRadius, launchMode, launchArcHalfAngle, customPlanets`
+   * 지원 `archetypeKey` (12종 → 도감 5대 탭 매핑):
+     * **왜성 (`Dwarf`):** `Protostar`, `RedDwarf`
+     * **주계열성 (`MainSequence`):** `MainSequence`, `BlueMainSequence`
+     * **거성 (`Giant`):** `Subgiant`, `RedGiant`
+     * **초거성 (`Supergiant`):** `Supergiant`, `BlueSupergiant`, `Hypergiant`
+     * **특이천체 (`Exotic`):** `WhiteDwarf`, `NeutronStar`, `BlackHole`
+   * **50개 마스터 CSV 구성:** 기존 Stage 1~5(`프록시마 센타우리` ~ `시리우스 B`) 연속성을 유지하면서 5대 도감 카테고리별 **정확히 10개씩 총 50개**의 실제 검증 천체를 배치하고, 10의 배수 보스 스테이지(`10 트라피스트-1`, `20 베가`, `30 아크투루스`, `40 스티븐슨 2-18`, `50 백조자리 X-1`)에 `customPlanets` 수동 궤도 퍼즐을 적용했다.

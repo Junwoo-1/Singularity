@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_028_AlphaTauri
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 28
+  starName: "\uC54C\uB370\uBC14\uB780"
+  catalogId: Alpha Tauri
+  spectralType: K5III
+  distanceLightYears: 65.3
+  encyclopediaDescription: "\uD669\uC18C\uC790\uB9AC\uC758 \uBD89\uC740 \uB208\uC73C\uB85C
+    \uBD88\uB9AC\uB294 \uAC70\uB300\uD55C \uC801\uC0C9\uAC70\uC131\uC73C\uB85C, \uC9C0\uB984\uC774
+    \uD0DC\uC591\uC758 \uC57D 44\uBC30\uC5D0 \uC774\uB985\uB2C8\uB2E4. \uD604\uC7AC
+    \uBB34\uC778 \uD0D0\uC0AC\uC120 \uD30C\uC774\uC5B4\uB2C8\uC5B4 10\uD638\uAC00
+    \uC57D 200\uB9CC \uB144 \uB4A4 \uB3C4\uCC29\uC744 \uBAA9\uD45C\uB85C \uC774 \uBCC4\uC744
+    \uD5A5\uD574 \uB0A0\uC544\uAC00\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
+  targetMassScore: 630
+  startingAmmo: 11
+  starGravityStrength: 88
+  starInfluenceRadius: 11.8
+  launchOriginMode: 1
+  launchArcHalfAngle: 36
+  planets:
+  - orbitRadius: 2
+    angularSpeed: -109
+    initialAngle: 347
+    gravityStrength: 20.1
+    influenceRadius: 3.5
+    planetScale: 0.31
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.3899999
+    angularSpeed: 91
+    initialAngle: 147
+    gravityStrength: 22.4
+    influenceRadius: 3.6000001
+    planetScale: 0.32999998
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}

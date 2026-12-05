@@ -37,4 +37,4 @@ MonoBehaviour:
     gravityStrength: 14
     influenceRadius: 3.2
     planetScale: 0.36
-    planetColor: {r: 0.52, g: 0.78, b: 0.96, a: 1}
+    planetColor: {r: 0.52156866, g: 0.78039217, b: 0.9607843, a: 1}

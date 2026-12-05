@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_033_AlphaUrsaeMinoris
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 33
+  starName: "\uD3F4\uB77C\uB9AC\uC2A4"
+  catalogId: Alpha Ursae Minoris
+  spectralType: F7Ib
+  distanceLightYears: 433
+  encyclopediaDescription: "\uC9C0\uAD6C \uC790\uC804\uCD95\uC758 \uBD81\uCABD \uB05D\uC744
+    \uAC00\uB9AC\uD0A4\uBA70 \uC218\uCC9C \uB144\uAC04 \uD56D\uD574\uC790\uB4E4\uC758
+    \uAE38\uC7A1\uC774\uAC00 \uB418\uC5B4 \uC900 \uBD81\uADF9\uC131\uC785\uB2C8\uB2E4.
+    \uC0AC\uC2E4\uC740 \uD0DC\uC591\uBCF4\uB2E4 2000\uBC30 \uC774\uC0C1 \uBC1D\uACE0
+    4\uC77C \uC8FC\uAE30\uB85C \uBBF8\uC138\uD558\uAC8C \uB9E5\uB3D9\uD558\uB294
+    \uD669\uC0C9 \uCD08\uAC70\uC131 \uC138\uD398\uC774\uB4DC \uBCC0\uAD11\uC131\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 9da03483386309940bf1d55df6075dcb, type: 2}
+  targetMassScore: 770
+  startingAmmo: 11
+  starGravityStrength: 92
+  starInfluenceRadius: 11.900001
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.8
+    angularSpeed: 119
+    initialAngle: 309
+    gravityStrength: 20.4
+    influenceRadius: 3.5
+    planetScale: 0.29999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.06
+    angularSpeed: -97
+    initialAngle: 64
+    gravityStrength: 22.6
+    influenceRadius: 3.6000001
+    planetScale: 0.32999998
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.3199997
+    angularSpeed: 79
+    initialAngle: 200
+    gravityStrength: 24.9
+    influenceRadius: 3.7
+    planetScale: 0.35
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

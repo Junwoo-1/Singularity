@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_045_Stein2051B
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 45
+  starName: "\uC2A4\uD0C0\uC778 2051 B"
+  catalogId: Stein 2051 B
+  spectralType: DC5
+  distanceLightYears: 17.99
+  encyclopediaDescription: "\uAE30\uB9B0\uC790\uB9AC\uC5D0 \uC790\uB9AC\uD55C \uACE0\uBC00\uB3C4
+    \uBC31\uC0C9\uC65C\uC131\uC73C\uB85C, \uBC30\uACBD \uBCC4\uBE5B\uC744 \uD718\uAC8C
+    \uB9CC\uB4DC\uB294 \uC911\uB825\uB80C\uC988 \uD6A8\uACFC\uB97C \uD1B5\uD574 \uC9C1\uC811
+    \uC9C8\uB7C9\uC774 \uCE21\uC815\uB41C \uCD5C\uCD08\uC758 \uB2E8\uB3C5 \uCC9C\uCCB4\uC785\uB2C8\uB2E4.
+    \uC544\uC778\uC288\uD0C0\uC778\uC758 \uC77C\uBC18 \uC0C1\uB300\uC131 \uC774\uB860\uC744
+    \uC6B0\uC8FC\uC758 \uC2E4\uD5D8\uC2E4\uB85C \uC99D\uBA85\uD588\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: b947afe796b82fa41944d22d971df9e5, type: 2}
+  targetMassScore: 910
+  startingAmmo: 11
+  starGravityStrength: 123
+  starInfluenceRadius: 12.900001
+  launchOriginMode: 1
+  launchArcHalfAngle: 37
+  planets:
+  - orbitRadius: 1.7199999
+    angularSpeed: 158
+    initialAngle: 197
+    gravityStrength: 24.4
+    influenceRadius: 3.7
+    planetScale: 0.29999998
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 2.98
+    angularSpeed: -121
+    initialAngle: 341
+    gravityStrength: 27.7
+    influenceRadius: 3.9
+    planetScale: 0.32
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.2599998
+    angularSpeed: 103
+    initialAngle: 100
+    gravityStrength: 28
+    influenceRadius: 3.9
+    planetScale: 0.35
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

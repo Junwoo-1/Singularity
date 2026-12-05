@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_016_Kepler186
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 16
+  starName: "\uCF00\uD50C\uB7EC-186"
+  catalogId: Kepler-186
+  spectralType: M1V
+  distanceLightYears: 582
+  encyclopediaDescription: "\uBC31\uC870\uC790\uB9AC \uBC29\uD5A5\uC758 \uC801\uC0C9\uC65C\uC131\uC73C\uB85C,
+    \uB2E4\uB978 \uBCC4\uC758 \uC0DD\uBA85\uCCB4 \uAC70\uC8FC \uAC00\uB2A5 \uC601\uC5ED\uC5D0\uC11C
+    \uCD5C\uCD08\uB85C \uC9C0\uAD6C \uD06C\uAE30 \uD589\uC131(\uCF00\uD50C\uB7EC-186f)\uC774
+    \uBC1C\uACAC\uB41C \uACF3\uC785\uB2C8\uB2E4. \uBD89\uC740 \uB178\uC744\uBE5B\uC774
+    \uD589\uC131 \uD558\uB298\uC744 \uBB3C\uB4E4\uC774\uB294 \uC2E0\uBE44\uB85C\uC6B4
+    \uD56D\uC131\uACC4\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 310
+  startingAmmo: 10
+  starGravityStrength: 55
+  starInfluenceRadius: 10.7
+  launchOriginMode: 1
+  launchArcHalfAngle: 32
+  planets:
+  - orbitRadius: 2.06
+    angularSpeed: -106
+    initialAngle: 122
+    gravityStrength: 17.4
+    influenceRadius: 3.3
+    planetScale: 0.31
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.46
+    angularSpeed: 78
+    initialAngle: 310
+    gravityStrength: 17.9
+    influenceRadius: 3.4
+    planetScale: 0.32
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

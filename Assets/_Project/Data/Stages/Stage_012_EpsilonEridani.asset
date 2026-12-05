@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_012_EpsilonEridani
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 12
+  starName: "\uC5E1\uC2E4\uB860 \uC5D0\uB9AC\uB2E4\uB2C8"
+  catalogId: Epsilon Eridani
+  spectralType: K2V
+  distanceLightYears: 10.47
+  encyclopediaDescription: "\uB098\uC774\uAC00 \uC57D 8\uC5B5 \uB144\uC5D0 \uBD88\uACFC\uD55C
+    \uC80A\uC740 \uC624\uB80C\uC9C0\uC0C9 \uC8FC\uACC4\uC5F4\uC131\uC73C\uB85C, \uD615\uC131
+    \uCD08\uAE30\uC758 \uD0DC\uC591\uACC4 \uBAA8\uC2B5\uC744 \uC5FF\uBCFC \uC218
+    \uC788\uB294 \uADC0\uC911\uD55C \uCC9C\uCCB4\uC785\uB2C8\uB2E4. \uB450 \uAC1C\uC758
+    \uC18C\uD589\uC131\uB300\uC640 \uBAA9\uC131\uD615 \uC678\uACC4 \uD589\uC131\uC744
+    \uD488\uACE0 \uC788\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 4f4b5da9ecacaf44bb2437a8f33ee8c6, type: 2}
+  targetMassScore: 250
+  startingAmmo: 9
+  starGravityStrength: 73
+  starInfluenceRadius: 11.3
+  launchOriginMode: 2
+  launchArcHalfAngle: 34
+  planets:
+  - orbitRadius: 1.6999999
+    angularSpeed: -89
+    initialAngle: 351
+    gravityStrength: 16.2
+    influenceRadius: 3.3
+    planetScale: 0.31
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.07
+    angularSpeed: 70
+    initialAngle: 112
+    gravityStrength: 17.6
+    influenceRadius: 3.3
+    planetScale: 0.32
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 4.39
+    angularSpeed: -63
+    initialAngle: 214
+    gravityStrength: 20
+    influenceRadius: 3.5
+    planetScale: 0.34
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

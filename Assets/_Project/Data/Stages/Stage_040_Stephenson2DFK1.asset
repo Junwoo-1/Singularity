@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_040_Stephenson2DFK1
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 40
+  starName: "\uC2A4\uD2F0\uBE10\uC2A8 2-18"
+  catalogId: Stephenson 2 DFK 1
+  spectralType: M6 Ia+
+  distanceLightYears: 19000
+  encyclopediaDescription: "\uBC29\uD328\uC790\uB9AC \uC0B0\uAC1C\uC131\uB2E8\uC5D0\uC11C
+    \uBC1C\uACAC\uB41C \uC778\uB958 \uC5ED\uC0AC\uC0C1 \uCD5C\uC0C1\uC704\uAE09 \uD06C\uAE30\uC758
+    \uC801\uC0C9 \uADF9\uB300\uAC70\uC131\uC73C\uB85C, \uBC18\uC9C0\uB984\uC774 \uD0DC\uC591\uC758
+    \uC57D 2150\uBC30\uB85C \uCD94\uC815\uB429\uB2C8\uB2E4. \uC555\uB3C4\uC801\uC778
+    \uC911\uB825\uACFC 3\uC911 \uD589\uC131 \uBBF8\uAD81\uC744 \uC2A4\uC719\uBC14\uC774
+    \uCF64\uBCF4\uB85C \uAD00\uD1B5\uD574\uC57C \uD569\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
+  targetMassScore: 980
+  startingAmmo: 12
+  starGravityStrength: 108
+  starInfluenceRadius: 12.8
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.82
+    angularSpeed: 134
+    initialAngle: 45
+    gravityStrength: 21
+    influenceRadius: 3.6
+    planetScale: 0.31
+    planetColor: {r: 1, g: 0.43137255, b: 0.2901961, a: 1}
+  - orbitRadius: 3.1
+    angularSpeed: -108
+    initialAngle: 165
+    gravityStrength: 23
+    influenceRadius: 3.8
+    planetScale: 0.34
+    planetColor: {r: 1, g: 0.81960785, b: 0.36078432, a: 1}
+  - orbitRadius: 4.38
+    angularSpeed: 88
+    initialAngle: 285
+    gravityStrength: 25
+    influenceRadius: 4
+    planetScale: 0.37
+    planetColor: {r: 0.42352942, g: 0.8980392, b: 0.8156863, a: 1}

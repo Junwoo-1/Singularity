@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_041_UYScuti
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 41
+  starName: "\uBC29\uD328\uC790\uB9AC UY"
+  catalogId: UY Scuti
+  spectralType: M4Ia
+  distanceLightYears: 5100
+  encyclopediaDescription: "\uBC29\uD328\uC790\uB9AC \uC740\uD558\uC218 \uC911\uC2EC
+    \uBC29\uD5A5\uC5D0\uC11C \uBE5B\uB098\uB294 \uAC70\uB300\uD55C \uB9E5\uB3D9 \uC801\uC0C9
+    \uADF9\uB300\uAC70\uC131\uC785\uB2C8\uB2E4. \uD0DC\uC591 \uC790\uB9AC\uC5D0 \uB193\uB294\uB2E4\uBA74
+    \uBAA9\uC131 \uADA4\uB3C4 \uB108\uBA38\uAE4C\uC9C0 \uBED7\uC5B4 \uB098\uAC08
+    \uB9CC\uD07C \uC5C4\uCCAD\uB09C \uBD80\uD53C\uB85C \uAC15\uB825\uD55C \uD56D\uC131\uD48D\uC744
+    \uBFDC\uC5B4\uB0C5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: f635e13449c895f428c56da126b1cf2f, type: 2}
+  targetMassScore: 920
+  startingAmmo: 12
+  starGravityStrength: 100
+  starInfluenceRadius: 12.2
+  launchOriginMode: 2
+  launchArcHalfAngle: 44
+  planets:
+  - orbitRadius: 2.1299999
+    angularSpeed: -130
+    initialAngle: 53
+    gravityStrength: 22.800001
+    influenceRadius: 3.6000001
+    planetScale: 0.29999998
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 3.54
+    angularSpeed: 106
+    initialAngle: 262
+    gravityStrength: 24.4
+    influenceRadius: 3.7
+    planetScale: 0.32999998
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

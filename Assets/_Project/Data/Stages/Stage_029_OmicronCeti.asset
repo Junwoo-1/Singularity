@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_029_OmicronCeti
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 29
+  starName: "\uBBF8\uB77C A"
+  catalogId: Omicron Ceti
+  spectralType: M7IIIe
+  distanceLightYears: 300
+  encyclopediaDescription: "\uACE0\uB798\uC790\uB9AC\uC5D0\uC11C 332\uC77C \uC8FC\uAE30\uB85C
+    \uBC1D\uAE30\uAC00 1000\uBC30 \uB118\uAC8C \uC624\uB974\uB0B4\uB9AC\uBA70 \"\uACBD\uC774\uB85C\uC6B4
+    \uBCC4\"\uC774\uB77C\uB294 \uC774\uB984\uC744 \uC5BB\uC740 \uB9E5\uB3D9 \uC801\uC0C9\uAC70\uC131\uC785\uB2C8\uB2E4.
+    \uCD08\uC18D 130km\uB85C \uC6B0\uC8FC\uB97C \uAC00\uB974\uBA70 13\uAD11\uB144
+    \uAE38\uC774\uC758 \uAC70\uB300\uD55C \uD61C\uC131 \uAF2C\uB9AC\uB97C \uB0A8\uAE41\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 03fd09f79c62b5c4d9747eb4df632e06, type: 2}
+  targetMassScore: 650
+  startingAmmo: 11
+  starGravityStrength: 93
+  starInfluenceRadius: 11.900001
+  launchOriginMode: 2
+  launchArcHalfAngle: 41
+  planets:
+  - orbitRadius: 1.68
+    angularSpeed: -114
+    initialAngle: 118
+    gravityStrength: 20.5
+    influenceRadius: 3.5
+    planetScale: 0.29999998
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
+  - orbitRadius: 3.01
+    angularSpeed: 102
+    initialAngle: 248
+    gravityStrength: 21.5
+    influenceRadius: 3.6000001
+    planetScale: 0.32
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 4.41
+    angularSpeed: -74
+    initialAngle: 6
+    gravityStrength: 23.4
+    influenceRadius: 3.7
+    planetScale: 0.34
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

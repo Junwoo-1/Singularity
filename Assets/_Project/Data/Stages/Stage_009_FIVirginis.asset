@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_009_FIVirginis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 9
+  starName: "\uB85C\uC2A4 128"
+  catalogId: FI Virginis
+  spectralType: M4V
+  distanceLightYears: 11.01
+  encyclopediaDescription: "\uCC98\uB140\uC790\uB9AC\uC5D0 \uC790\uB9AC\uD55C \uBE44\uAD50\uC801
+    \uC870\uC6A9\uD55C \uC801\uC0C9\uC65C\uC131\uC73C\uB85C, \uACA9\uB82C\uD55C \uD50C\uB808\uC5B4\uAC00
+    \uC801\uC5B4 \uC0DD\uBA85\uCCB4 \uAC70\uC8FC \uAC00\uB2A5\uC131 \uC5F0\uAD6C\uC758
+    \uD575\uC2EC \uD45C\uC801\uC785\uB2C8\uB2E4. \uC9C0\uAD6C\uC640 \uBE44\uC2B7\uD55C
+    \uD06C\uAE30\uC758 \uC628\uB300 \uD589\uC131 \uB85C\uC2A4 128 b\uAC00 \uACF5\uC804\uD558\uACE0
+    \uC788\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 170
+  startingAmmo: 9
+  starGravityStrength: 52
+  starInfluenceRadius: 10.6
+  launchOriginMode: 1
+  launchArcHalfAngle: 31
+  planets:
+  - orbitRadius: 1.8499999
+    angularSpeed: -93
+    initialAngle: 150
+    gravityStrength: 17.2
+    influenceRadius: 3.3
+    planetScale: 0.29999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.23
+    angularSpeed: 76
+    initialAngle: 312
+    gravityStrength: 17
+    influenceRadius: 3.3
+    planetScale: 0.34
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_021_AlphaLeonis
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 21
+  starName: "\uB808\uAD74\uB8E8\uC2A4"
+  catalogId: Alpha Leonis
+  spectralType: B8IVn
+  distanceLightYears: 79.3
+  encyclopediaDescription: "\uC0AC\uC790\uC790\uB9AC\uC758 \uC2EC\uC7A5 \uC790\uB9AC\uC5D0
+    \uBE5B\uB098\uB294 \uCCAD\uBC31\uC0C9 \uC8FC\uACC4\uC5F4\uC131\uC73C\uB85C, \uB77C\uD2F4\uC5B4\uB85C
+    \"\uC791\uC740 \uC655\"\uC774\uB77C\uB294 \uB73B\uC744 \uC9C0\uB2D9\uB2C8\uB2E4.
+    \uC790\uC804 \uC18D\uB3C4\uAC00 \uC784\uACC4\uCE58\uC5D0 \uC721\uBC15\uD574 \uC870\uAE08\uB9CC
+    \uB354 \uBE68\uB790\uB2E4\uBA74 \uC2A4\uC2A4\uB85C \uC0B0\uC0B0\uC870\uAC01 \uB0AC\uC744
+    \uBCC4\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: f5e80e915f37ee548a3f3bf9a6e36792, type: 2}
+  targetMassScore: 450
+  startingAmmo: 10
+  starGravityStrength: 71
+  starInfluenceRadius: 11.2
+  launchOriginMode: 1
+  launchArcHalfAngle: 35
+  planets:
+  - orbitRadius: 1.78
+    angularSpeed: -106
+    initialAngle: 61
+    gravityStrength: 18.300001
+    influenceRadius: 3.4
+    planetScale: 0.31
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
+  - orbitRadius: 3.06
+    angularSpeed: 84
+    initialAngle: 184
+    gravityStrength: 19.4
+    influenceRadius: 3.4
+    planetScale: 0.32
+    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
+  - orbitRadius: 4.2999997
+    angularSpeed: -64
+    initialAngle: 300
+    gravityStrength: 20.4
+    influenceRadius: 3.5
+    planetScale: 0.34
+    planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}

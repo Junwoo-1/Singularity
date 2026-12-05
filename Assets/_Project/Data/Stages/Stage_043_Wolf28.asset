@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_043_Wolf28
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 43
+  starName: "\uBC18 \uB9C8\uB128 \uBCC4"
+  catalogId: Wolf 28
+  spectralType: DZ8
+  distanceLightYears: 14.07
+  encyclopediaDescription: "\uBB3C\uACE0\uAE30\uC790\uB9AC\uC5D0 \uD640\uB85C \uB5A0
+    \uC788\uB294 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uB2E8\uB3C5 \uBC31\uC0C9\uC65C\uC131\uC73C\uB85C,
+    \uB098\uC774\uAC00 \uC57D 30\uC5B5 \uB144 \uC774\uC0C1 \uC2DD\uC5B4 \uC628 \uCC28\uAC00\uC6B4
+    \uC794\uD574\uBCC4\uC785\uB2C8\uB2E4. \uB300\uAE30 \uC18D \uC911\uAE08\uC18D
+    \uD754\uC801\uC740 \uACFC\uAC70 \uBD80\uC11C\uC9C4 \uC554\uC11D \uD589\uC131\uC774
+    \uB099\uD558\uD588\uC74C\uC744 \uC554\uC2DC\uD569\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: b947afe796b82fa41944d22d971df9e5, type: 2}
+  targetMassScore: 880
+  startingAmmo: 11
+  starGravityStrength: 128
+  starInfluenceRadius: 13.1
+  launchOriginMode: 2
+  launchArcHalfAngle: 42
+  planets:
+  - orbitRadius: 1.75
+    angularSpeed: -141
+    initialAngle: 101
+    gravityStrength: 24.4
+    influenceRadius: 3.7
+    planetScale: 0.29999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.09
+    angularSpeed: 116
+    initialAngle: 217
+    gravityStrength: 26
+    influenceRadius: 3.8
+    planetScale: 0.32999998
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.4
+    angularSpeed: -93
+    initialAngle: 345
+    gravityStrength: 27.1
+    influenceRadius: 3.9
+    planetScale: 0.34
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}

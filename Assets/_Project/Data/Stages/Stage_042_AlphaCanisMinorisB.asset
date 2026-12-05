@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_042_AlphaCanisMinorisB
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 42
+  starName: "\uD504\uB85C\uD0A4\uC628 B"
+  catalogId: Alpha Canis Minoris B
+  spectralType: DQZ
+  distanceLightYears: 11.46
+  encyclopediaDescription: "\uD504\uB85C\uD0A4\uC628 A\uC758 \uACC1\uC744 40.8\uB144
+    \uC8FC\uAE30\uB85C \uACF5\uC804\uD558\uB294 \uD76C\uBBF8\uD55C \uBC31\uC0C9\uC65C\uC131\uC785\uB2C8\uB2E4.
+    \uD0C4\uC18C\uAC00 \uD48D\uBD80\uD55C \uD5EC\uB968 \uB300\uAE30\uB97C \uC9C0\uB2C8\uACE0
+    \uC788\uC73C\uBA70, \uC6D0\uB798\uB294 \uD0DC\uC591\uBCF4\uB2E4 2\uBC30 \uC774\uC0C1
+    \uBB34\uAC70\uC6B4 \uBCC4\uC774\uC5C8\uB358 \uC9C4\uD654\uC758 \uC794\uD574\uC785\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: b947afe796b82fa41944d22d971df9e5, type: 2}
+  targetMassScore: 870
+  startingAmmo: 11
+  starGravityStrength: 123
+  starInfluenceRadius: 12.900001
+  launchOriginMode: 1
+  launchArcHalfAngle: 38
+  planets:
+  - orbitRadius: 1.6899999
+    angularSpeed: -147
+    initialAngle: 54
+    gravityStrength: 24.5
+    influenceRadius: 3.7
+    planetScale: 0.29999998
+    planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 3.04
+    angularSpeed: 121
+    initialAngle: 173
+    gravityStrength: 26.300001
+    influenceRadius: 3.8
+    planetScale: 0.32
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 4.4
+    angularSpeed: -102
+    initialAngle: 287
+    gravityStrength: 27.300001
+    influenceRadius: 3.9
+    planetScale: 0.35
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}

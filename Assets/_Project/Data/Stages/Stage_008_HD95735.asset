@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74701ce4d41a67348bd2eb4d10b3945a, type: 3}
+  m_Name: Stage_008_HD95735
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.Data.StarStageData
+  stageNumber: 8
+  starName: "\uB784\uB791\uB4DC 21185"
+  catalogId: HD 95735
+  spectralType: M2V
+  distanceLightYears: 8.31
+  encyclopediaDescription: "\uD070\uACF0\uC790\uB9AC\uC5D0\uC11C \uD0DC\uC591\uACC4\uC640
+    \uB124 \uBC88\uC9F8\uB85C \uAC00\uAE4C\uC6B4 \uD56D\uC131\uACC4\uC774\uC790,
+    \uBD81\uBC18\uAD6C\uC5D0\uC11C \uAD00\uCE21 \uAC00\uB2A5\uD55C \uAC00\uC7A5 \uBC1D\uC740
+    \uC801\uC0C9\uC65C\uC131 \uC911 \uD558\uB098\uC785\uB2C8\uB2E4. \uC8FC\uC704\uC5D0\uC11C
+    \uC288\uD37C\uC9C0\uAD6C\uAE09 \uC678\uACC4 \uD589\uC131\uB4E4\uC774 \uC787\uB2EC\uC544
+    \uBC1C\uACAC\uB418\uC5C8\uC2B5\uB2C8\uB2E4."
+  archetype: {fileID: 11400000, guid: 08c170e185f32724f95f3a34cd23b4c0, type: 2}
+  targetMassScore: 150
+  startingAmmo: 10
+  starGravityStrength: 55
+  starInfluenceRadius: 10.7
+  launchOriginMode: 2
+  launchArcHalfAngle: 33
+  planets:
+  - orbitRadius: 1.76
+    angularSpeed: -85
+    initialAngle: 125
+    gravityStrength: 16.4
+    influenceRadius: 3.3
+    planetScale: 0.29999998
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}
+  - orbitRadius: 3.03
+    angularSpeed: 75
+    initialAngle: 260
+    gravityStrength: 16.6
+    influenceRadius: 3.3
+    planetScale: 0.32999998
+    planetColor: {r: 0.94, g: 0.78, b: 0.4, a: 1}
+  - orbitRadius: 4.2999997
+    angularSpeed: -58
+    initialAngle: 19
+    gravityStrength: 18.5
+    influenceRadius: 3.4
+    planetScale: 0.35
+    planetColor: {r: 0.86, g: 0.56, b: 0.92, a: 1}
