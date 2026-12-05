@@ -16,6 +16,25 @@ namespace StarForger.Core
         private Camera _camera;
         private int _lastPixelWidth;
         private int _lastPixelHeight;
+        private float _dynamicWidthMultiplier = 1f;
+
+        /// <summary>현재 적용 중인 동적 가로 폭 배율 (EllipticalOrbit 원일점 시 HUD 침범 방지용 미세 줌아웃)</summary>
+        public float DynamicWidthMultiplier => _dynamicWidthMultiplier;
+
+        /// <summary>
+        /// 궤도 카메라(EllipticalOrbit)가 원일점에서 미세 줌 보정을 적용할 때 호출합니다. (Zero-GC)
+        /// </summary>
+        public void SetDynamicWidthMultiplier(float multiplier)
+        {
+            float clamped = Mathf.Clamp(multiplier, 0.9f, 1.35f);
+            if (Mathf.Approximately(_dynamicWidthMultiplier, clamped))
+            {
+                return;
+            }
+
+            _dynamicWidthMultiplier = clamped;
+            ApplyViewportFit();
+        }
 
         private void Awake()
         {
@@ -66,7 +85,7 @@ namespace StarForger.Core
             }
 
             // 가로 월드 폭 = 2 * orthographicSize * aspect
-            _camera.orthographicSize = _targetWorldWidth / (2f * aspect);
+            _camera.orthographicSize = (_targetWorldWidth * _dynamicWidthMultiplier) / (2f * aspect);
         }
 
 #if UNITY_EDITOR

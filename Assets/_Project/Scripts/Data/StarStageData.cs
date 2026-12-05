@@ -15,8 +15,14 @@ namespace StarForger.Data
         /// <summary>운석을 1발 쏠 때마다 화면 하단 호(Arc)를 따라 반대편/새 각도로 슬라이드 이동</summary>
         ShiftOnShot = 1,
 
-        /// <summary>화면 하단 호(Arc)를 따라 좌우로 천천히 왕복 이동 (조준 중 감속)</summary>
-        PendulumOrbit = 2
+        /// <summary>화면 하단 호(Arc)를 따라 좌우로 천천히 왕복 이동 (조준 중 실시간 이동)</summary>
+        PendulumOrbit = 2,
+
+        /// <summary>중심 별(또는 쌍성계 무게중심) 주위를 360° 원형 공전하며 궤도 회전 카메라와 연동</summary>
+        FullOrbit = 3,
+
+        /// <summary>중심 별(또는 쌍성계 무게중심) 주위를 케플러식 속도 변조(근일점 가속/원일점 감속)로 타원 공전</summary>
+        EllipticalOrbit = 4
     }
 
     /// <summary>
@@ -111,11 +117,20 @@ namespace StarForger.Data
         [Min(0.1f)] public float starInfluenceRadius = 6f;
 
         [Header("동적 발사대 (Dynamic Launch Origin) 설정")]
-        [Tooltip("스테이지에서 발사대가 동작하는 방식 (FixedCenter / ShiftOnShot / PendulumOrbit)")]
+        [Tooltip("스테이지에서 발사대가 동작하는 방식 (FixedCenter / ShiftOnShot / PendulumOrbit / FullOrbit / EllipticalOrbit)")]
         public LaunchOriginMode launchOriginMode = LaunchOriginMode.FixedCenter;
 
         [Tooltip("동적 발사대가 하단 중앙(0도)을 기준으로 좌우로 이동할 최대 각도 범위 (도 단위)")]
         [Range(0f, 65f)] public float launchArcHalfAngle = 32f;
+
+        [Tooltip("FullOrbit / EllipticalOrbit 스테이지별 공전 각속도 (도/초, 양수=반시계 / 음수=시계, 0이면 기본값 자동 적용)")]
+        public float launchOrbitSpeedDeg = 0f;
+
+        [Tooltip("EllipticalOrbit 모드 시 타원 이심률 (원형 = 0, 권장 타원 = 0.25 ~ 0.42)")]
+        [Range(0f, 0.55f)] public float launchOrbitEccentricity = 0f;
+
+        [Tooltip("EllipticalOrbit 모드 시 타원 장축 회전 각도 (0° ~ 180°)")]
+        [Range(0f, 180f)] public float launchOrbitTiltDeg = 0f;
 
         [Header("공전 행성 구성 리스트")]
         [Tooltip("이 스테이지에 배치할 공전 행성들의 궤도 및 중력 설정 목록")]
@@ -131,6 +146,9 @@ namespace StarForger.Data
             starGravityStrength = Mathf.Max(0f, starGravityStrength);
             starInfluenceRadius = Mathf.Max(0.1f, starInfluenceRadius);
             launchArcHalfAngle = Mathf.Clamp(launchArcHalfAngle, 0f, 65f);
+            launchOrbitSpeedDeg = Mathf.Clamp(launchOrbitSpeedDeg, -35f, 35f);
+            launchOrbitEccentricity = Mathf.Clamp(launchOrbitEccentricity, 0f, 0.55f);
+            launchOrbitTiltDeg = Mathf.Repeat(launchOrbitTiltDeg, 180f);
             parShots = Mathf.Max(1, parShots);
             if (string.IsNullOrWhiteSpace(gimmickTag))
             {

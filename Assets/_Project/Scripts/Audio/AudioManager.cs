@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using StarForger.Core;
 using StarForger.Data;
 using StarForger.Gameplay;
@@ -162,12 +163,18 @@ namespace StarForger.Audio
             }
 
             AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked += HandlePlanetImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed += HandlePlanetImpact;
+            WormholeGimmick.OnWormholeTeleported += HandleWormholeTeleported;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
             AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked -= HandlePlanetImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed -= HandlePlanetImpact;
+            WormholeGimmick.OnWormholeTeleported -= HandleWormholeTeleported;
 
             if (_slingshotController != null)
             {
@@ -455,6 +462,12 @@ namespace StarForger.Audio
         private void HandlePlanetImpact(Vector2 _, Color __)
         {
             PlaySFX(_planetHitClip);
+        }
+
+        private void HandleWormholeTeleported(Vector2 _, Vector2 __, Color ___, Color ____)
+        {
+            AudioClip warpClip = _swingByClip != null ? _swingByClip : _launchClip;
+            PlaySFX(warpClip, volumeScale: 0.95f, basePitch: 1.24f, applyRandomPitch: true);
         }
 
         private void HandleGameStateChanged(GameState state)

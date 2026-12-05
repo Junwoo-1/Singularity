@@ -51,6 +51,9 @@ namespace StarForger.UI
         [Tooltip("상단 수집률 텍스트 (예: 천체 도감 (2 / 5))")]
         [SerializeField] private TMP_Text _collectionCountText = null;
 
+        [Tooltip("패치 3: 챕터 완성 영구 패시브 활성 상태 및 누적 별 수를 표시할 보조 헤더 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _chapterPassiveStatusText = null;
+
         [Tooltip("가상화 스크롤 이벤트를 구독할 ScrollRect")]
         [SerializeField] private ScrollRect _scrollRect = null;
 
@@ -242,11 +245,13 @@ namespace StarForger.UI
         [Tooltip("천체 유형 접두사")]
         [SerializeField] private string _tierPrefix = "천체 유형: ";
 
-        [Tooltip("최고 기록 접두사")]
+#pragma warning disable 0414
+        [Tooltip("최고 기록 접두사 (레거시 직렬화 호환 보존)")]
         [SerializeField] private string _bestRecordPrefix = "최소 발사: ";
 
-        [Tooltip("최고 기록 접미사")]
+        [Tooltip("최고 기록 접미사 (레거시 직렬화 호환 보존)")]
         [SerializeField] private string _bestRecordSuffix = "회";
+#pragma warning restore 0414
 
         private struct DropdownItemCache
         {
@@ -993,12 +998,17 @@ namespace StarForger.UI
 
             if (item.ProgressText != null)
             {
+                bool isCompleted = total > 0 && cleared >= total;
                 _textBuilder.Clear();
                 _textBuilder.Append(cleared);
                 _textBuilder.Append('/');
                 _textBuilder.Append(total);
+                if (chapterData != null && isCompleted)
+                {
+                    _textBuilder.Append(" ★");
+                }
                 item.ProgressText.SetText(_textBuilder);
-                item.ProgressText.color = (total > 0 && cleared >= total)
+                item.ProgressText.color = isCompleted
                     ? _dropdownProgressCompleteColor
                     : _dropdownProgressNormalColor;
             }
@@ -1474,6 +1484,55 @@ namespace StarForger.UI
             {
                 _collectionCountText.SetText(_collectionCountFormat, unlockedCount, totalCount);
             }
+
+            if (_chapterPassiveStatusText == null || _upgradeManager == null)
+            {
+                return;
+            }
+
+            StarChapterData activeChapter = GetActiveChapterFilter();
+            if (activeChapter != null)
+            {
+                bool completed = _upgradeManager.IsChapterCompleted(activeChapter.chapterId, _stageDatabase);
+                string passiveDesc = UpgradeManager.GetChapterPassiveDescription(activeChapter);
+                _textBuilder.Clear();
+                if (completed)
+                {
+                    _textBuilder.Append("★ 완성 보너스 활성: ");
+                    _textBuilder.Append(passiveDesc);
+                    _chapterPassiveStatusText.color = _dropdownProgressCompleteColor;
+                }
+                else
+                {
+                    _textBuilder.Append("완성 보너스(10/10): ");
+                    _textBuilder.Append(passiveDesc);
+                    _chapterPassiveStatusText.color = _dropdownProgressNormalColor;
+                }
+
+                _chapterPassiveStatusText.SetText(_textBuilder);
+                return;
+            }
+
+            int completedChapters = _upgradeManager.CompletedChapterCount;
+            int totalStars = _upgradeManager.TotalEarnedStars;
+            _textBuilder.Clear();
+            if (completedChapters > 0)
+            {
+                _textBuilder.Append("★ 완성 보너스 ");
+                _textBuilder.Append(completedChapters);
+                _textBuilder.Append("개 활성 · 누적 ★");
+                _textBuilder.Append(totalStars);
+                _chapterPassiveStatusText.color = _dropdownProgressCompleteColor;
+            }
+            else
+            {
+                _textBuilder.Append("누적 ★");
+                _textBuilder.Append(totalStars);
+                _textBuilder.Append(" · 챕터 10/10 완성 시 영구 패시브 해금");
+                _chapterPassiveStatusText.color = _dropdownProgressNormalColor;
+            }
+
+            _chapterPassiveStatusText.SetText(_textBuilder);
         }
 
         private void SelectStageByIndex(int stageIndex, bool updatePoolHighlights = true)
@@ -1629,21 +1688,10 @@ namespace StarForger.UI
                 SetPrefixedText(_detailTierText, _tierPrefix, tierName);
             }
 
-            if (_detailBestRecordText != null)
+            // 목록 카드에 이미 별점·최소 발사 수가 표시되므로 상세 패널에서는 중복 줄을 숨겨 여백을 확장
+            if (_detailBestRecordText != null && _detailBestRecordText.gameObject.activeSelf)
             {
-                _textBuilder.Clear();
-                _textBuilder.Append(_bestRecordPrefix);
-                if (record.bestUsedAmmo > 0)
-                {
-                    _textBuilder.Append(record.bestUsedAmmo);
-                    _textBuilder.Append(_bestRecordSuffix);
-                }
-                else
-                {
-                    _textBuilder.Append(_lockedMetadataText);
-                }
-
-                _detailBestRecordText.SetText(_textBuilder);
+                _detailBestRecordText.gameObject.SetActive(false);
             }
 
             if (_detailDescriptionText != null)
@@ -1679,7 +1727,10 @@ namespace StarForger.UI
             SetPrefixedText(_detailSpectralTypeText, _spectralTypePrefix, _lockedMetadataText);
             SetPrefixedText(_detailDistanceText, _distancePrefix, _lockedMetadataText);
             SetPrefixedText(_detailTierText, _tierPrefix, _lockedMetadataText);
-            SetPrefixedText(_detailBestRecordText, _bestRecordPrefix, _lockedMetadataText);
+            if (_detailBestRecordText != null && _detailBestRecordText.gameObject.activeSelf)
+            {
+                _detailBestRecordText.gameObject.SetActive(false);
+            }
 
             if (_detailDescriptionText != null)
             {

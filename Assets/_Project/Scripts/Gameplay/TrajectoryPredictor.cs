@@ -1,3 +1,4 @@
+using StarForger.Celestial.Gimmicks;
 using StarForger.Core;
 using UnityEngine;
 
@@ -6,11 +7,13 @@ namespace StarForger.Gameplay
     /// <summary>
     /// SlingshotController의 조준 이벤트를 구독하여 UpgradeManager의 멀티 샷 개수만큼
     /// GravitySimulator 단일 진실 공급원 기반의 미래 궤적 예측선을 다중 LineRenderer로 동시 시각화합니다.
-    /// 천체 충돌 즉시 절단, 최대 호 길이 절단, 끝단 30% 페이드아웃 및 스윙바이 황금빛 예고를 Zero-GC로 처리합니다.
+    /// 천체·아크 실드·블랙홀 충돌 즉시 절단, 웜홀 포털 세그먼트 분리(화면 횡단 직선 차단),
+    /// 최대 호 길이 절단, 끝단 30% 페이드아웃 및 스윙바이 황금빛 예고를 Zero-GC로 처리합니다.
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]
     public class TrajectoryPredictor : MonoBehaviour
     {
+        private const int MaxSegmentsPerBranch = WormholeGimmick.MaxPredictedTeleports + 1;
         [Header("참조 설정")]
         [Tooltip("조준 이벤트를 구독할 SlingshotController (비워 두면 Awake에서 자동 탐색)")]
         [SerializeField] private SlingshotController _slingshotController = null;
@@ -49,11 +52,15 @@ namespace StarForger.Gameplay
 
         private AsteroidSpawner _asteroidSpawner;
         private LineRenderer[] _lineRenderers;
+        private LineRenderer[,] _branchSegmentLines;
         private Vector3[][] _trajectoryBuffers;
+        private Vector3[] _segmentScratchBuffer;
         private bool[] _lineShowingSwingBy;
         private GradientColorKey[] _baseColorKeys;
         private Gradient _normalFadeGradient;
         private Gradient _swingByFadeGradient;
+        private Gradient _normalSolidGradient;
+        private Gradient _swingBySolidGradient;
 
         private void Awake()
         {
@@ -122,6 +129,7 @@ namespace StarForger.Gameplay
         {
             int maxLines = UpgradeManager.MaxSupportedMultiShot;
             _lineRenderers = new LineRenderer[maxLines];
+            _branchSegmentLines = new LineRenderer[maxLines, MaxSegmentsPerBranch];
             _trajectoryBuffers = new Vector3[maxLines][];
             _lineShowingSwingBy = new bool[maxLines];
 
@@ -134,39 +142,48 @@ namespace StarForger.Gameplay
             RebuildPreviewGradients();
 
             int pointCapacity = _stepCount + 1;
+            _segmentScratchBuffer = new Vector3[pointCapacity];
 
             for (int i = 0; i < maxLines; i++)
             {
                 _trajectoryBuffers[i] = new Vector3[pointCapacity];
                 _lineShowingSwingBy[i] = false;
 
-                LineRenderer line;
-                if (_linePrefab != null)
+                for (int s = 0; s < MaxSegmentsPerBranch; s++)
                 {
-                    line = Instantiate(_linePrefab, transform);
-                    line.name = $"TrajectoryLine_{i}";
-                    line.useWorldSpace = true;
-                }
-                else if (i == 0)
-                {
-                    line = templateLine;
-                }
-                else
-                {
-                    GameObject child = new GameObject($"TrajectoryLine_{i}");
-                    child.transform.SetParent(transform, false);
-                    line = child.AddComponent<LineRenderer>();
-                    CopyLineRendererSettings(templateLine, line);
-                }
+                    LineRenderer line;
+                    if (_linePrefab != null)
+                    {
+                        line = Instantiate(_linePrefab, transform);
+                        line.name = s == 0 ? $"TrajectoryLine_{i}" : $"TrajectoryLine_{i}_Seg{s}";
+                        line.useWorldSpace = true;
+                    }
+                    else if (i == 0 && s == 0)
+                    {
+                        line = templateLine;
+                    }
+                    else
+                    {
+                        GameObject child = new GameObject(s == 0 ? $"TrajectoryLine_{i}" : $"TrajectoryLine_{i}_Seg{s}");
+                        child.transform.SetParent(transform, false);
+                        line = child.AddComponent<LineRenderer>();
+                        CopyLineRendererSettings(templateLine, line);
+                    }
 
-                if (_normalFadeGradient != null)
-                {
-                    line.colorGradient = _normalFadeGradient;
-                }
+                    if (_normalFadeGradient != null)
+                    {
+                        line.colorGradient = _normalFadeGradient;
+                    }
 
-                line.positionCount = pointCapacity;
-                line.enabled = false;
-                _lineRenderers[i] = line;
+                    line.positionCount = pointCapacity;
+                    line.enabled = false;
+                    _branchSegmentLines[i, s] = line;
+
+                    if (s == 0)
+                    {
+                        _lineRenderers[i] = line;
+                    }
+                }
             }
         }
 
@@ -199,15 +216,17 @@ namespace StarForger.Gameplay
                 new GradientColorKey(_swingByPreviewColor, 1f)
             };
 
-            _normalFadeGradient = BuildGradient(baseKeys);
-            _swingByFadeGradient = BuildGradient(swingByKeys);
+            _normalFadeGradient = BuildGradient(baseKeys, applyFade: _applyFadeGradient);
+            _swingByFadeGradient = BuildGradient(swingByKeys, applyFade: _applyFadeGradient);
+            _normalSolidGradient = BuildGradient(baseKeys, applyFade: false);
+            _swingBySolidGradient = BuildGradient(swingByKeys, applyFade: false);
         }
 
-        private Gradient BuildGradient(GradientColorKey[] colorKeys)
+        private Gradient BuildGradient(GradientColorKey[] colorKeys, bool applyFade)
         {
             Gradient gradient = new Gradient();
 
-            if (!_applyFadeGradient)
+            if (!applyFade)
             {
                 gradient.SetKeys(
                     colorKeys,
@@ -282,7 +301,6 @@ namespace StarForger.Gameplay
                 float angleOffset = (i - halfSpan) * spreadAngleStep;
                 Vector2 branchVelocity = GravitySimulator.RotateVector2(launchVelocity, angleOffset);
                 Vector3[] buffer = _trajectoryBuffers[i];
-                LineRenderer line = _lineRenderers[i];
 
                 TrajectorySimulationResult simResult = GravitySimulator.SimulateTrajectoryClipped(
                     launchOrigin,
@@ -294,38 +312,119 @@ namespace StarForger.Gameplay
 
                 if (simResult.PointCount <= 1)
                 {
-                    if (line.enabled)
-                    {
-                        line.enabled = false;
-                    }
+                    DisableBranchSegments(i);
                     continue;
                 }
 
-                // 스윙바이 예고 컬러링 (상태 변화 시에만 사전 생성 Gradient 교체 — Zero-GC)
-                if (_lineShowingSwingBy[i] != simResult.TriggeredSwingBy)
-                {
-                    _lineShowingSwingBy[i] = simResult.TriggeredSwingBy;
-                    line.colorGradient = simResult.TriggeredSwingBy ? _swingByFadeGradient : _normalFadeGradient;
-                }
+                int segCount = Mathf.Clamp(simResult.SegmentCount, 1, MaxSegmentsPerBranch);
+                bool isSwingBy = simResult.TriggeredSwingBy;
+                _lineShowingSwingBy[i] = isSwingBy;
 
-                if (line.positionCount != simResult.PointCount)
+                if (segCount == 1)
                 {
-                    line.positionCount = simResult.PointCount;
-                }
+                    LineRenderer mainLine = _branchSegmentLines[i, 0];
+                    if (mainLine != null)
+                    {
+                        mainLine.colorGradient = isSwingBy ? _swingByFadeGradient : _normalFadeGradient;
+                        if (mainLine.positionCount != simResult.PointCount)
+                        {
+                            mainLine.positionCount = simResult.PointCount;
+                        }
 
-                line.SetPositions(buffer);
-                if (!line.enabled)
+                        mainLine.SetPositions(buffer);
+                        if (!mainLine.enabled)
+                        {
+                            mainLine.enabled = true;
+                        }
+                    }
+
+                    for (int s = 1; s < MaxSegmentsPerBranch; s++)
+                    {
+                        LineRenderer extra = _branchSegmentLines[i, s];
+                        if (extra != null && extra.enabled)
+                        {
+                            extra.enabled = false;
+                        }
+                    }
+                }
+                else
                 {
-                    line.enabled = true;
+                    // 웜홀 텔레포트 발생 시 포털 입구·출구 세그먼트를 별도 LineRenderer로 분리해 화면 횡단 직선 차단
+                    for (int s = 0; s < MaxSegmentsPerBranch; s++)
+                    {
+                        LineRenderer segLine = _branchSegmentLines[i, s];
+                        if (segLine == null)
+                        {
+                            continue;
+                        }
+
+                        if (s >= segCount)
+                        {
+                            if (segLine.enabled)
+                            {
+                                segLine.enabled = false;
+                            }
+                            continue;
+                        }
+
+                        int sliceStart = s == 0 ? 0 : (s == 1 ? simResult.SegmentBreak0 : simResult.SegmentBreak1);
+                        int sliceEnd = s == segCount - 1
+                            ? simResult.PointCount
+                            : (s == 0 ? simResult.SegmentBreak0 : simResult.SegmentBreak1);
+                        int sliceCount = sliceEnd - sliceStart;
+
+                        if (sliceCount <= 1 || sliceStart < 0 || sliceEnd > simResult.PointCount)
+                        {
+                            if (segLine.enabled)
+                            {
+                                segLine.enabled = false;
+                            }
+                            continue;
+                        }
+
+                        for (int k = 0; k < sliceCount; k++)
+                        {
+                            _segmentScratchBuffer[k] = buffer[sliceStart + k];
+                        }
+
+                        bool isLastSegment = s == segCount - 1;
+                        segLine.colorGradient = isLastSegment
+                            ? (isSwingBy ? _swingByFadeGradient : _normalFadeGradient)
+                            : (isSwingBy ? _swingBySolidGradient : _normalSolidGradient);
+
+                        if (segLine.positionCount != sliceCount)
+                        {
+                            segLine.positionCount = sliceCount;
+                        }
+
+                        segLine.SetPositions(_segmentScratchBuffer);
+                        if (!segLine.enabled)
+                        {
+                            segLine.enabled = true;
+                        }
+                    }
                 }
             }
 
             for (int i = projectileCount; i < _lineRenderers.Length; i++)
             {
-                LineRenderer unusedLine = _lineRenderers[i];
-                if (unusedLine != null && unusedLine.enabled)
+                DisableBranchSegments(i);
+            }
+        }
+
+        private void DisableBranchSegments(int branchIndex)
+        {
+            if (_branchSegmentLines == null)
+            {
+                return;
+            }
+
+            for (int s = 0; s < MaxSegmentsPerBranch; s++)
+            {
+                LineRenderer segLine = _branchSegmentLines[branchIndex, s];
+                if (segLine != null && segLine.enabled)
                 {
-                    unusedLine.enabled = false;
+                    segLine.enabled = false;
                 }
             }
         }
@@ -349,18 +448,14 @@ namespace StarForger.Gameplay
 
             for (int i = 0; i < _lineRenderers.Length; i++)
             {
-                LineRenderer line = _lineRenderers[i];
-                if (line != null && line.enabled)
-                {
-                    line.enabled = false;
-                }
+                DisableBranchSegments(i);
 
                 if (_lineShowingSwingBy != null && i < _lineShowingSwingBy.Length && _lineShowingSwingBy[i])
                 {
                     _lineShowingSwingBy[i] = false;
-                    if (line != null && _normalFadeGradient != null)
+                    if (_lineRenderers[i] != null && _normalFadeGradient != null)
                     {
-                        line.colorGradient = _normalFadeGradient;
+                        _lineRenderers[i].colorGradient = _normalFadeGradient;
                     }
                 }
             }
@@ -398,6 +493,11 @@ namespace StarForger.Gameplay
             if (Application.isPlaying && _trajectoryBuffers != null)
             {
                 int targetLength = _stepCount + 1;
+                if (_segmentScratchBuffer == null || _segmentScratchBuffer.Length != targetLength)
+                {
+                    _segmentScratchBuffer = new Vector3[targetLength];
+                }
+
                 for (int i = 0; i < _trajectoryBuffers.Length; i++)
                 {
                     if (_trajectoryBuffers[i] == null || _trajectoryBuffers[i].Length != targetLength)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarForger.Core;
+using StarForger.Data;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -175,6 +176,7 @@ namespace StarForger.Gameplay
             }
 
             AsteroidProjectile projectile = _pool.Get();
+            ApplyEquippedSkin(projectile);
             projectile.Launch(launchPosition, launchVelocity, massScore);
             return projectile;
         }
@@ -219,6 +221,7 @@ namespace StarForger.Gameplay
 
                     if (projectile != null)
                     {
+                        ApplyEquippedSkin(projectile);
                         projectile.Launch(launchPosition, velocity, massScore);
                         launchedCount++;
                     }
@@ -273,6 +276,23 @@ namespace StarForger.Gameplay
             finally
             {
                 _isClearingAll = false;
+            }
+        }
+
+        private void ApplyEquippedSkin(AsteroidProjectile projectile)
+        {
+            if (projectile == null)
+            {
+                return;
+            }
+
+            AsteroidSkinPreset skin = _upgradeManager != null
+                ? _upgradeManager.EquippedSkinPreset
+                : AsteroidSkinCatalog.DefaultPreset;
+
+            if (skin != null)
+            {
+                projectile.ApplyVisualSkin(skin.CoreColor, skin.TrailGradient, skin.PulseSpeed, skin.PulseAmount);
             }
         }
 

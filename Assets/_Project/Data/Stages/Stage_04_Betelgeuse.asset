@@ -35,6 +35,9 @@ MonoBehaviour:
   starInfluenceRadius: 10.7
   launchOriginMode: 1
   launchArcHalfAngle: 24
+  launchOrbitSpeedDeg: 0
+  launchOrbitEccentricity: 0
+  launchOrbitTiltDeg: 0
   planets:
   - orbitRadius: 2.34
     angularSpeed: -77

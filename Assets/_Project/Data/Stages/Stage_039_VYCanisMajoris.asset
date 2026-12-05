@@ -34,8 +34,11 @@ MonoBehaviour:
   startingAmmo: 10
   starGravityStrength: 100
   starInfluenceRadius: 12.2
-  launchOriginMode: 1
-  launchArcHalfAngle: 35
+  launchOriginMode: 4
+  launchArcHalfAngle: 0
+  launchOrbitSpeedDeg: -16.5
+  launchOrbitEccentricity: 0.25
+  launchOrbitTiltDeg: 30
   planets:
   - orbitRadius: 1.74
     angularSpeed: 107

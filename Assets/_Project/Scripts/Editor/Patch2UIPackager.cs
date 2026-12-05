@@ -1265,7 +1265,7 @@ namespace StarForger.Editor
             scrollRect.scrollSensitivity = 25f;
             EditorUtility.SetDirty(scrollRect);
 
-            // 4. 챕터 항목 복제용 템플릿 버튼 (초기 비활성, LabelText + ProgressText 포함)
+            // 4. 챕터 항목 복제용 템플릿 버튼 (초기 비활성, LabelText + ProgressText 184px 비잘림 확보)
             RectTransform itemRect = FindOrCreateUIObject(contentRect, "ChapterDropdownItemTemplate");
             Undo.RecordObject(itemRect, "Configure ChapterDropdownItemTemplate Rect");
             itemRect.anchorMin = new Vector2(0f, 1f);
@@ -1299,25 +1299,26 @@ namespace StarForger.Editor
                 Color.white,
                 TextAlignmentOptions.Left,
                 TextWrappingModes.NoWrap);
-            SetStretchRect(labelText.rectTransform, new Vector2(18f, 6f), new Vector2(-120f, -6f));
+            SetStretchRect(labelText.rectTransform, new Vector2(18f, 6f), new Vector2(-208f, -6f));
 
             TMP_Text progressText = CreateOrUpdateText(
                 itemRect,
                 "ProgressText",
-                "0/10",
+                "10/10 ★",
                 fontAsset,
                 20f,
-                15f,
+                14f,
                 22f,
                 FontStyles.Bold,
                 new Color(0.74f, 0.86f, 0.98f, 0.92f),
                 TextAlignmentOptions.Right,
                 TextWrappingModes.NoWrap);
+            progressText.overflowMode = TextOverflowModes.Overflow;
             Undo.RecordObject(progressText.rectTransform, "Configure Dropdown ProgressText Rect");
             progressText.rectTransform.anchorMin = new Vector2(1f, 0f);
             progressText.rectTransform.anchorMax = new Vector2(1f, 1f);
             progressText.rectTransform.pivot = new Vector2(1f, 0.5f);
-            progressText.rectTransform.offsetMin = new Vector2(-114f, 6f);
+            progressText.rectTransform.offsetMin = new Vector2(-200f, 6f);
             progressText.rectTransform.offsetMax = new Vector2(-16f, -6f);
             progressText.rectTransform.localScale = Vector3.one;
 
@@ -1395,36 +1396,41 @@ namespace StarForger.Editor
             bossBadgeRect.gameObject.SetActive(false);
             extras.BossBadge = bossBadgeRect.gameObject;
 
-            // 우측 메타데이터 7행 (좌측 224px ~ 우측 -24px, y = -16 ~ -212px -> 중단 설명(-220px)과 완전 분리)
-            const float metaLeft = 224f;
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailStarNameText"), fontAsset, 16f, 40f, metaLeft, padX + 108f, 20f, 34f, FontStyles.Bold, new Color(0.97f, 0.98f, 1f, 1f));
+            // 우측 메타데이터 6행 (최소 발사 중복 줄 제거 → 여유로운 행간 & 설명 본문과 22px 분리)
+            const float metaLeft = 228f;
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailStarNameText"), fontAsset, 14f, 42f, metaLeft, padX + 108f, 22f, 36f, FontStyles.Bold, new Color(0.97f, 0.98f, 1f, 1f));
 
             TMP_Text chapterRegionText = CreateOrUpdateText(
                 detailTf,
                 "DetailChapterRegionText",
                 "태양계 이웃 · 센타우루스자리",
                 fontAsset,
-                20f,
-                14f,
                 22f,
+                15f,
+                23f,
                 FontStyles.Bold,
                 new Color(0.76f, 0.84f, 1f, 0.95f),
                 TextAlignmentOptions.Left,
                 TextWrappingModes.NoWrap);
-            SetTopStretchRect(chapterRegionText.rectTransform, 26f, 58f, metaLeft, padX);
+            SetTopStretchRect(chapterRegionText.rectTransform, 28f, 60f, metaLeft, padX);
             extras.ChapterRegionText = chapterRegionText;
 
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailTierText"), fontAsset, 86f, 24f, metaLeft, padX, 14f, 22f, FontStyles.Bold, new Color(0.56f, 0.86f, 1f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailCatalogIdText"), fontAsset, 112f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailSpectralTypeText"), fontAsset, 137f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailDistanceText"), fontAsset, 162f, 23f, metaLeft, padX, 13f, 20f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
-            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailBestRecordText"), fontAsset, 187f, 25f, metaLeft, padX, 14f, 22f, FontStyles.Bold, new Color(1f, 0.84f, 0.35f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailTierText"), fontAsset, 94f, 28f, metaLeft, padX, 15f, 23f, FontStyles.Bold, new Color(0.56f, 0.86f, 1f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailCatalogIdText"), fontAsset, 128f, 26f, metaLeft, padX, 14f, 21f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailSpectralTypeText"), fontAsset, 158f, 26f, metaLeft, padX, 14f, 21f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
+            ConfigureDetailRowText(FindComponentInChild<TMP_Text>(detailTf, "DetailDistanceText"), fontAsset, 188f, 26f, metaLeft, padX, 14f, 21f, FontStyles.Normal, new Color(0.84f, 0.88f, 0.95f, 1f));
 
-            // 중단 천문 설명/미해금 안내 영역 (상단 -220px ~ 하단 +114px -> 높이 116px, 하단 버튼과 16px 완전 분리)
+            TMP_Text legacyBestRecord = FindComponentInChild<TMP_Text>(detailTf, "DetailBestRecordText");
+            if (legacyBestRecord != null)
+            {
+                legacyBestRecord.gameObject.SetActive(false);
+            }
+
+            // 중단 천문 설명/미해금 안내 영역 (상단 -236px -> 마지막 메타 행(-214px)과 22px 여백 분리, 하단 버튼과 14px 분리)
             TMP_Text detailDescriptionText = FindComponentInChild<TMP_Text>(detailTf, "DetailDescriptionText");
             if (detailDescriptionText != null)
             {
-                SetStretchRect(detailDescriptionText.rectTransform, new Vector2(padX, 114f), new Vector2(-padX, -220f));
+                SetStretchRect(detailDescriptionText.rectTransform, new Vector2(padX, 112f), new Vector2(-padX, -236f));
                 Undo.RecordObject(detailDescriptionText, "Configure DetailDescriptionText");
                 detailDescriptionText.enableAutoSizing = true;
                 detailDescriptionText.fontSize = 22f;

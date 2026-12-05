@@ -16,8 +16,13 @@ namespace StarForger.Gameplay
     public class SlingshotController : MonoBehaviour
     {
         private const int RailSegmentCount = 32;
+        private const int FullOrbitRailSegmentCount = 72;
         private const int RingSegmentCount = 32;
         private const int BeaconSegmentCount = 24;
+        private const int SectorArcSegmentCount = 10;
+        private const int SectorGuidePointCount = SectorArcSegmentCount + 3;
+        private const float MinKeplerSpeedFactor = 0.80f;
+        private const float MaxKeplerSpeedFactor = 1.25f;
         private const float DefaultMinShiftDeltaRatio = 0.75f;
         private const int MaxRandomShiftSampleAttempts = 10;
 
@@ -96,6 +101,37 @@ namespace StarForger.Gameplay
         [Tooltip("PendulumOrbit 모드에서 플레이어가 조준 드래그 중일 때의 이동 속도 배율 (기본 1 = 조준 중에도 동일 속도로 실시간 왕복)")]
         [SerializeField, Range(0f, 1f)] private float _pendulumAimSpeedMultiplier = 1f;
 
+        [Tooltip("FullOrbit 모드에서 중심 별 주위를 360° 공전할 궤도 반지름 (0 이하면 기본 발사대-항성 간 거리 자동 사용)")]
+        [SerializeField, Min(0f)] private float _fullOrbitRadius = 0f;
+
+        [Tooltip("FullOrbit 모드 공전 각속도 (도/초, 멀미 방지를 위해 14 ~ 20°/초 권장)")]
+        [SerializeField, Range(8f, 35f)] private float _fullOrbitAngularSpeed = 16f;
+
+        [Tooltip("FullOrbit / EllipticalOrbit 모드에서 표시할 360° 닫힌 궤도 레일의 은은한 투명도 (기본 0.12)")]
+        [SerializeField, Range(0.02f, 0.5f)] private float _fullOrbitRailAlpha = 0.12f;
+
+        [Header("좌·우 측면 발사각 제한 (중력 커브 슈팅 정체성)")]
+        [Tooltip("체크 시 항성 정면 직사를 차단하고 좌·우 허용 측면 섹터로 발사 방향을 클램핑합니다.")]
+        [SerializeField] private bool _restrictDirectStarLaunch = true;
+
+        [Tooltip("항성 정면 방향(0°) 기준 좌·우 금지 반각 (도 단위, 기본 32° — 이 안쪽은 정면 직사 불가)")]
+        [SerializeField, Range(0f, 75f)] private float _minAngleFromStarDirDeg = 32f;
+
+        [Tooltip("항성 정면 방향(0°) 기준 좌·우 최대 허용 각도 (도 단위, 기본 105° — 수평축 기준 -15° ~ +58° 섹터 형성)")]
+        [SerializeField, Range(45f, 150f)] private float _maxAngleFromStarDirDeg = 105f;
+
+        [Tooltip("금지 구역 중앙(0°) 근처에서 좌/우 경계 떨림을 방지하는 히스테리시스 여유 각도 (도 단위, 기본 3°)")]
+        [SerializeField, Range(0f, 12f)] private float _angleClampHysteresisDeg = 3f;
+
+        [Tooltip("조준 중 발사 원점에 표시할 좌·우 허용 섹터 가이드 반지름 길이 (월드 단위)")]
+        [SerializeField, Min(0.4f)] private float _sectorGuideLength = 1.45f;
+
+        [Tooltip("평상시 좌·우 허용 섹터 가이드 색상 (은은한 반투명 시안)")]
+        [SerializeField] private Color _sectorGuideNormalColor = new Color(0.45f, 0.90f, 1.00f, 0.34f);
+
+        [Tooltip("금지된 중앙 구역으로 당겨 클램핑이 작동 중일 때 해당 측 경계 가이드 강조 색상 (주황-앰버)")]
+        [SerializeField] private Color _sectorGuideClampedColor = new Color(1.00f, 0.62f, 0.18f, 0.88f);
+
         [Tooltip("동적 발사대 모드에서 화면 하단에 표시할 은은한 발사 궤도 레일 색상 (alpha ≈ 0.15)")]
         [SerializeField] private Color _launchRailColor = new Color(0.75f, 0.92f, 1f, 0.15f);
 
@@ -120,15 +156,30 @@ namespace StarForger.Gameplay
 
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
         private readonly Vector3[] _railPoints = new Vector3[RailSegmentCount + 1];
+        private readonly Vector3[] _fullOrbitRailPoints = new Vector3[FullOrbitRailSegmentCount];
         private readonly Vector3[] _unitRingPoints = new Vector3[RingSegmentCount];
         private readonly Vector3[] _unitBeaconPoints = new Vector3[BeaconSegmentCount];
         private readonly Vector3[] _tensionRingPoints = new Vector3[RingSegmentCount];
         private readonly Vector3[] _arrivalPingPoints = new Vector3[RingSegmentCount];
         private readonly Vector3[] _beaconPoints = new Vector3[BeaconSegmentCount];
+        private readonly Vector3[] _leftSectorPoints = new Vector3[SectorGuidePointCount];
+        private readonly Vector3[] _rightSectorPoints = new Vector3[SectorGuidePointCount];
 
         private Transform _cachedTransform;
         private Transform _cameraTransform;
         private Transform _arcCenterTransform;
+        private bool _useFixedOrbitCenterPosition;
+        private Vector2 _fixedOrbitCenterPosition;
+        private int _fullOrbitDirectionSign = 1;
+        private float _activeFullOrbitSpeedDeg = 16f;
+        private float _activeOrbitEccentricity;
+        private float _activeOrbitTiltDeg;
+        private float _activeEllipseSemiMajor = 6.8f;
+        private float _activeEllipseSemiMinor = 6.8f;
+        private float _activeEllipseFocusShift;
+        private int _lastAllowedSideSign = 1;
+        private bool _isLaunchAngleClamped;
+        private int _clampedSideSign;
         private Transform _activeReloadVisual;
         private SpriteRenderer _reloadSpriteRenderer;
         private Vector3 _reloadBaseScale = Vector3.one;
@@ -141,6 +192,8 @@ namespace StarForger.Gameplay
         private LineRenderer _destinationBeaconLine;
         private LineRenderer _arrivalPingLine;
         private LineRenderer _tensionRingLine;
+        private LineRenderer _leftSectorGuideLine;
+        private LineRenderer _rightSectorGuideLine;
         private TrailRenderer _launchMoveTrail;
         private bool _visualHelpersInitialized;
 
@@ -233,6 +286,20 @@ namespace StarForger.Gameplay
 
         /// <summary>현재 활성화된 동적 발사대 모드</summary>
         public LaunchOriginMode CurrentLaunchOriginMode => _launchOriginMode;
+
+        /// <summary>현재 발사대의 공전 각도 (도 단위, 0° = 항성 하단 중앙, 반시계 방향 증가)</summary>
+        public float CurrentLaunchAngle => _currentLaunchAngle;
+
+        /// <summary>현재 발사대 공전 기준 중심 2D 월드 좌표 (항성 또는 쌍성계 무게중심)</summary>
+        public Vector2 OrbitCenterPosition => ResolveOrbitCenter2D();
+
+        /// <summary>현재 발사대에 적용 중인 공전 반지름 (월드 단위)</summary>
+        public float EffectiveOrbitRadius => ((_launchOriginMode == LaunchOriginMode.FullOrbit || _launchOriginMode == LaunchOriginMode.EllipticalOrbit) && _fullOrbitRadius > 0.1f)
+            ? _fullOrbitRadius
+            : _launchArcRadius;
+
+        /// <summary>현재 조준 방향이 좌·우 측면 발사각 제한에 의해 경계각으로 클램핑 중인지 여부</summary>
+        public bool IsLaunchAngleClamped => _isLaunchAngleClamped;
 
         /// <summary>슬링샷 입력 허용 여부 (비활성화 시 진행 중인 조준은 자동 취소됨)</summary>
         public bool InputEnabled
@@ -383,10 +450,13 @@ namespace StarForger.Gameplay
 
         /// <summary>
         /// [단일 진실 공급원] 드래그 당김 벡터를 최종 발사 속도(Vector2)와 정규화 파워(0~1)로 변환합니다.
-        /// TrajectoryPredictor와 실제 발사체가 완전히 동일한 결과를 공유합니다.
+        /// 좌·우 측면 발사각 제한(중앙 직사 금지 클램핑)을 단일 처리해 TrajectoryPredictor와 실제 발사체가 100% 동일한 결과를 공유합니다.
         /// </summary>
         public Vector2 CalculateLaunchVelocity(Vector2 pullVector, out float normalizedPower)
         {
+            _isLaunchAngleClamped = false;
+            _clampedSideSign = 0;
+
             float dragDistance = pullVector.magnitude;
             if (dragDistance < _minDragDistance)
             {
@@ -401,7 +471,67 @@ namespace StarForger.Gameplay
             float curvedT = Mathf.Pow(normalizedPower, _dragPowerExponent);
             float launchSpeed = Mathf.Lerp(_minLaunchSpeed, MaxLaunchSpeed, curvedT);
             Vector2 launchDirection = pullVector / dragDistance;
+
+            if (_restrictDirectStarLaunch && _minAngleFromStarDirDeg > 0.1f)
+            {
+                launchDirection = ClampLaunchDirectionToSideSectors(launchDirection);
+            }
+
             return launchDirection * launchSpeed;
+        }
+
+        private Vector2 ClampLaunchDirectionToSideSectors(Vector2 rawDirection)
+        {
+            Vector2 toStar = ResolveOrbitCenter2D() - LaunchPosition;
+            if (toStar.sqrMagnitude <= 1e-6f)
+            {
+                return rawDirection;
+            }
+
+            Vector2 toStarDir = toStar.normalized;
+            float signedAngle = Vector2.SignedAngle(toStarDir, rawDirection);
+
+            // 금지 구역 중앙(±_angleClampHysteresisDeg)에서 좌/우 방향이 튀지 않도록 직전 방향 유지
+            if (signedAngle > _angleClampHysteresisDeg)
+            {
+                _lastAllowedSideSign = 1;
+            }
+            else if (signedAngle < -_angleClampHysteresisDeg)
+            {
+                _lastAllowedSideSign = -1;
+            }
+
+            float minDeg = Mathf.Clamp(_minAngleFromStarDirDeg, 0f, 80f);
+            float maxDeg = Mathf.Clamp(_maxAngleFromStarDirDeg, minDeg + 5f, 165f);
+            float absAngle = Mathf.Abs(signedAngle);
+
+            if (absAngle < minDeg)
+            {
+                _isLaunchAngleClamped = true;
+                _clampedSideSign = _lastAllowedSideSign;
+                return RotateUnitVector2(toStarDir, _lastAllowedSideSign * minDeg);
+            }
+
+            if (absAngle > maxDeg)
+            {
+                int side = signedAngle >= 0f ? 1 : -1;
+                _lastAllowedSideSign = side;
+                _isLaunchAngleClamped = true;
+                _clampedSideSign = side;
+                return RotateUnitVector2(toStarDir, side * maxDeg);
+            }
+
+            return rawDirection;
+        }
+
+        private static Vector2 RotateUnitVector2(Vector2 dir, float angleDegrees)
+        {
+            float rad = angleDegrees * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad);
+            float sin = Mathf.Sin(rad);
+            return new Vector2(
+                (dir.x * cos) - (dir.y * sin),
+                (dir.x * sin) + (dir.y * cos));
         }
 
         /// <summary>
@@ -423,19 +553,76 @@ namespace StarForger.Gameplay
         /// </summary>
         public void ConfigureLaunchOrigin(LaunchOriginMode mode, float arcHalfAngle, Transform arcCenter = null)
         {
+            ConfigureLaunchOrigin(
+                mode,
+                arcHalfAngle,
+                arcCenter,
+                useFixedCenterPos: false,
+                fixedCenterPos: Vector2.zero,
+                orbitDirectionSign: 1,
+                customFullOrbitSpeedDeg: 0f,
+                orbitEccentricity: 0f,
+                orbitTiltDeg: 0f);
+        }
+
+        /// <summary>
+        /// 스테이지 설정에 맞춰 동적 발사대 모드(FullOrbit / EllipticalOrbit 포함), 고정 무게중심(쌍성계 대응), 공전 방향·속도·타원 이심률·기울기를 초기화합니다.
+        /// </summary>
+        public void ConfigureLaunchOrigin(
+            LaunchOriginMode mode,
+            float arcHalfAngle,
+            Transform arcCenter,
+            bool useFixedCenterPos,
+            Vector2 fixedCenterPos,
+            int orbitDirectionSign = 1,
+            float customFullOrbitSpeedDeg = 0f,
+            float orbitEccentricity = 0f,
+            float orbitTiltDeg = 0f)
+        {
             CacheLaunchAndReloadVisuals();
             EnsureVisualHelpersInitialized();
 
             _launchOriginMode = mode;
             _activeArcHalfAngle = Mathf.Clamp(arcHalfAngle > 0f ? arcHalfAngle : _launchArcHalfAngle, 0f, 65f);
             _arcCenterTransform = arcCenter;
+            _useFixedOrbitCenterPosition = useFixedCenterPos;
+            _fixedOrbitCenterPosition = fixedCenterPos;
+            _fullOrbitDirectionSign = orbitDirectionSign >= 0 ? 1 : -1;
+            _activeFullOrbitSpeedDeg = customFullOrbitSpeedDeg > 0.1f
+                ? Mathf.Clamp(customFullOrbitSpeedDeg, 8f, 30f)
+                : _fullOrbitAngularSpeed;
 
-            if (_arcCenterTransform != null && _hasCachedBaseLaunchPosition)
+            if (_hasCachedBaseLaunchPosition)
             {
-                Vector2 centerPos = _arcCenterTransform.position;
+                Vector2 centerPos = ResolveOrbitCenter2D();
                 Vector2 basePos = _baseLaunchWorldPosition;
                 float computedRadius = Vector2.Distance(centerPos, basePos);
-                _launchArcRadius = Mathf.Max(2f, computedRadius);
+                if (computedRadius > 1.5f)
+                {
+                    _launchArcRadius = computedRadius;
+                }
+            }
+
+            // EllipticalOrbit 타원 반장축(a), 반단축(b = a * sqrt(1 - e^2)), 초점 오프셋 계산
+            float baseRadius = EffectiveOrbitRadius;
+            if (mode == LaunchOriginMode.EllipticalOrbit)
+            {
+                _activeOrbitEccentricity = Mathf.Clamp(orbitEccentricity > 0.01f ? orbitEccentricity : 0.32f, 0.15f, 0.45f);
+                _activeOrbitTiltDeg = Mathf.Repeat(orbitTiltDeg, 180f);
+
+                float sqrtOneMinusE2 = Mathf.Sqrt(Mathf.Max(0.25f, 1f - (_activeOrbitEccentricity * _activeOrbitEccentricity)));
+                _activeEllipseSemiMajor = Mathf.Min(baseRadius / sqrtOneMinusE2, 7.55f);
+                _activeEllipseSemiMinor = _activeEllipseSemiMajor * sqrtOneMinusE2;
+                // 근일점이 최외곽 행성(<=4.46)과 겹치지 않고 원일점이 항성 중력 반경(>=10.5) 안쪽에 머물도록 초점 오프셋 보정
+                _activeEllipseFocusShift = _activeEllipseSemiMajor * _activeOrbitEccentricity * 0.54f;
+            }
+            else
+            {
+                _activeOrbitEccentricity = 0f;
+                _activeOrbitTiltDeg = 0f;
+                _activeEllipseSemiMajor = baseRadius;
+                _activeEllipseSemiMinor = baseRadius;
+                _activeEllipseFocusShift = 0f;
             }
 
             _currentLaunchAngle = 0f;
@@ -531,6 +718,8 @@ namespace StarForger.Gameplay
             _destinationBeaconLine = CreateHelperLine("LaunchDestinationBeacon", _cachedTransform, mat, sortingOrder: 1, loop: true);
             _arrivalPingLine = CreateHelperLine("LaunchArrivalPing", _cachedTransform, mat, sortingOrder: 2, loop: true);
             _tensionRingLine = CreateHelperLine("LaunchTensionRing", _cachedTransform, mat, sortingOrder: 3, loop: true);
+            _leftSectorGuideLine = CreateHelperLine("LaunchSectorGuide_Left", _cachedTransform, mat, sortingOrder: 2, loop: false);
+            _rightSectorGuideLine = CreateHelperLine("LaunchSectorGuide_Right", _cachedTransform, mat, sortingOrder: 2, loop: false);
 
             if (_launchOrigin != null)
             {
@@ -625,6 +814,29 @@ namespace StarForger.Gameplay
                 return;
             }
 
+            if (_launchOriginMode == LaunchOriginMode.FullOrbit || _launchOriginMode == LaunchOriginMode.EllipticalOrbit)
+            {
+                float railZ = _baseLaunchWorldPosition.z + 0.08f;
+                float angleStep = 360f / FullOrbitRailSegmentCount;
+                for (int i = 0; i < FullOrbitRailSegmentCount; i++)
+                {
+                    Vector3 orbitPos = CalculateLaunchWorldPosition(i * angleStep);
+                    _fullOrbitRailPoints[i] = new Vector3(orbitPos.x, orbitPos.y, railZ);
+                }
+
+                Color fullOrbitColor = _launchRailColor;
+                fullOrbitColor.a = _fullOrbitRailAlpha;
+
+                _launchRailLine.loop = true;
+                _launchRailLine.positionCount = FullOrbitRailSegmentCount;
+                _launchRailLine.SetPositions(_fullOrbitRailPoints);
+                _launchRailLine.widthMultiplier = _launchRailWidth;
+                _launchRailLine.startColor = fullOrbitColor;
+                _launchRailLine.endColor = fullOrbitColor;
+                _launchRailLine.enabled = true;
+                return;
+            }
+
             bool showRail = _launchOriginMode != LaunchOriginMode.FixedCenter && _activeArcHalfAngle > 0.01f;
             if (!showRail)
             {
@@ -634,15 +846,16 @@ namespace StarForger.Gameplay
 
             float startAngle = -_activeArcHalfAngle;
             float angleSpan = _activeArcHalfAngle * 2f;
-            float railZ = _baseLaunchWorldPosition.z + 0.08f;
+            float partialRailZ = _baseLaunchWorldPosition.z + 0.08f;
 
             for (int i = 0; i <= RailSegmentCount; i++)
             {
                 float t = (float)i / RailSegmentCount;
                 Vector3 arcPos = CalculateLaunchWorldPosition(startAngle + (angleSpan * t));
-                _railPoints[i] = new Vector3(arcPos.x, arcPos.y, railZ);
+                _railPoints[i] = new Vector3(arcPos.x, arcPos.y, partialRailZ);
             }
 
+            _launchRailLine.loop = false;
             _launchRailLine.positionCount = RailSegmentCount + 1;
             _launchRailLine.SetPositions(_railPoints);
             _launchRailLine.widthMultiplier = _launchRailWidth;
@@ -737,7 +950,10 @@ namespace StarForger.Gameplay
 
         private void UpdateDynamicLaunchOrigin()
         {
-            if (_launchOrigin == null || _launchOriginMode == LaunchOriginMode.FixedCenter || _activeArcHalfAngle <= 0.01f)
+            bool isClosedOrbit = _launchOriginMode == LaunchOriginMode.FullOrbit || _launchOriginMode == LaunchOriginMode.EllipticalOrbit;
+            if (_launchOrigin == null
+                || _launchOriginMode == LaunchOriginMode.FixedCenter
+                || (!isClosedOrbit && _activeArcHalfAngle <= 0.01f))
             {
                 SetMoveTrailEmitting(false, clearExisting: false);
                 return;
@@ -746,6 +962,27 @@ namespace StarForger.Gameplay
             float dt = Time.deltaTime;
             if (dt <= 0f)
             {
+                return;
+            }
+
+            if (_launchOriginMode == LaunchOriginMode.FullOrbit)
+            {
+                // 조준 중에도 멈추지 않고 우아한 속도로 360° 원형 공전 유지
+                SetMoveTrailEmitting(true, clearExisting: false);
+                _currentLaunchAngle = Mathf.Repeat(_currentLaunchAngle + (_fullOrbitDirectionSign * _activeFullOrbitSpeedDeg * dt), 360f);
+                ApplyLaunchOriginAngle(_currentLaunchAngle);
+                return;
+            }
+
+            if (_launchOriginMode == LaunchOriginMode.EllipticalOrbit)
+            {
+                // 타원 궤도 케플러식 속도 변조: 근일점(최대 1.25x) 소폭 가속, 원일점(최소 0.80x) 소폭 감속 (조준 중 연속 공전)
+                SetMoveTrailEmitting(true, clearExisting: false);
+                Vector2 center = ResolveOrbitCenter2D();
+                float currentDist = Vector2.Distance(LaunchPosition, center);
+                float keplerFactor = Mathf.Clamp(_activeEllipseSemiMajor / Mathf.Max(1f, currentDist), MinKeplerSpeedFactor, MaxKeplerSpeedFactor);
+                _currentLaunchAngle = Mathf.Repeat(_currentLaunchAngle + (_fullOrbitDirectionSign * _activeFullOrbitSpeedDeg * keplerFactor * dt), 360f);
+                ApplyLaunchOriginAngle(_currentLaunchAngle);
                 return;
             }
 
@@ -979,10 +1216,89 @@ namespace StarForger.Gameplay
         {
             HideDestinationBeacon();
             UpdateTensionRingVisual(false, 0f);
+            UpdateSectorGuideVisuals(false);
             _arrivalPingElapsed = -1f;
             if (_arrivalPingLine != null)
             {
                 _arrivalPingLine.enabled = false;
+            }
+        }
+
+        private void UpdateSectorGuideVisuals(bool isVisible)
+        {
+            if (_leftSectorGuideLine == null || _rightSectorGuideLine == null)
+            {
+                return;
+            }
+
+            bool shouldShow = isVisible && _restrictDirectStarLaunch && _minAngleFromStarDirDeg > 0.1f;
+            if (!shouldShow)
+            {
+                if (_leftSectorGuideLine.enabled) _leftSectorGuideLine.enabled = false;
+                if (_rightSectorGuideLine.enabled) _rightSectorGuideLine.enabled = false;
+                return;
+            }
+
+            Vector2 origin = LaunchPosition;
+            Vector2 toStar = ResolveOrbitCenter2D() - origin;
+            if (toStar.sqrMagnitude <= 1e-6f)
+            {
+                if (_leftSectorGuideLine.enabled) _leftSectorGuideLine.enabled = false;
+                if (_rightSectorGuideLine.enabled) _rightSectorGuideLine.enabled = false;
+                return;
+            }
+
+            Vector2 toStarDir = toStar.normalized;
+            float minDeg = Mathf.Clamp(_minAngleFromStarDirDeg, 0f, 80f);
+            float maxDeg = Mathf.Clamp(_maxAngleFromStarDirDeg, minDeg + 5f, 165f);
+            float z = _baseLaunchWorldPosition.z - 0.015f;
+
+            bool highlightLeft = _isLaunchAngleClamped && _clampedSideSign > 0;
+            bool highlightRight = _isLaunchAngleClamped && _clampedSideSign < 0;
+
+            RenderSingleSectorGuide(_leftSectorGuideLine, _leftSectorPoints, origin, toStarDir, minDeg, maxDeg, 1f, z, highlightLeft);
+            RenderSingleSectorGuide(_rightSectorGuideLine, _rightSectorPoints, origin, toStarDir, minDeg, maxDeg, -1f, z, highlightRight);
+        }
+
+        private void RenderSingleSectorGuide(
+            LineRenderer line,
+            Vector3[] buffer,
+            Vector2 origin,
+            Vector2 toStarDir,
+            float minDeg,
+            float maxDeg,
+            float sideSign,
+            float z,
+            bool isHighlighted)
+        {
+            Vector3 origin3 = new Vector3(origin.x, origin.y, z);
+            buffer[0] = origin3;
+
+            float span = maxDeg - minDeg;
+            for (int i = 0; i <= SectorArcSegmentCount; i++)
+            {
+                float t = (float)i / SectorArcSegmentCount;
+                float angleDeg = sideSign * (minDeg + (span * t));
+                Vector2 dir = RotateUnitVector2(toStarDir, angleDeg);
+                buffer[1 + i] = new Vector3(
+                    origin.x + (dir.x * _sectorGuideLength),
+                    origin.y + (dir.y * _sectorGuideLength),
+                    z);
+            }
+
+            buffer[SectorGuidePointCount - 1] = origin3;
+
+            Color guideColor = isHighlighted ? _sectorGuideClampedColor : _sectorGuideNormalColor;
+            float width = isHighlighted ? 0.036f : 0.022f;
+
+            line.positionCount = SectorGuidePointCount;
+            line.SetPositions(buffer);
+            line.widthMultiplier = width;
+            line.startColor = guideColor;
+            line.endColor = guideColor;
+            if (!line.enabled)
+            {
+                line.enabled = true;
             }
         }
 
@@ -1081,27 +1397,70 @@ namespace StarForger.Gameplay
             _launchOrigin.position = CalculateLaunchWorldPosition(angleDegrees);
         }
 
-        private Vector3 CalculateLaunchWorldPosition(float angleDegrees)
+        private Vector2 ResolveOrbitCenter2D()
         {
-            if (_arcCenterTransform != null && !Mathf.Approximately(angleDegrees, 0f))
+            if (_useFixedOrbitCenterPosition)
             {
-                Vector3 centerPos = _arcCenterTransform.position;
-                float rad = angleDegrees * Mathf.Deg2Rad;
-                float x = centerPos.x + (Mathf.Sin(rad) * _launchArcRadius);
-                float y = centerPos.y - (Mathf.Cos(rad) * _launchArcRadius);
-                return new Vector3(x, y, _baseLaunchWorldPosition.z);
+                return _fixedOrbitCenterPosition;
+            }
+
+            if (_arcCenterTransform != null)
+            {
+                Vector3 pos = _arcCenterTransform.position;
+                return new Vector2(pos.x, pos.y);
             }
 
             if (_hasCachedBaseLaunchPosition)
             {
-                if (Mathf.Approximately(angleDegrees, 0f))
+                return new Vector2(_baseLaunchWorldPosition.x, _baseLaunchWorldPosition.y + _launchArcRadius);
+            }
+
+            return new Vector2(0f, 1.6f);
+        }
+
+        private Vector3 CalculateLaunchWorldPosition(float angleDegrees)
+        {
+            if (_launchOriginMode == LaunchOriginMode.EllipticalOrbit)
+            {
+                Vector2 centerPos = ResolveOrbitCenter2D();
+                float rad = angleDegrees * Mathf.Deg2Rad;
+                float localX = _activeEllipseSemiMinor * Mathf.Sin(rad);
+                float localY = -(_activeEllipseSemiMajor * Mathf.Cos(rad)) + _activeEllipseFocusShift;
+
+                float tiltRad = _activeOrbitTiltDeg * Mathf.Deg2Rad;
+                float cosT = Mathf.Cos(tiltRad);
+                float sinT = Mathf.Sin(tiltRad);
+                float rotX = (localX * cosT) - (localY * sinT);
+                float rotY = (localX * sinT) + (localY * cosT);
+
+                return new Vector3(centerPos.x + rotX, centerPos.y + rotY, _baseLaunchWorldPosition.z);
+            }
+
+            float activeRadius = EffectiveOrbitRadius;
+            if (_useFixedOrbitCenterPosition || _arcCenterTransform != null)
+            {
+                Vector2 centerPos = ResolveOrbitCenter2D();
+                if (_launchOriginMode != LaunchOriginMode.FullOrbit && Mathf.Approximately(angleDegrees, 0f) && _hasCachedBaseLaunchPosition)
                 {
                     return _baseLaunchWorldPosition;
                 }
 
                 float rad = angleDegrees * Mathf.Deg2Rad;
-                float x = _baseLaunchWorldPosition.x + (Mathf.Sin(rad) * _launchArcRadius);
-                float y = (_baseLaunchWorldPosition.y + _launchArcRadius) - (Mathf.Cos(rad) * _launchArcRadius);
+                float x = centerPos.x + (Mathf.Sin(rad) * activeRadius);
+                float y = centerPos.y - (Mathf.Cos(rad) * activeRadius);
+                return new Vector3(x, y, _baseLaunchWorldPosition.z);
+            }
+
+            if (_hasCachedBaseLaunchPosition)
+            {
+                if (_launchOriginMode != LaunchOriginMode.FullOrbit && Mathf.Approximately(angleDegrees, 0f))
+                {
+                    return _baseLaunchWorldPosition;
+                }
+
+                float rad = angleDegrees * Mathf.Deg2Rad;
+                float x = _baseLaunchWorldPosition.x + (Mathf.Sin(rad) * activeRadius);
+                float y = (_baseLaunchWorldPosition.y + activeRadius) - (Mathf.Cos(rad) * activeRadius);
                 return new Vector3(x, y, _baseLaunchWorldPosition.z);
             }
 
@@ -1113,11 +1472,14 @@ namespace StarForger.Gameplay
             _isAiming = true;
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
+            _isLaunchAngleClamped = false;
+            _clampedSideSign = 0;
             _dragStartScreenPos = screenPosition;
             _currentPointerScreenPos = screenPosition;
             _currentLaunchVelocity = Vector2.zero;
             _currentNormalizedPower = 0f;
 
+            UpdateSectorGuideVisuals(true);
             OnAimStarted?.Invoke();
         }
 
@@ -1159,7 +1521,10 @@ namespace StarForger.Gameplay
                 }
             }
 
-            // PendulumOrbit 홀드 중에도 매 프레임 최신 LaunchOrigin.position 기준 궤적이 재계산되도록 이벤트 발행
+            // 좌·우 허용 발사 섹터 가이드 갱신 (금지 중앙 구역 진입 시 클램핑 강조)
+            UpdateSectorGuideVisuals(true);
+
+            // 동적 발사대(PendulumOrbit / FullOrbit / EllipticalOrbit) 홀드 중에도 매 프레임 최신 LaunchOrigin.position 기준 궤적 갱신
             OnAimUpdated?.Invoke(_currentLaunchVelocity);
         }
 
@@ -1167,9 +1532,22 @@ namespace StarForger.Gameplay
         {
             if (_mainCamera != null && _mainCamera.orthographic)
             {
+                if (_cameraTransform == null)
+                {
+                    _cameraTransform = _mainCamera.transform;
+                }
+
                 float screenHeight = Mathf.Max(1f, Screen.height);
                 float worldUnitsPerPixel = (2f * _mainCamera.orthographicSize) / screenHeight;
-                return (startScreenPos - currentScreenPos) * worldUnitsPerPixel;
+                float dx = (startScreenPos.x - currentScreenPos.x) * worldUnitsPerPixel;
+                float dy = (startScreenPos.y - currentScreenPos.y) * worldUnitsPerPixel;
+
+                // 카메라가 FullOrbit으로 360° 회전 중이어도 아래로 당기면 항상 화면 위쪽(항성 방향)으로 발사되도록 투영
+                Vector3 camRight = _cameraTransform.right;
+                Vector3 camUp = _cameraTransform.up;
+                return new Vector2(
+                    (camRight.x * dx) + (camUp.x * dy),
+                    (camRight.y * dx) + (camUp.y * dy));
             }
 
             return ScreenToWorld2D(startScreenPos) - ScreenToWorld2D(currentScreenPos);
@@ -1187,9 +1565,12 @@ namespace StarForger.Gameplay
             _isAiming = false;
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
+            _isLaunchAngleClamped = false;
+            _clampedSideSign = 0;
             _currentLaunchVelocity = Vector2.zero;
             _currentNormalizedPower = 0f;
             UpdateTensionRingVisual(false, 0f);
+            UpdateSectorGuideVisuals(false);
 
             // 발사 이벤트를 먼저 발행해 현재 발사대 좌표에서 운석을 생성한 뒤 쿨타임 및 부드러운 다음 각도 이동 시작
             OnLaunched?.Invoke(launchVelocity);
@@ -1212,9 +1593,12 @@ namespace StarForger.Gameplay
             _isAiming = false;
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
+            _isLaunchAngleClamped = false;
+            _clampedSideSign = 0;
             _currentLaunchVelocity = Vector2.zero;
             _currentNormalizedPower = 0f;
             UpdateTensionRingVisual(false, 0f);
+            UpdateSectorGuideVisuals(false);
 
             OnAimCancelled?.Invoke();
         }
@@ -1275,6 +1659,13 @@ namespace StarForger.Gameplay
             _minShiftAngleDelta = Mathf.Max(0f, _minShiftAngleDelta);
             _pendulumSpeed = Mathf.Max(0.1f, _pendulumSpeed);
             _pendulumAimSpeedMultiplier = Mathf.Clamp01(_pendulumAimSpeedMultiplier);
+            _fullOrbitRadius = Mathf.Max(0f, _fullOrbitRadius);
+            _fullOrbitAngularSpeed = Mathf.Clamp(_fullOrbitAngularSpeed, 8f, 35f);
+            _fullOrbitRailAlpha = Mathf.Clamp(_fullOrbitRailAlpha, 0.02f, 0.5f);
+            _minAngleFromStarDirDeg = Mathf.Clamp(_minAngleFromStarDirDeg, 0f, 75f);
+            _maxAngleFromStarDirDeg = Mathf.Clamp(_maxAngleFromStarDirDeg, _minAngleFromStarDirDeg + 5f, 150f);
+            _angleClampHysteresisDeg = Mathf.Clamp(_angleClampHysteresisDeg, 0f, 12f);
+            _sectorGuideLength = Mathf.Max(0.4f, _sectorGuideLength);
             _launchRailWidth = Mathf.Max(0.005f, _launchRailWidth);
             _arrivalPingDuration = Mathf.Max(0.1f, _arrivalPingDuration);
             _arrivalPingMaxRadius = Mathf.Max(0.2f, _arrivalPingMaxRadius);

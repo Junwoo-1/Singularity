@@ -24,6 +24,9 @@ namespace StarForger.Core
         [Tooltip("뒤로가기 스택에서 닫을 설정 모달 UI")]
         [SerializeField] private SettingsPanelUI _settingsPanel = null;
 
+        [Tooltip("뒤로가기 스택에서 닫을 운석 스킨 격납고 모달 UI")]
+        [SerializeField] private SkinShopPanelUI _skinShopPanel = null;
+
         [Tooltip("열린 팝업이 없을 때 안드로이드에서 표시할 종료 확인 모달 UI")]
         [SerializeField] private ExitConfirmPanelUI _exitConfirmPanel = null;
 
@@ -101,6 +104,13 @@ namespace StarForger.Core
             if (_settingsPanel != null && _settingsPanel.IsOpen)
             {
                 _settingsPanel.Close();
+                return;
+            }
+
+            // 2.5순위: 운석 스킨 격납고 모달이 열려 있으면 닫기
+            if (_skinShopPanel != null && _skinShopPanel.IsOpen)
+            {
+                _skinShopPanel.Close();
                 return;
             }
 
@@ -207,6 +217,11 @@ namespace StarForger.Core
             if (_settingsPanel == null)
             {
                 _settingsPanel = FindFirstObjectByType<SettingsPanelUI>(FindObjectsInactive.Include);
+            }
+
+            if (_skinShopPanel == null)
+            {
+                _skinShopPanel = FindFirstObjectByType<SkinShopPanelUI>(FindObjectsInactive.Include);
             }
 
             if (_exitConfirmPanel == null)

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
@@ -110,6 +111,7 @@ namespace StarForger.Core
         private readonly WaitForSecondsRealtime _cachedHitstopWait = new WaitForSecondsRealtime(0.025f);
 
         private Transform _cameraTransform;
+        private bool _isUnderCameraRig;
         private Vector3 _basePosition;
         private bool _hasBasePosition;
 
@@ -191,12 +193,18 @@ namespace StarForger.Core
             }
 
             AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked += HandlePlanetImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed += HandlePlanetImpact;
+            WormholeGimmick.OnWormholeTeleported += HandleWormholeTeleported;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
             AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked -= HandlePlanetImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed -= HandlePlanetImpact;
+            WormholeGimmick.OnWormholeTeleported -= HandleWormholeTeleported;
 
             if (_slingshotController != null)
             {
@@ -287,7 +295,7 @@ namespace StarForger.Core
 
             if (!_isCameraShaking)
             {
-                _basePosition = _cameraTransform.localPosition;
+                _basePosition = _isUnderCameraRig ? Vector3.zero : _cameraTransform.localPosition;
                 _hasBasePosition = true;
                 _shakePeakIntensity = intensity;
                 _shakeTotalDuration = duration;
@@ -518,7 +526,7 @@ namespace StarForger.Core
 
             if (_cameraTransform != null && _hasBasePosition)
             {
-                _cameraTransform.localPosition = _basePosition;
+                _cameraTransform.localPosition = _isUnderCameraRig ? Vector3.zero : _basePosition;
             }
         }
 
@@ -570,10 +578,21 @@ namespace StarForger.Core
 
         private void CacheCameraBasePosition()
         {
-            if (!_hasBasePosition && _cameraTransform != null)
+            if (_cameraTransform != null)
             {
-                _basePosition = _cameraTransform.localPosition;
-                _hasBasePosition = true;
+                _isUnderCameraRig = _cameraTransform.parent != null
+                    && _cameraTransform.parent.GetComponent<OrbitalCameraController>() != null;
+
+                if (_isUnderCameraRig)
+                {
+                    _basePosition = Vector3.zero;
+                    _hasBasePosition = true;
+                }
+                else if (!_hasBasePosition)
+                {
+                    _basePosition = _cameraTransform.localPosition;
+                    _hasBasePosition = true;
+                }
             }
         }
 
@@ -597,6 +616,12 @@ namespace StarForger.Core
         private void HandlePlanetImpact(Vector2 _, Color __)
         {
             ShakeCamera(_planetHitShakeIntensity, _planetHitShakeDuration);
+        }
+
+        private void HandleWormholeTeleported(Vector2 _, Vector2 __, Color ___, Color ____)
+        {
+            ShakeCamera(_swingByShakeIntensity * 0.9f, _swingByShakeDuration);
+            TriggerHaptic(HapticStrength.Light);
         }
 
         private void HandleStarImpact(Vector2 _, Color __, int multiplier)

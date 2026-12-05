@@ -4,6 +4,14 @@ using UnityEngine;
 namespace StarForger.Celestial
 {
     /// <summary>
+    /// 공전 행성, 쌍성계 등 이동하는 중력원이 미래 시간 오프셋(timeOffset) 시점의 2D 월드 좌표를 제공하는 인터페이스입니다.
+    /// </summary>
+    public interface IOrbitPositionPredictor
+    {
+        Vector2 GetPredictedPosition(float timeOffset);
+    }
+
+    /// <summary>
     /// 중심 별 및 공전 행성에 부착하여 주변 발사체에 만유인력(역제곱 법칙)을 가하는 중력원 컴포넌트입니다.
     /// 활성화/비활성화 시 GravitySimulator에 자동으로 등록 및 해제됩니다.
     /// </summary>
@@ -24,6 +32,7 @@ namespace StarForger.Celestial
 
         private Transform _cachedTransform;
         private OrbitingPlanet _orbitingPlanet;
+        private IOrbitPositionPredictor _customPositionPredictor;
         private bool _hasOrbitingPlanet;
 
         /// <summary>중력 세기 (G * M)</summary>
@@ -98,6 +107,14 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
+        /// 쌍성계 등 커스텀 공전 천체의 미래 위치 예측기를 바인딩하거나 해제(null)합니다.
+        /// </summary>
+        public void SetPositionPredictor(IOrbitPositionPredictor predictor)
+        {
+            _customPositionPredictor = predictor;
+        }
+
+        /// <summary>
         /// 중력원의 중력 세기와 영향 반경을 런타임에 설정합니다.
         /// </summary>
         public void Configure(float gravityStrength, float influenceRadius)
@@ -121,9 +138,17 @@ namespace StarForger.Celestial
         /// </summary>
         public Vector2 GetPositionAtTime(float timeOffset)
         {
-            if (timeOffset > 0f && _hasOrbitingPlanet && _orbitingPlanet != null && _orbitingPlanet.isActiveAndEnabled)
+            if (timeOffset > 0f)
             {
-                return _orbitingPlanet.GetPredictedPosition(timeOffset);
+                if (_customPositionPredictor != null)
+                {
+                    return _customPositionPredictor.GetPredictedPosition(timeOffset);
+                }
+
+                if (_hasOrbitingPlanet && _orbitingPlanet != null && _orbitingPlanet.isActiveAndEnabled)
+                {
+                    return _orbitingPlanet.GetPredictedPosition(timeOffset);
+                }
             }
 
             return Position;

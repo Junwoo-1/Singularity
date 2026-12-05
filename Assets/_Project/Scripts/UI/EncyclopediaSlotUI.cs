@@ -35,6 +35,9 @@ namespace StarForger.UI
         [Tooltip("현재 선택된 슬롯임을 강조할 외곽선/하이라이트 오브젝트 (선택 사항)")]
         [SerializeField] private GameObject _selectedHighlight = null;
 
+        [Tooltip("패치 3: 획득한 3성 마스터리 별점(★★★)을 표시할 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _starsText = null;
+
         [Header("표시 스타일 및 문구 설정")]
         [Tooltip("미해금 별 아이콘에 적용할 어두운 실루엣 색상")]
         [SerializeField] private Color _lockedSilhouetteColor = new Color(0.12f, 0.12f, 0.15f, 1f);
@@ -45,7 +48,8 @@ namespace StarForger.UI
         [Tooltip("최고 기록 뱃지 포맷 문자열 ({0}: 최소 사용 운석 수)")]
         [SerializeField] private string _bestRecordFormat = "최소 {0}발";
 
-        private static readonly StringBuilder s_numberBuilder = new StringBuilder(16);
+        private static readonly StringBuilder s_numberBuilder = new StringBuilder(32);
+        private static readonly string[] s_starLabels = { string.Empty, "★ ☆ ☆", "★ ★ ☆", "★ ★ ★" };
 
         private StarStageData _stageData;
         private StageProgressRecord _record;
@@ -56,6 +60,7 @@ namespace StarForger.UI
         private string _cachedStarName;
         private int _cachedStageNumber;
         private int _cachedBestUsedAmmo;
+        private int _cachedBestStars;
         private bool _cachedIsCleared;
         private bool _cachedIsBossStage;
         private bool _hasBoundVisualState;
@@ -106,6 +111,7 @@ namespace StarForger.UI
                 && string.Equals(_cachedStarName, data.starName, StringComparison.Ordinal)
                 && _cachedIsCleared == record.isCleared
                 && _cachedBestUsedAmmo == record.bestUsedAmmo
+                && _cachedBestStars == record.bestStars
                 && _cachedIsBossStage == data.isBossStage)
             {
                 return;
@@ -117,6 +123,7 @@ namespace StarForger.UI
             _cachedStarName = data.starName;
             _cachedIsCleared = record.isCleared;
             _cachedBestUsedAmmo = record.bestUsedAmmo;
+            _cachedBestStars = record.bestStars;
             _cachedIsBossStage = data.isBossStage;
             _hasBoundVisualState = true;
 
@@ -172,6 +179,31 @@ namespace StarForger.UI
             }
 
             UpdateBestRecordBadge(record);
+            UpdateStarsVisual(record);
+        }
+
+        private void UpdateStarsVisual(StageProgressRecord record)
+        {
+            if (_starsText == null)
+            {
+                return;
+            }
+
+            bool showStars = record.isCleared;
+            if (_starsText.gameObject != gameObject && _starsText.gameObject.activeSelf != showStars)
+            {
+                _starsText.gameObject.SetActive(showStars);
+            }
+
+            if (showStars)
+            {
+                int starCount = Mathf.Clamp(record.bestStars <= 0 ? 1 : record.bestStars, 1, 3);
+                _starsText.SetText(s_starLabels[starCount]);
+            }
+            else if (_starsText.gameObject == gameObject)
+            {
+                _starsText.SetText(string.Empty);
+            }
         }
 
         /// <summary>

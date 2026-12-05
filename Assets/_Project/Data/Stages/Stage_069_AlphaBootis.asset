@@ -34,27 +34,30 @@ MonoBehaviour:
   startingAmmo: 10
   starGravityStrength: 107
   starInfluenceRadius: 12.400001
-  launchOriginMode: 2
-  launchArcHalfAngle: 40
+  launchOriginMode: 3
+  launchArcHalfAngle: 0
+  launchOrbitSpeedDeg: -19.5
+  launchOrbitEccentricity: 0
+  launchOrbitTiltDeg: 0
   planets:
-  - orbitRadius: 1.6899999
-    angularSpeed: 133
-    initialAngle: 131
-    gravityStrength: 21.7
+  - orbitRadius: 1.74
+    angularSpeed: -123
+    initialAngle: 21
+    gravityStrength: 23
     influenceRadius: 3.6000001
     planetScale: 0.29999998
-    planetColor: {r: 0.45, g: 0.82, b: 0.98, a: 1}
-  - orbitRadius: 3.08
-    angularSpeed: -109
-    initialAngle: 228
-    gravityStrength: 22.4
-    influenceRadius: 3.6000001
-    planetScale: 0.32999998
     planetColor: {r: 0.68, g: 0.62, b: 0.98, a: 1}
-  - orbitRadius: 4.45
-    angularSpeed: 86
-    initialAngle: 345
-    gravityStrength: 24.300001
-    influenceRadius: 3.7
-    planetScale: 0.35
+  - orbitRadius: 2.99
+    angularSpeed: 107
+    initialAngle: 131
+    gravityStrength: 22.800001
+    influenceRadius: 3.6000001
+    planetScale: 0.31
     planetColor: {r: 0.95, g: 0.62, b: 0.42, a: 1}
+  - orbitRadius: 4.46
+    angularSpeed: -89
+    initialAngle: 243
+    gravityStrength: 24.1
+    influenceRadius: 3.7
+    planetScale: 0.34
+    planetColor: {r: 0.42, g: 0.9, b: 0.78, a: 1}

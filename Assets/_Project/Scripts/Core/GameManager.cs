@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
@@ -52,13 +54,21 @@ namespace StarForger.Core
         [Tooltip("StageLoader 미사용 시 재시작할 고정 공전 행성 배열")]
         [SerializeField] private OrbitingPlanet[] _orbitingPlanets = null;
 
+        private readonly HashSet<OrbitingPlanet> _subscribedPlanets = new HashSet<OrbitingPlanet>();
+        private readonly List<OrbitingPlanet> _subscribedPlanetList = new List<OrbitingPlanet>(16);
+
         private GameState _currentState = GameState.Lobby;
         private StarStageData _currentStageData;
         private int _currentStageIndex;
         private int _currentAmmo;
         private int _maxAmmo;
         private int _usedShotCount;
+        private bool _hadSwingByHit;
+        private int _hazardCrashCount;
         private int _lastEarnedStarDust;
+        private int _lastEarnedStars;
+        private int _lastMasteryBonusStarDust;
+        private bool _lastIsNewBestStars;
         private bool _isGameplayInputLocked;
         private bool _pendingEnterLobbyOnLoad = true;
 
@@ -85,8 +95,17 @@ namespace StarForger.Core
         /// <summary>이번 판에 플레이어가 실제로 발사한 운석 횟수</summary>
         public int UsedShotCount => _usedShotCount;
 
-        /// <summary>직전 판 클리어 또는 실패 시 획득한 StarDust 재화량</summary>
+        /// <summary>직전 판 클리어 또는 실패 시 획득한 총 StarDust 재화량 (마스터리 보너스 포함)</summary>
         public int LastEarnedStarDust => _lastEarnedStarDust;
+
+        /// <summary>직전 클리어 시 획득한 별점 (1 ~ 3성)</summary>
+        public int LastEarnedStars => _lastEarnedStars;
+
+        /// <summary>직전 클리어 시 최고 별점 갱신으로 추가 지급된 1회성 마스터리 보너스 StarDust</summary>
+        public int LastMasteryBonusStarDust => _lastMasteryBonusStarDust;
+
+        /// <summary>직전 클리어에서 최고 별점을 새로 경신했는지 여부</summary>
+        public bool LastIsNewBestStars => _lastIsNewBestStars;
 
         /// <summary>모달 UI 등에 의해 게임플레이 입력이 잠겨 있는지 여부</summary>
         public bool IsGameplayInputLocked => _isGameplayInputLocked;
@@ -125,6 +144,7 @@ namespace StarForger.Core
 
             if (_targetStar != null)
             {
+                _targetStar.OnStarImpact += HandleStarImpactForMastery;
                 _targetStar.OnTargetMassReached += HandleTargetMassReached;
             }
 
@@ -138,10 +158,18 @@ namespace StarForger.Core
             {
                 _upgradeManager.OnUpgradeDataChanged += HandleUpgradeDataChanged;
             }
+
+            ArcShieldGimmick.OnShieldBlocked += HandleHazardCrash;
+            BlackHoleGimmick.OnBlackHoleSwallowed += HandleHazardCrash;
+            SyncPlanetHazardSubscriptions();
         }
 
         private void OnDisable()
         {
+            ArcShieldGimmick.OnShieldBlocked -= HandleHazardCrash;
+            BlackHoleGimmick.OnBlackHoleSwallowed -= HandleHazardCrash;
+            UnsubscribeAllPlanetHazards();
+
             if (_slingshotController != null)
             {
                 _slingshotController.OnAimStarted -= HandleAimStarted;
@@ -150,6 +178,7 @@ namespace StarForger.Core
 
             if (_targetStar != null)
             {
+                _targetStar.OnStarImpact -= HandleStarImpactForMastery;
                 _targetStar.OnTargetMassReached -= HandleTargetMassReached;
             }
 
@@ -203,9 +232,16 @@ namespace StarForger.Core
             _maxAmmo = baseAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
+            _hadSwingByHit = false;
+            _hazardCrashCount = 0;
             _lastEarnedStarDust = 0;
+            _lastEarnedStars = 0;
+            _lastMasteryBonusStarDust = 0;
+            _lastIsNewBestStars = false;
             _currentState = _pendingEnterLobbyOnLoad ? GameState.Lobby : GameState.Playing;
             _pendingEnterLobbyOnLoad = true;
+
+            SyncPlanetHazardSubscriptions();
 
             if (_slingshotController != null)
             {
@@ -310,9 +346,16 @@ namespace StarForger.Core
             _maxAmmo = _startingAmmo + bonusAmmo;
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
+            _hadSwingByHit = false;
+            _hazardCrashCount = 0;
             _lastEarnedStarDust = 0;
+            _lastEarnedStars = 0;
+            _lastMasteryBonusStarDust = 0;
+            _lastIsNewBestStars = false;
             _currentState = enterLobby ? GameState.Lobby : GameState.Playing;
             _pendingEnterLobbyOnLoad = true;
+
+            SyncPlanetHazardSubscriptions();
 
             if (_slingshotController != null)
             {
@@ -453,16 +496,124 @@ namespace StarForger.Core
 
             int stageClearReward = 50 + ((_currentStageIndex + 1) * 25);
             int remainingAmmoBonus = _currentAmmo * 10;
-            int totalReward = stageClearReward + remainingAmmoBonus;
-            _lastEarnedStarDust = totalReward;
+            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
+            int totalReward = Mathf.RoundToInt((stageClearReward + remainingAmmoBonus) * dustPassiveMult);
+
+            int earnedStars = EvaluateEarnedStars();
+            _lastEarnedStars = earnedStars;
+            _lastMasteryBonusStarDust = 0;
+            _lastIsNewBestStars = false;
 
             if (_upgradeManager != null)
             {
                 int stageNumber = _currentStageData != null ? _currentStageData.stageNumber : _currentStageIndex + 1;
-                _upgradeManager.RecordStageClear(_currentStageIndex, stageNumber, _usedShotCount, totalReward);
+                _upgradeManager.RecordStageClear(
+                    _currentStageIndex,
+                    stageNumber,
+                    _usedShotCount,
+                    totalReward,
+                    earnedStars,
+                    out int masteryBonus,
+                    out bool isNewBest);
+                _lastMasteryBonusStarDust = masteryBonus;
+                _lastIsNewBestStars = isNewBest;
             }
 
+            _lastEarnedStarDust = totalReward + _lastMasteryBonusStarDust;
+
             OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        private int EvaluateEarnedStars()
+        {
+            int parShots = _currentStageData != null ? Mathf.Max(1, _currentStageData.parShots) : 3;
+            bool hasPlanets = _stageLoader != null
+                ? _stageLoader.ActivePlanets.Count > 0
+                : (_orbitingPlanets != null && _orbitingPlanets.Length > 0);
+            bool hasHazardGimmick = _currentStageData != null
+                && (string.Equals(_currentStageData.gimmickTag, "ArcShield", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(_currentStageData.gimmickTag, "BlackHole", StringComparison.OrdinalIgnoreCase));
+            bool hasObstacles = hasPlanets || hasHazardGimmick;
+
+            // ★ 1성: 스테이지 클리어
+            int stars = 1;
+            if (_usedShotCount <= parShots)
+            {
+                // ★★ 2성: parShots 이하 발사로 클리어
+                stars = 2;
+
+                // ★★★ 3성: parShots 이하 AND (스윙바이 x2 이상 명중 OR 장애물 충돌 0회; 장애물 없는 튜토리얼은 충돌 0회 기준)
+                bool qualifiedThreeStars = hasObstacles
+                    ? (_hadSwingByHit || _hazardCrashCount == 0)
+                    : (_hazardCrashCount == 0);
+                if (qualifiedThreeStars)
+                {
+                    stars = 3;
+                }
+            }
+
+            return stars;
+        }
+
+        private void HandleStarImpactForMastery(Vector2 _, Color __, int multiplier)
+        {
+            if (_currentState == GameState.Playing && multiplier >= 2)
+            {
+                _hadSwingByHit = true;
+            }
+        }
+
+        private void HandleHazardCrash(Vector2 _, Color __)
+        {
+            if (_currentState == GameState.Playing)
+            {
+                _hazardCrashCount++;
+            }
+        }
+
+        private void SyncPlanetHazardSubscriptions()
+        {
+            if (_stageLoader != null)
+            {
+                IReadOnlyList<OrbitingPlanet> activePlanets = _stageLoader.ActivePlanets;
+                for (int i = 0; i < activePlanets.Count; i++)
+                {
+                    SubscribePlanetHazard(activePlanets[i]);
+                }
+            }
+            else if (_orbitingPlanets != null)
+            {
+                for (int i = 0; i < _orbitingPlanets.Length; i++)
+                {
+                    SubscribePlanetHazard(_orbitingPlanets[i]);
+                }
+            }
+        }
+
+        private void SubscribePlanetHazard(OrbitingPlanet planet)
+        {
+            if (planet == null || !_subscribedPlanets.Add(planet))
+            {
+                return;
+            }
+
+            planet.OnPlanetImpact += HandleHazardCrash;
+            _subscribedPlanetList.Add(planet);
+        }
+
+        private void UnsubscribeAllPlanetHazards()
+        {
+            for (int i = 0; i < _subscribedPlanetList.Count; i++)
+            {
+                OrbitingPlanet planet = _subscribedPlanetList[i];
+                if (planet != null)
+                {
+                    planet.OnPlanetImpact -= HandleHazardCrash;
+                }
+            }
+
+            _subscribedPlanetList.Clear();
+            _subscribedPlanets.Clear();
         }
 
         private void HandleAllProjectilesCleared()
@@ -484,7 +635,8 @@ namespace StarForger.Core
 
             float progress = _targetStar != null ? _targetStar.Progress : 0f;
             int stageBaseReward = 50 + ((_currentStageIndex + 1) * 25);
-            int consolationReward = Mathf.Max(10, Mathf.RoundToInt(stageBaseReward * 0.6f * progress));
+            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
+            int consolationReward = Mathf.Max(10, Mathf.RoundToInt(stageBaseReward * 0.6f * progress * dustPassiveMult));
             _lastEarnedStarDust = consolationReward;
 
             if (_upgradeManager != null)

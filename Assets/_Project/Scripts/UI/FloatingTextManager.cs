@@ -12,7 +12,9 @@ namespace StarForger.UI
     /// <summary>
     /// ObjectPool&lt;TMP_Text&gt;를 사용해 월드 스페이스 플로팅 점수(+10, x2! +20)와
     /// 스윙바이 콤보 알림(SWING-BY x2!)을 GC 할당 없이 띄우고 위로 페이드아웃하는 매니저입니다.
+    /// 360° 공전 카메라 회전 중에도 텍스트가 뒤집히지 않도록 카메라 회전에 정립 정렬합니다.
     /// </summary>
+    [DefaultExecutionOrder(60)]
     public class FloatingTextManager : MonoBehaviour
     {
         private struct ActiveFloatingText
@@ -20,6 +22,7 @@ namespace StarForger.UI
             public TMP_Text Text;
             public Transform CachedTransform;
             public Vector3 StartPosition;
+            public Vector3 RiseDirection;
             public Color BaseColor;
             public Vector3 BaseScale;
             public float ElapsedTime;
@@ -38,7 +41,8 @@ namespace StarForger.UI
             "SWING-BY x2!",
             "SWING-BY x3!",
             "SWING-BY x4!",
-            "SWING-BY x5!"
+            "SWING-BY x5!",
+            "SWING-BY x6!"
         };
 
         [Header("시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
@@ -110,6 +114,7 @@ namespace StarForger.UI
 
         private readonly List<ActiveFloatingText> _activeEntries = new List<ActiveFloatingText>(24);
 
+        private Transform _mainCameraTransform;
         private ObjectPool<TMP_Text> _pool;
         private Vector3 _prefabBaseScale = Vector3.one;
         private bool _isDisposed;
@@ -175,7 +180,7 @@ namespace StarForger.UI
             _pool = null;
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             int count = _activeEntries.Count;
             if (count == 0)
@@ -185,6 +190,8 @@ namespace StarForger.UI
 
             float dt = Time.unscaledDeltaTime;
             float fadeDenom = Mathf.Max(0.05f, 1f - _fadeStartNormalized);
+            bool hasCamera = _mainCameraTransform != null;
+            Quaternion cameraRotation = hasCamera ? _mainCameraTransform.rotation : Quaternion.identity;
 
             for (int i = count - 1; i >= 0; i--)
             {
@@ -205,12 +212,17 @@ namespace StarForger.UI
                     continue;
                 }
 
-                // 부드러운 감속 상승(EaseOutCubic)
+                // 부드러운 감속 상승(EaseOutCubic) — 360° 회전 카메라 기준 화면 위쪽 방향으로 상승
                 float inv = 1f - t;
                 float easeOut = 1f - (inv * inv * inv);
-                Vector3 pos = entry.StartPosition;
-                pos.y += entry.RiseDistance * easeOut;
+                Vector3 pos = entry.StartPosition + (entry.RiseDirection * (entry.RiseDistance * easeOut));
+                pos.z = _textZPosition;
                 entry.CachedTransform.position = pos;
+
+                if (hasCamera)
+                {
+                    entry.CachedTransform.rotation = cameraRotation;
+                }
 
                 // 초반 18% 구간 팝인 스케일 연출
                 float scaleFactor = t < 0.18f
@@ -259,7 +271,8 @@ namespace StarForger.UI
 
             Color color = safeMultiplier >= 4 ? _swingByOverdriveColor : _swingByGoldColor;
             float scale = _swingByLabelScaleMultiplier * (1f + Mathf.Clamp(safeMultiplier - 2, 0, 3) * 0.08f);
-            Vector2 spawnPos = new Vector2(worldPosition.x, worldPosition.y + (_spawnYOffset * 0.8f));
+            Vector2 upDir = GetCameraUp2D();
+            Vector2 spawnPos = worldPosition + (upDir * (_spawnYOffset * 0.8f));
 
             RegisterActiveEntry(tmp, spawnPos, color, scale, _floatDuration * 0.95f, _riseDistance * 0.85f);
         }
@@ -298,7 +311,8 @@ namespace StarForger.UI
                 scale = _normalScaleMultiplier;
             }
 
-            Vector2 spawnPos = new Vector2(worldPosition.x, worldPosition.y + _spawnYOffset);
+            Vector2 upDir = GetCameraUp2D();
+            Vector2 spawnPos = worldPosition + (upDir * _spawnYOffset);
             RegisterActiveEntry(tmp, spawnPos, color, scale, _floatDuration, _riseDistance);
         }
 
@@ -329,8 +343,14 @@ namespace StarForger.UI
             Transform textTransform = tmp.transform;
             Vector3 startPos = new Vector3(spawnPos.x, spawnPos.y, _textZPosition);
             Vector3 baseScale = _prefabBaseScale * scaleMultiplier;
+            Vector2 rise2D = GetCameraUp2D();
+            Vector3 riseDirection = new Vector3(rise2D.x, rise2D.y, 0f);
 
             textTransform.position = startPos;
+            if (_mainCameraTransform != null)
+            {
+                textTransform.rotation = _mainCameraTransform.rotation;
+            }
             textTransform.localScale = baseScale * _popScaleMultiplier;
             tmp.color = baseColor;
 
@@ -339,6 +359,7 @@ namespace StarForger.UI
                 Text = tmp,
                 CachedTransform = textTransform,
                 StartPosition = startPos,
+                RiseDirection = riseDirection,
                 BaseColor = baseColor,
                 BaseScale = baseScale,
                 ElapsedTime = 0f,
@@ -370,8 +391,28 @@ namespace StarForger.UI
             }
         }
 
+        private Vector2 GetCameraUp2D()
+        {
+            if (_mainCameraTransform != null)
+            {
+                Vector3 up = _mainCameraTransform.up;
+                return new Vector2(up.x, up.y);
+            }
+
+            return Vector2.up;
+        }
+
         private void ResolveReferences()
         {
+            if (_mainCameraTransform == null)
+            {
+                Camera mainCam = Camera.main;
+                if (mainCam != null)
+                {
+                    _mainCameraTransform = mainCam.transform;
+                }
+            }
+
             if (_gameManager == null)
             {
                 _gameManager = FindFirstObjectByType<GameManager>();

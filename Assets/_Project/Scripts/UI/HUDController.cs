@@ -129,6 +129,16 @@ namespace StarForger.UI
         [Tooltip("열고 닫을 설정 모달 UI (비워 두면 Awake에서 비활성 자식 포함 탐색)")]
         [SerializeField] private SettingsPanelUI _settingsPanel = null;
 
+        [Header("패치 3 — 운석 스킨 격납고 모달 연결")]
+        [Tooltip("로비 우측 하단 엄지 영역(천체 도감 대칭 위치)에 배치할 [스킨] 배지 버튼")]
+        [SerializeField] private Button _skinShopButton = null;
+
+        [Tooltip("[스킨] 버튼 내부에 현재 장착 중인 스킨 이름을 표시할 서브 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _skinShopEquippedText = null;
+
+        [Tooltip("열고 닫을 운석 스킨 격납고 모달 UI (비워 두면 Awake에서 비활성 자식 포함 탐색)")]
+        [SerializeField] private SkinShopPanelUI _skinShopPanel = null;
+
         [Header("결과 팝업 및 업그레이드 UI 요소")]
         [Tooltip("도파민 결과 연출(클리어 카운팅/실패 진행률)을 전담할 신규 ResultPanelUI (연결 시 우선 사용)")]
         [SerializeField] private ResultPanelUI _dopamineResultPanel = null;
@@ -305,6 +315,15 @@ namespace StarForger.UI
                 }
             }
 
+            if (_skinShopPanel == null)
+            {
+                _skinShopPanel = GetComponentInChildren<SkinShopPanelUI>(true);
+                if (_skinShopPanel == null)
+                {
+                    _skinShopPanel = FindFirstObjectByType<SkinShopPanelUI>(FindObjectsInactive.Include);
+                }
+            }
+
             if (_massSlider != null)
             {
                 _massSlider.minValue = 0f;
@@ -364,6 +383,16 @@ namespace StarForger.UI
                 _settingsPanel.OnClosed += HandleSettingsClosed;
             }
 
+            if (_skinShopButton != null)
+            {
+                _skinShopButton.onClick.AddListener(HandleSkinShopButtonClicked);
+            }
+
+            if (_skinShopPanel != null)
+            {
+                _skinShopPanel.OnClosed += HandleSkinShopClosed;
+            }
+
             if (_lobbySafeAreaFitter != null)
             {
                 _lobbySafeAreaFitter.OnSafeAreaApplied += HandleSafeAreaApplied;
@@ -421,6 +450,16 @@ namespace StarForger.UI
             if (_settingsPanel != null)
             {
                 _settingsPanel.OnClosed -= HandleSettingsClosed;
+            }
+
+            if (_skinShopButton != null)
+            {
+                _skinShopButton.onClick.RemoveListener(HandleSkinShopButtonClicked);
+            }
+
+            if (_skinShopPanel != null)
+            {
+                _skinShopPanel.OnClosed -= HandleSkinShopClosed;
             }
         }
 
@@ -758,6 +797,12 @@ namespace StarForger.UI
                 int total = db != null ? db.ValidStageCount : 0;
                 int unlocked = db != null ? _upgradeManager.GetUnlockedCount(db) : _upgradeManager.GetUnlockedCount();
                 _encyclopediaCollectionText.SetText("{0} / {1}", unlocked, total);
+            }
+
+            if (_skinShopEquippedText != null)
+            {
+                AsteroidSkinPreset equipped = _upgradeManager.EquippedSkinPreset;
+                _skinShopEquippedText.SetText(equipped != null ? equipped.DisplayName : "기본 운석");
             }
         }
 
@@ -1154,8 +1199,10 @@ namespace StarForger.UI
                         : (_gameManager != null ? _gameManager.CurrentStageIndex + 1 : 1);
                     string starName = stageData != null ? stageData.starName : string.Empty;
                     int earned = _gameManager != null ? _gameManager.LastEarnedStarDust : 0;
+                    int earnedStars = _gameManager != null ? _gameManager.LastEarnedStars : 1;
+                    int masteryBonus = _gameManager != null ? _gameManager.LastMasteryBonusStarDust : 0;
                     bool isLast = _gameManager != null && _gameManager.IsLastStage;
-                    _dopamineResultPanel.ShowClear(stageNumber, starName, earned, isLast);
+                    _dopamineResultPanel.ShowClear(stageNumber, starName, earned, isLast, earnedStars, masteryBonus);
                     break;
 
                 case GameState.StageFail:
@@ -1203,6 +1250,11 @@ namespace StarForger.UI
                 _settingsPanel.Close();
             }
 
+            if (_skinShopPanel != null && _skinShopPanel.IsOpen)
+            {
+                _skinShopPanel.Close();
+            }
+
             if (_upgradeManager != null)
             {
                 _upgradeManager.MarkEncyclopediaSeen();
@@ -1232,10 +1284,44 @@ namespace StarForger.UI
                 _encyclopediaPanel.Close();
             }
 
+            if (_skinShopPanel != null && _skinShopPanel.IsOpen)
+            {
+                _skinShopPanel.Close();
+            }
+
             _settingsPanel.Open();
         }
 
         private void HandleSettingsClosed()
+        {
+            if (_gameManager != null)
+            {
+                _gameManager.SetGameplayInputLocked(false);
+            }
+        }
+
+        private void HandleSkinShopButtonClicked()
+        {
+            if (_skinShopPanel == null)
+            {
+                Debug.LogWarning($"[{nameof(HUDController)}] _skinShopPanel이 연결되지 않아 운석 격납고를 열 수 없습니다.", this);
+                return;
+            }
+
+            if (_settingsPanel != null && _settingsPanel.IsOpen)
+            {
+                _settingsPanel.Close();
+            }
+
+            if (_encyclopediaPanel != null && _encyclopediaPanel.IsOpen)
+            {
+                _encyclopediaPanel.Close();
+            }
+
+            _skinShopPanel.Open();
+        }
+
+        private void HandleSkinShopClosed()
         {
             if (_gameManager != null)
             {

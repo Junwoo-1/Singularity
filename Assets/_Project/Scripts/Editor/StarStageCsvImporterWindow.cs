@@ -54,7 +54,10 @@ namespace StarForger.Editor
             "encyclopediaDescription",
             "starGravity",
             "starInfluenceRadius",
-            "launchArcHalfAngle"
+            "launchArcHalfAngle",
+            "launchOrbitSpeedDeg",
+            "launchOrbitEccentricity",
+            "launchOrbitTiltDeg"
         };
 
         private static readonly HashSet<string> KnownGimmickTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -159,6 +162,9 @@ namespace StarForger.Editor
             public float CsvStarInfluenceRadius;
             public LaunchOriginMode? CsvLaunchMode;
             public float CsvLaunchArcHalfAngle;
+            public float CsvLaunchOrbitSpeedDeg;
+            public float CsvLaunchOrbitEccentricity;
+            public float CsvLaunchOrbitTiltDeg;
             public string GimmickTag;
             public string RawCustomPlanets;
             public List<PlanetOrbitConfig> CustomPlanets;
@@ -632,7 +638,10 @@ namespace StarForger.Editor
                         row.CsvStarInfluenceRadius,
                         row.CsvLaunchMode,
                         row.CsvLaunchArcHalfAngle,
-                        row.CustomPlanets);
+                        row.CustomPlanets,
+                        row.CsvLaunchOrbitSpeedDeg,
+                        row.CsvLaunchOrbitEccentricity,
+                        row.CsvLaunchOrbitTiltDeg);
 
                     StarStageData stageAsset;
                     string assetPath;
@@ -679,6 +688,9 @@ namespace StarForger.Editor
                     stageAsset.starInfluenceRadius = resolved.StarInfluenceRadius;
                     stageAsset.launchOriginMode = resolved.LaunchOriginMode;
                     stageAsset.launchArcHalfAngle = resolved.LaunchArcHalfAngle;
+                    stageAsset.launchOrbitSpeedDeg = resolved.LaunchOrbitSpeedDeg;
+                    stageAsset.launchOrbitEccentricity = resolved.LaunchOrbitEccentricity;
+                    stageAsset.launchOrbitTiltDeg = resolved.LaunchOrbitTiltDeg;
                     stageAsset.planets = resolved.Planets;
 
                     EditorUtility.SetDirty(stageAsset);
@@ -850,7 +862,10 @@ namespace StarForger.Editor
                     stage.encyclopediaDescription ?? string.Empty,
                     stage.starGravityStrength.ToString("0.##", CultureInfo.InvariantCulture),
                     stage.starInfluenceRadius.ToString("0.##", CultureInfo.InvariantCulture),
-                    stage.launchArcHalfAngle.ToString("0.##", CultureInfo.InvariantCulture)
+                    stage.launchArcHalfAngle.ToString("0.##", CultureInfo.InvariantCulture),
+                    stage.launchOrbitSpeedDeg.ToString("0.##", CultureInfo.InvariantCulture),
+                    stage.launchOrbitEccentricity.ToString("0.##", CultureInfo.InvariantCulture),
+                    stage.launchOrbitTiltDeg.ToString("0.#", CultureInfo.InvariantCulture)
                 });
             }
 
@@ -1085,6 +1100,14 @@ namespace StarForger.Editor
                     float csvStarGravity = ParseOptionalFloat(table.GetValue(row, "starGravity", "starGravityStrength"), fileName, line, stageNumber, "starGravity", ref errorCount);
                     float csvStarInfluence = ParseOptionalFloat(table.GetValue(row, "starInfluenceRadius"), fileName, line, stageNumber, "starInfluenceRadius", ref errorCount);
                     float csvLaunchArc = ParseOptionalFloat(table.GetValue(row, "launchArcHalfAngle"), fileName, line, stageNumber, "launchArcHalfAngle", ref errorCount);
+                    float csvLaunchOrbitSpeed = ParseOptionalSignedFloat(table.GetValue(row, "launchOrbitSpeedDeg", "orbitSpeedDeg"), fileName, line, stageNumber, "launchOrbitSpeedDeg", -35f, 35f, ref errorCount);
+                    float csvLaunchOrbitEccentricity = ParseOptionalFloat(table.GetValue(row, "launchOrbitEccentricity", "orbitEccentricity"), fileName, line, stageNumber, "launchOrbitEccentricity", ref errorCount);
+                    if (csvLaunchOrbitEccentricity > 0.55f)
+                    {
+                        AddLog(LogSeverity.Warning, $"{fileName} Line {line} (Stage {stageNumber}): launchOrbitEccentricity({csvLaunchOrbitEccentricity:0.00})가 상한(0.55)을 초과해 0.55로 클램핑됩니다.");
+                        warningCount++;
+                    }
+                    float csvLaunchOrbitTilt = ParseOptionalTiltDeg(table.GetValue(row, "launchOrbitTiltDeg", "orbitTiltDeg"), fileName, line, stageNumber, ref errorCount);
 
                     LaunchOriginMode? csvLaunchMode = null;
                     string launchModeRaw = table.GetValue(row, "launchMode", "launchOriginMode").Trim();
@@ -1141,7 +1164,10 @@ namespace StarForger.Editor
                         csvStarInfluence,
                         csvLaunchMode,
                         csvLaunchArc,
-                        customPlanets);
+                        customPlanets,
+                        csvLaunchOrbitSpeed,
+                        csvLaunchOrbitEccentricity,
+                        csvLaunchOrbitTilt);
 
                     if (StageBalanceGenerator.HasOrbitOverlapOrBoundWarning(preview.Planets, out string orbitWarn))
                     {
@@ -1179,6 +1205,9 @@ namespace StarForger.Editor
                         CsvStarInfluenceRadius = csvStarInfluence,
                         CsvLaunchMode = csvLaunchMode,
                         CsvLaunchArcHalfAngle = csvLaunchArc,
+                        CsvLaunchOrbitSpeedDeg = csvLaunchOrbitSpeed,
+                        CsvLaunchOrbitEccentricity = csvLaunchOrbitEccentricity,
+                        CsvLaunchOrbitTiltDeg = csvLaunchOrbitTilt,
                         GimmickTag = gimmickTag,
                         RawCustomPlanets = rawCustomPlanets,
                         CustomPlanets = customPlanets,
@@ -1414,6 +1443,7 @@ namespace StarForger.Editor
             int feasibleCount = 0;
 
             Dictionary<string, int> gimmickCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<LaunchOriginMode, int> launchModeCounts = new Dictionary<LaunchOriginMode, int>();
 
             for (int i = 0; i < parsedRows.Count; i++)
             {
@@ -1431,6 +1461,10 @@ namespace StarForger.Editor
                 {
                     feasibleCount++;
                 }
+
+                LaunchOriginMode resolvedLaunchMode = row.PreviewBalance.LaunchOriginMode;
+                if (!launchModeCounts.TryGetValue(resolvedLaunchMode, out int lmCount)) lmCount = 0;
+                launchModeCounts[resolvedLaunchMode] = lmCount + 1;
 
                 string gTag = string.IsNullOrEmpty(row.GimmickTag) ? "None" : row.GimmickTag;
                 if (!gimmickCounts.TryGetValue(gTag, out int gCount)) gCount = 0;
@@ -1476,6 +1510,15 @@ namespace StarForger.Editor
             }
             AddLog(LogSeverity.Info, gimmickSb.ToString());
 
+            launchModeCounts.TryGetValue(LaunchOriginMode.FixedCenter, out int fixedCnt);
+            launchModeCounts.TryGetValue(LaunchOriginMode.ShiftOnShot, out int shiftCnt);
+            launchModeCounts.TryGetValue(LaunchOriginMode.PendulumOrbit, out int pendCnt);
+            launchModeCounts.TryGetValue(LaunchOriginMode.FullOrbit, out int fullCnt);
+            launchModeCounts.TryGetValue(LaunchOriginMode.EllipticalOrbit, out int ellipticalCnt);
+            AddLog(
+                LogSeverity.Info,
+                $"동적 발사대 분포 — FixedCenter: {fixedCnt} | ShiftOnShot: {shiftCnt} | PendulumOrbit: {pendCnt} | FullOrbit(원형 360°): {fullCnt} | EllipticalOrbit(타원 360°): {ellipticalCnt}");
+
             StringBuilder chapterSb = new StringBuilder($"집계된 챕터 ({chapters.Count}개): ");
             for (int c = 0; c < chapters.Count; c++)
             {
@@ -1499,6 +1542,58 @@ namespace StarForger.Editor
                 AddLog(LogSeverity.Error, $"{fileName} Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 0 이상의 숫자여야 합니다.");
                 errorCount++;
                 return 0f;
+            }
+
+            return parsed;
+        }
+
+        private float ParseOptionalSignedFloat(
+            string raw,
+            string fileName,
+            int line,
+            int stageNumber,
+            string fieldName,
+            float minAllowed,
+            float maxAllowed,
+            ref int errorCount)
+        {
+            string trimmed = raw != null ? raw.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return 0f;
+            }
+
+            if (!float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                || parsed < minAllowed
+                || parsed > maxAllowed)
+            {
+                AddLog(
+                    LogSeverity.Error,
+                    $"{fileName} Line {line} (Stage {stageNumber}): {fieldName}('{trimmed}')는 {minAllowed:0.#} ~ {maxAllowed:0.#} 범위의 숫자여야 합니다.");
+                errorCount++;
+                return 0f;
+            }
+
+            return parsed;
+        }
+
+        private float ParseOptionalTiltDeg(string raw, string fileName, int line, int stageNumber, ref int errorCount)
+        {
+            string trimmed = raw != null ? raw.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                return -1f;
+            }
+
+            if (!float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                || parsed < 0f
+                || parsed > 360f)
+            {
+                AddLog(
+                    LogSeverity.Error,
+                    $"{fileName} Line {line} (Stage {stageNumber}): launchOrbitTiltDeg('{trimmed}')는 0 ~ 360 범위의 각도여야 합니다.");
+                errorCount++;
+                return -1f;
             }
 
             return parsed;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
@@ -240,12 +241,18 @@ namespace StarForger.Core
             }
 
             AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked += HandleHazardVfxImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed += HandleHazardVfxImpact;
+            WormholeGimmick.OnWormholeTeleported += HandleWormholeTeleported;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
             AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+            ArcShieldGimmick.OnShieldBlocked -= HandleHazardVfxImpact;
+            BlackHoleGimmick.OnBlackHoleSwallowed -= HandleHazardVfxImpact;
+            WormholeGimmick.OnWormholeTeleported -= HandleWormholeTeleported;
 
             if (_targetStar != null)
             {
@@ -352,6 +359,17 @@ namespace StarForger.Core
         private void HandlePlanetImpact(Vector2 hitPosition, Color planetColor)
         {
             PlayPlanetHitVFX(hitPosition, planetColor);
+        }
+
+        private void HandleHazardVfxImpact(Vector2 hitPosition, Color accentColor)
+        {
+            PlayPlanetHitVFX(hitPosition, accentColor);
+        }
+
+        private void HandleWormholeTeleported(Vector2 enterPos, Vector2 exitPos, Color enterColor, Color exitColor)
+        {
+            _starAbsorbPool?.Spawn(enterPos, enterColor, _swingBySparkScale * 1.1f);
+            _starAbsorbPool?.Spawn(exitPos, exitColor, _swingBySparkScale * 1.25f);
         }
 
         private void HandleGameStateChanged(GameState state)

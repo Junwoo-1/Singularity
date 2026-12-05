@@ -197,7 +197,8 @@ namespace StarForger.Celestial
             }
 
             int safeMultiplier = Mathf.Max(1, multiplier);
-            float finalMassScore = baseMassScore * safeMultiplier;
+            float passiveSwingByMult = safeMultiplier >= 2 ? (1f + GravitySimulator.GlobalSwingByScoreBonus) : 1f;
+            float finalMassScore = baseMassScore * safeMultiplier * passiveSwingByMult;
 
             _currentMassScore = Mathf.Min(_currentMassScore + finalMassScore, _targetMassScore);
             bool reachedTargetNow = _currentMassScore >= _targetMassScore;

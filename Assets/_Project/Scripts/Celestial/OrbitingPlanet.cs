@@ -1,4 +1,5 @@
 using System;
+using StarForger.Core;
 using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
@@ -89,8 +90,8 @@ namespace StarForger.Celestial
         /// <summary>현재 행성의 물리 충돌 월드 반경</summary>
         public float CollisionWorldRadius => _cachedCollisionWorldRadius;
 
-        /// <summary>현재 행성의 스윙바이 감지 월드 반경</summary>
-        public float SwingByRadius => _cachedSwingByWorldRadius;
+        /// <summary>현재 행성의 스윙바이 감지 월드 반경 (챕터 패시브 보너스 자동 반영)</summary>
+        public float SwingByRadius => _cachedSwingByWorldRadius * GravitySimulator.GlobalSwingByRadiusMultiplier;
 
         /// <summary>현재 행성에 적용된 색상</summary>
         public Color PlanetColor => _planetColor;

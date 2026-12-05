@@ -71,6 +71,13 @@ namespace StarForger.Core
         private StageLoader _cachedStageLoader;
         private PlayerSaveData _saveData;
         private int _cachedUnlockedCount;
+        private int _cachedTotalEarnedStars;
+        private int _cachedCompletedChapterCount;
+        private float _cachedPassiveMassBonus;
+        private float _cachedPassiveSwingByBonus;
+        private float _cachedPassiveDustBonus;
+        private float _cachedPassiveSwingByRadiusBonus;
+        private int _cachedPassiveBonusAmmo;
         private bool _isLoaded;
 
         /// <summary>재화 또는 업그레이드 레벨이 변경될 때 호출됩니다.</summary>
@@ -160,11 +167,11 @@ namespace StarForger.Core
         /// <summary>다음 레벨 강화 시 적용될 운석 1발당 질량 점수</summary>
         public float NextAsteroidMass => GetAsteroidMassForLevel(Mathf.Min(MassLevel + 1, _massMaxLevel));
 
-        /// <summary>현재 스테이지 기본 운석 수에 더해지는 추가 운석 보유량</summary>
-        public int BonusAmmoCount => GetBonusAmmoForLevel(AmmoLevel);
+        /// <summary>현재 스테이지 기본 운석 수에 더해지는 추가 운석 보유량 (영구 업그레이드 + 챕터 패시브)</summary>
+        public int BonusAmmoCount => GetBonusAmmoForLevel(AmmoLevel) + TotalPassiveBonusAmmo;
 
-        /// <summary>다음 레벨 강화 시 적용될 추가 운석 보유량</summary>
-        public int NextBonusAmmoCount => GetBonusAmmoForLevel(Mathf.Min(AmmoLevel + 1, _ammoMaxLevel));
+        /// <summary>다음 레벨 강화 시 적용될 추가 운석 보유량 (영구 업그레이드 + 챕터 패시브)</summary>
+        public int NextBonusAmmoCount => GetBonusAmmoForLevel(Mathf.Min(AmmoLevel + 1, _ammoMaxLevel)) + TotalPassiveBonusAmmo;
 
         /// <summary>현재 1회 발사 시 동시에 날아가는 운석 개수</summary>
         public int CurrentProjectileCount => GetProjectileCountForLevel(MultiShotLevel);
@@ -178,14 +185,99 @@ namespace StarForger.Core
         /// <summary>다음 멀티 샷 레벨에 적용될 발당 질량 배율 (0 ~ 1)</summary>
         public float NextMultiShotDamageMultiplier => GetMultiShotDamageMultiplierForLevel(Mathf.Min(MultiShotLevel + 1, _multiShotMaxLevel));
 
-        /// <summary>질량 강화 × 멀티 샷 발당 배율이 반영된 실제 발사체 1발당 유효 질량 점수</summary>
-        public float EffectiveMassPerProjectile => CurrentAsteroidMass * CurrentMultiShotDamageMultiplier;
+        /// <summary>질량 강화 × 멀티 샷 발당 배율 × 챕터 패시브가 반영된 실제 발사체 1발당 유효 질량 점수</summary>
+        public float EffectiveMassPerProjectile => CurrentAsteroidMass * CurrentMultiShotDamageMultiplier * TotalPassiveMassMultiplier;
 
         /// <summary>다음 질량 강화 레벨 시 발사체 1발당 유효 질량 점수</summary>
-        public float NextEffectiveMassPerProjectile => NextAsteroidMass * CurrentMultiShotDamageMultiplier;
+        public float NextEffectiveMassPerProjectile => NextAsteroidMass * CurrentMultiShotDamageMultiplier * TotalPassiveMassMultiplier;
 
         /// <summary>현재 멀티 샷 레벨의 발사체 사이 확산 각도 (도 단위)</summary>
         public float SpreadAngleStep => GetSpreadAngleForLevel(MultiShotLevel);
+
+        /// <summary>챕터 완성 영구 패시브 합산 운석 질량 배율 (기본 1.0)</summary>
+        public float TotalPassiveMassMultiplier
+        {
+            get
+            {
+                EnsureLoaded();
+                return 1f + _cachedPassiveMassBonus;
+            }
+        }
+
+        /// <summary>챕터 완성 영구 패시브 합산 스윙바이 배수 보너스 비율 (기본 0.0, 예: 0.13 = +13%)</summary>
+        public float TotalPassiveSwingByBonus
+        {
+            get
+            {
+                EnsureLoaded();
+                return _cachedPassiveSwingByBonus;
+            }
+        }
+
+        /// <summary>챕터 완성 영구 패시브 합산 획득 StarDust 배율 (기본 1.0)</summary>
+        public float TotalPassiveDustMultiplier
+        {
+            get
+            {
+                EnsureLoaded();
+                return 1f + _cachedPassiveDustBonus;
+            }
+        }
+
+        /// <summary>챕터 완성 영구 패시브 합산 스윙바이 감지 반경 배율 (기본 1.0)</summary>
+        public float TotalPassiveSwingByRadiusMultiplier
+        {
+            get
+            {
+                EnsureLoaded();
+                return 1f + _cachedPassiveSwingByRadiusBonus;
+            }
+        }
+
+        /// <summary>챕터 완성 영구 패시브로 획득한 추가 보유 운석 수</summary>
+        public int TotalPassiveBonusAmmo
+        {
+            get
+            {
+                EnsureLoaded();
+                return _cachedPassiveBonusAmmo;
+            }
+        }
+
+        /// <summary>10/10 완전 정복한 챕터 개수</summary>
+        public int CompletedChapterCount
+        {
+            get
+            {
+                EnsureLoaded();
+                return _cachedCompletedChapterCount;
+            }
+        }
+
+        /// <summary>전체 스테이지에서 누적 획득한 총 별(★) 개수</summary>
+        public int TotalEarnedStars
+        {
+            get
+            {
+                EnsureLoaded();
+                return _cachedTotalEarnedStars;
+            }
+        }
+
+        /// <summary>현재 장착 중인 운석 스킨 ID</summary>
+        public string EquippedSkinId
+        {
+            get
+            {
+                EnsureLoaded();
+                return string.IsNullOrEmpty(_saveData.equippedSkinId)
+                    ? AsteroidSkinCatalog.DefaultSkinId
+                    : _saveData.equippedSkinId;
+            }
+        }
+
+        /// <summary>현재 장착 중인 운석 스킨 프리셋</summary>
+        public AsteroidSkinPreset EquippedSkinPreset => AsteroidSkinCatalog.GetById(EquippedSkinId);
 
         /// <summary>도감에서 아직 확인하지 않은 신규 해금 별이 있는지 여부 (Red Dot 알림용)</summary>
         public bool HasUnseenEncyclopediaStar
@@ -215,6 +307,12 @@ namespace StarForger.Core
         private void Awake()
         {
             EnsureLoaded();
+        }
+
+        private void Start()
+        {
+            // Awake 순서에 따라 StageLoader가 나중에 초기화된 경우를 대비해 Start에서 챕터 패시브 1회 재동기화
+            RecalculateChapterPassives();
         }
 
         /// <summary>
@@ -327,13 +425,28 @@ namespace StarForger.Core
         /// </summary>
         public void RecordStageClear(int stageIndex, int stageNumber, int usedAmmo)
         {
-            RecordStageClear(stageIndex, stageNumber, usedAmmo, 0);
+            RecordStageClear(stageIndex, stageNumber, usedAmmo, 0, 1, out _, out _);
         }
 
         /// <summary>
         /// 스테이지 클리어 기록과 클리어 보상 StarDust를 원자적으로 한 번에 반영하여 저장·알림합니다.
         /// </summary>
         public void RecordStageClear(int stageIndex, int stageNumber, int usedAmmo, int starDustReward)
+        {
+            RecordStageClear(stageIndex, stageNumber, usedAmmo, starDustReward, 1, out _, out _);
+        }
+
+        /// <summary>
+        /// 스테이지 클리어 기록, 3성 마스터리 별점 갱신 및 최초 달성 마스터리 보너스 StarDust를 원자적으로 반영하여 저장·알림합니다.
+        /// </summary>
+        public void RecordStageClear(
+            int stageIndex,
+            int stageNumber,
+            int usedAmmo,
+            int starDustReward,
+            int earnedStars,
+            out int masteryBonusStarDust,
+            out bool isNewBestStars)
         {
             EnsureLoaded();
 
@@ -343,13 +456,11 @@ namespace StarForger.Core
                 _saveData.unlockedStageIndex = nextUnlockedIndex;
             }
 
-            if (starDustReward > 0)
-            {
-                _saveData.starDust = AddStarDustClamped(_saveData.starDust, starDustReward);
-            }
-
             int safeStageNumber = Mathf.Max(1, stageNumber);
             int safeUsedAmmo = Mathf.Max(1, usedAmmo);
+            int safeEarnedStars = Mathf.Clamp(earnedStars, 1, 3);
+
+            int previousBestStars = 0;
 
             if (TryGetStageRecordIndex(safeStageNumber, out int recordIndex))
             {
@@ -360,11 +471,20 @@ namespace StarForger.Core
                     _cachedUnlockedCount++;
                     _saveData.hasUnseenEncyclopediaStar = true;
                 }
+                else
+                {
+                    previousBestStars = Mathf.Clamp(record.bestStars <= 0 ? 1 : record.bestStars, 1, 3);
+                }
 
                 record.clearCount++;
                 if (record.bestUsedAmmo <= 0 || safeUsedAmmo < record.bestUsedAmmo)
                 {
                     record.bestUsedAmmo = safeUsedAmmo;
+                }
+
+                if (safeEarnedStars > record.bestStars)
+                {
+                    record.bestStars = safeEarnedStars;
                 }
 
                 _saveData.stageRecords[recordIndex] = record;
@@ -377,14 +497,333 @@ namespace StarForger.Core
                     stageNumber = safeStageNumber,
                     isCleared = true,
                     bestUsedAmmo = safeUsedAmmo,
-                    clearCount = 1
+                    clearCount = 1,
+                    bestStars = safeEarnedStars
                 });
                 _stageRecordIndexMap[safeStageNumber] = newIndex;
                 _cachedUnlockedCount++;
                 _saveData.hasUnseenEncyclopediaStar = true;
             }
 
+            isNewBestStars = safeEarnedStars > previousBestStars;
+            masteryBonusStarDust = CalculateMasteryStarBonus(safeStageNumber, previousBestStars, safeEarnedStars);
+
+            int combinedDustReward = Mathf.Max(0, starDustReward) + masteryBonusStarDust;
+            if (combinedDustReward > 0)
+            {
+                _saveData.starDust = AddStarDustClamped(_saveData.starDust, combinedDustReward);
+            }
+
+            if (isNewBestStars)
+            {
+                _cachedTotalEarnedStars += (safeEarnedStars - previousBestStars);
+                TryAutoUnlockStarMilestoneSkins();
+            }
+
+            RecalculateChapterPassives();
             SaveAndNotify();
+        }
+
+        private static int CalculateMasteryStarBonus(int stageNumber, int previousBestStars, int newEarnedStars)
+        {
+            if (newEarnedStars <= previousBestStars)
+            {
+                return 0;
+            }
+
+            int bonus = 0;
+            // 2성 최초 달성 마스터리 보너스
+            if (previousBestStars < 2 && newEarnedStars >= 2)
+            {
+                bonus += 30 + (stageNumber * 2);
+            }
+
+            // 3성 최초 달성 마스터리 보너스
+            if (previousBestStars < 3 && newEarnedStars >= 3)
+            {
+                bonus += 60 + (stageNumber * 4);
+            }
+
+            return bonus;
+        }
+
+        /// <summary>
+        /// 지정한 챕터가 100% 완성(전 스테이지 클리어)되어 영구 패시브 보너스가 활성화되었는지 여부를 반환합니다.
+        /// </summary>
+        public bool IsChapterCompleted(string chapterId, StageDatabase database = null)
+        {
+            StageDatabase db = database != null ? database : ResolveStageDatabase();
+            GetChapterClearProgress(chapterId, db, out int cleared, out int total);
+            return total > 0 && cleared >= total;
+        }
+
+        /// <summary>
+        /// 챕터의 영구 패시브 보너스 내용을 UI 표시용 한글 문구로 반환합니다.
+        /// </summary>
+        public static string GetChapterPassiveDescription(StarChapterData chapter)
+        {
+            if (chapter == null)
+            {
+                return string.Empty;
+            }
+
+            string tag = chapter.passiveRewardTag != null ? chapter.passiveRewardTag.Trim().ToUpperInvariant() : string.Empty;
+            switch (tag)
+            {
+                case "CH01_STARDUST_5": return "StarDust +5%";
+                case "CH02_MASS_5": return "운석 질량 +5%";
+                case "CH03_SWINGBY_5": return "스윙바이 +5% · 반경 +4%";
+                case "CH04_AMMO_1": return "보유 운석 +1발";
+                case "CH05_SWINGBY_8": return "스윙바이 +8% · 반경 +4%";
+                case "CH06_MASS_8": return "운석 질량 +8%";
+                case "CH07_STARDUST_10": return "StarDust +10%";
+                case "CH08_SWINGBY_10": return "스윙바이 +10% · 반경 +4%";
+                case "CH09_MASS_12": return "운석 질량 +12%";
+                case "CH10_COSMIC_MASTER": return "전 스탯 마스터리 (질량·재화·스윙바이 +10%)";
+                default:
+                    switch (Mathf.Max(1, chapter.chapterNumber) % 4)
+                    {
+                        case 1: return "StarDust +8%";
+                        case 2: return "운석 질량 +5%";
+                        case 3: return "스윙바이 +5% · 반경 +4%";
+                        default: return "스윙바이 +5% · StarDust +5%";
+                    }
+            }
+        }
+
+        /// <summary>
+        /// StageDatabase의 모든 챕터 완성 여부를 스캔해 합산 영구 패시브 버프를 재계산하고 GravitySimulator에 동기화합니다.
+        /// </summary>
+        public void RecalculateChapterPassives(StageDatabase database = null)
+        {
+            EnsureLoaded();
+
+            _cachedCompletedChapterCount = 0;
+            _cachedPassiveMassBonus = 0f;
+            _cachedPassiveSwingByBonus = 0f;
+            _cachedPassiveDustBonus = 0f;
+            _cachedPassiveSwingByRadiusBonus = 0f;
+            _cachedPassiveBonusAmmo = 0;
+
+            StageDatabase db = database != null ? database : ResolveStageDatabase();
+            if (db != null && db.chapters != null)
+            {
+                int chapterCount = db.chapters.Count;
+                for (int c = 0; c < chapterCount; c++)
+                {
+                    StarChapterData chapter = db.chapters[c];
+                    if (chapter == null || !chapter.IsValid)
+                    {
+                        continue;
+                    }
+
+                    GetChapterClearProgress(chapter.chapterId, db, out int cleared, out int total);
+                    if (total > 0 && cleared >= total)
+                    {
+                        _cachedCompletedChapterCount++;
+                        AccumulateChapterPassive(chapter);
+                    }
+                }
+            }
+
+            GravitySimulator.GlobalSwingByRadiusMultiplier = 1f + _cachedPassiveSwingByRadiusBonus;
+            GravitySimulator.GlobalSwingByScoreBonus = _cachedPassiveSwingByBonus;
+        }
+
+        private void AccumulateChapterPassive(StarChapterData chapter)
+        {
+            string tag = chapter.passiveRewardTag != null ? chapter.passiveRewardTag.Trim().ToUpperInvariant() : string.Empty;
+            switch (tag)
+            {
+                case "CH01_STARDUST_5":
+                    _cachedPassiveDustBonus += 0.05f;
+                    break;
+                case "CH02_MASS_5":
+                    _cachedPassiveMassBonus += 0.05f;
+                    break;
+                case "CH03_SWINGBY_5":
+                    _cachedPassiveSwingByBonus += 0.05f;
+                    _cachedPassiveSwingByRadiusBonus += 0.04f;
+                    break;
+                case "CH04_AMMO_1":
+                    _cachedPassiveBonusAmmo += 1;
+                    break;
+                case "CH05_SWINGBY_8":
+                    _cachedPassiveSwingByBonus += 0.08f;
+                    _cachedPassiveSwingByRadiusBonus += 0.04f;
+                    break;
+                case "CH06_MASS_8":
+                    _cachedPassiveMassBonus += 0.08f;
+                    break;
+                case "CH07_STARDUST_10":
+                    _cachedPassiveDustBonus += 0.10f;
+                    break;
+                case "CH08_SWINGBY_10":
+                    _cachedPassiveSwingByBonus += 0.10f;
+                    _cachedPassiveSwingByRadiusBonus += 0.04f;
+                    break;
+                case "CH09_MASS_12":
+                    _cachedPassiveMassBonus += 0.12f;
+                    break;
+                case "CH10_COSMIC_MASTER":
+                    _cachedPassiveMassBonus += 0.10f;
+                    _cachedPassiveDustBonus += 0.10f;
+                    _cachedPassiveSwingByBonus += 0.10f;
+                    _cachedPassiveSwingByRadiusBonus += 0.06f;
+                    break;
+                default:
+                    // 11챕터 이후 자동 순환 매핑
+                    switch (Mathf.Max(1, chapter.chapterNumber) % 4)
+                    {
+                        case 1:
+                            _cachedPassiveDustBonus += 0.08f;
+                            break;
+                        case 2:
+                            _cachedPassiveMassBonus += 0.05f;
+                            break;
+                        case 3:
+                            _cachedPassiveSwingByBonus += 0.05f;
+                            _cachedPassiveSwingByRadiusBonus += 0.04f;
+                            break;
+                        default:
+                            _cachedPassiveSwingByBonus += 0.05f;
+                            _cachedPassiveDustBonus += 0.05f;
+                            break;
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>지정한 운석 스킨이 해금되어 있는지 확인합니다.</summary>
+        public bool IsSkinUnlocked(string skinId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(skinId)
+                || string.Equals(skinId, AsteroidSkinCatalog.DefaultSkinId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (_saveData.unlockedSkinIds != null)
+            {
+                for (int i = 0; i < _saveData.unlockedSkinIds.Count; i++)
+                {
+                    if (string.Equals(_saveData.unlockedSkinIds[i], skinId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            AsteroidSkinPreset preset = AsteroidSkinCatalog.GetById(skinId);
+            return preset.RequiredTotalStars > 0 && _cachedTotalEarnedStars >= preset.RequiredTotalStars;
+        }
+
+        /// <summary>누적 별 달성 조건으로 스킨을 무료 해금할 수 있는지 여부를 반환합니다.</summary>
+        public bool CanUnlockSkinByStars(AsteroidSkinPreset preset)
+        {
+            EnsureLoaded();
+            return preset != null && preset.RequiredTotalStars > 0 && _cachedTotalEarnedStars >= preset.RequiredTotalStars;
+        }
+
+        /// <summary>
+        /// 운석 스킨을 StarDust 구매 또는 누적 별 조건으로 해금하고 즉시 장착합니다.
+        /// 이미 해금된 스킨이면 장착만 수행합니다.
+        /// </summary>
+        public bool TryPurchaseOrEquipSkin(string skinId)
+        {
+            EnsureLoaded();
+            AsteroidSkinPreset preset = AsteroidSkinCatalog.GetById(skinId);
+            if (preset == null)
+            {
+                return false;
+            }
+
+            if (IsSkinUnlocked(preset.Id))
+            {
+                AddSkinIdIfMissing(preset.Id);
+                return TryEquipSkin(preset.Id);
+            }
+
+            if (CanUnlockSkinByStars(preset))
+            {
+                AddSkinIdIfMissing(preset.Id);
+                _saveData.equippedSkinId = preset.Id;
+                SaveAndNotify();
+                return true;
+            }
+
+            if (_saveData.starDust < preset.StarDustCost)
+            {
+                return false;
+            }
+
+            _saveData.starDust -= preset.StarDustCost;
+            AddSkinIdIfMissing(preset.Id);
+            _saveData.equippedSkinId = preset.Id;
+            SaveAndNotify();
+            return true;
+        }
+
+        /// <summary>해금된 운석 스킨을 장착하고 저장합니다.</summary>
+        public bool TryEquipSkin(string skinId)
+        {
+            EnsureLoaded();
+            AsteroidSkinPreset preset = AsteroidSkinCatalog.GetById(skinId);
+            if (preset == null || !IsSkinUnlocked(preset.Id))
+            {
+                return false;
+            }
+
+            AddSkinIdIfMissing(preset.Id);
+            if (string.Equals(_saveData.equippedSkinId, preset.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            _saveData.equippedSkinId = preset.Id;
+            SaveAndNotify();
+            return true;
+        }
+
+        private void AddSkinIdIfMissing(string skinId)
+        {
+            if (_saveData.unlockedSkinIds == null)
+            {
+                _saveData.unlockedSkinIds = new List<string>(6);
+            }
+
+            for (int i = 0; i < _saveData.unlockedSkinIds.Count; i++)
+            {
+                if (string.Equals(_saveData.unlockedSkinIds[i], skinId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            _saveData.unlockedSkinIds.Add(skinId);
+        }
+
+        private void TryAutoUnlockStarMilestoneSkins()
+        {
+            AsteroidSkinPreset[] presets = AsteroidSkinCatalog.Presets;
+            for (int i = 0; i < presets.Length; i++)
+            {
+                if (presets[i].RequiredTotalStars > 0 && _cachedTotalEarnedStars >= presets[i].RequiredTotalStars)
+                {
+                    AddSkinIdIfMissing(presets[i].Id);
+                }
+            }
+        }
+
+        private StageDatabase ResolveStageDatabase()
+        {
+            if (_cachedStageLoader == null)
+            {
+                _cachedStageLoader = FindFirstObjectByType<StageLoader>();
+            }
+
+            return _cachedStageLoader != null ? _cachedStageLoader.Database : null;
         }
 
         /// <summary>
@@ -510,6 +949,7 @@ namespace StarForger.Core
             EnsureLoaded();
             ApplyUnlockAllRecords(_saveData, database);
             RebuildStageRecordCache();
+            RecalculateChapterPassives(database);
             SaveAndNotify();
         }
 
@@ -548,6 +988,7 @@ namespace StarForger.Core
                     StageProgressRecord record = saveData.stageRecords[existingIndex];
                     record.isCleared = true;
                     record.clearCount = Mathf.Max(1, record.clearCount);
+                    record.bestStars = Mathf.Clamp(Mathf.Max(record.bestStars, 2), 1, 3);
                     if (record.bestUsedAmmo <= 0)
                     {
                         record.bestUsedAmmo = sampleBestAmmo;
@@ -563,7 +1004,8 @@ namespace StarForger.Core
                         stageNumber = stageNumber,
                         isCleared = true,
                         bestUsedAmmo = sampleBestAmmo,
-                        clearCount = 1
+                        clearCount = 1,
+                        bestStars = 2
                     });
                     indexMap[stageNumber] = newIndex;
                 }
@@ -609,6 +1051,7 @@ namespace StarForger.Core
         {
             _stageRecordIndexMap.Clear();
             _cachedUnlockedCount = 0;
+            _cachedTotalEarnedStars = 0;
 
             if (_saveData == null || _saveData.stageRecords == null)
             {
@@ -622,6 +1065,7 @@ namespace StarForger.Core
                 if (record.isCleared)
                 {
                     _cachedUnlockedCount++;
+                    _cachedTotalEarnedStars += Mathf.Clamp(record.bestStars <= 0 ? 1 : record.bestStars, 1, 3);
                 }
             }
         }
@@ -664,6 +1108,7 @@ namespace StarForger.Core
             _saveData.Sanitize();
             RebuildStageRecordCache();
             _isLoaded = true;
+            RecalculateChapterPassives();
             OnUpgradeDataChanged?.Invoke();
         }
 
@@ -679,7 +1124,9 @@ namespace StarForger.Core
             _saveData.ammoLevel = Mathf.Clamp(_saveData.ammoLevel, 1, _ammoMaxLevel);
             _saveData.multiShotLevel = Mathf.Clamp(_saveData.multiShotLevel, 1, _multiShotMaxLevel);
             RebuildStageRecordCache();
+            TryAutoUnlockStarMilestoneSkins();
             _isLoaded = true;
+            RecalculateChapterPassives();
         }
 
         private static int AddStarDustClamped(int current, int delta)

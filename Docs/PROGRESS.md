@@ -143,6 +143,26 @@
 | `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` & `MainGame.unity` | `StarForger.Gameplay` | `ShiftOnShot` 최소 각도 변화량(`_minShiftAngleDelta = arcHalfAngle * 0.75f`, 10회 Zero-GC 랜덤 샘플링 + 반대 구간 폴백) 보장 랜덤 이동으로 좌/중앙/우 고른 배치 구현; `PendulumOrbit` `_continuePendulumWhileAiming = true`(`_pendulumAimSpeedMultiplier = 1f`)로 조준 중 연속 왕복 이동 + 순수 스크린 좌표 델타 당김 벡터 계산 + 매 프레임 `OnAimUpdated`로 `TrajectoryPredictor`·`AsteroidSpawner` 실시간 동기화 |
 | `Assets/_Project/Scripts/Editor/Patch2UIPackager.cs` *(확장)* | `StarForger.Editor` | 원클릭 메뉴 `StarForger > Setup Chapter Dropdown UI` 추가 — `ChapterDropdownDismissBlocker`·`ChapterDropdownPanel`(`ScrollRect`/`Viewport`/`Content`/`ChapterDropdownItemTemplate`) 계층 생성, 한글 TMP 폰트 및 5개 `[SerializeField]` 자동 연결, `SlingshotController` 실시간 진자 옵션 동기화 (`#if UNITY_EDITOR`) |
 
+### 패치 3 — 360° 공전 카메라 · 4대 특수 천체 기믹 · 3성 마스터리 & 패시브 · 운석 스킨 격납고 *(완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Core/OrbitalCameraController.cs` & `Visuals/StarfieldBackground.cs` | `StarForger.Core` / `Visuals` | `CameraRig` 2단 계층(`Main Camera` 로컬 쉐이크 분리) 360° 공전 카메라 + 105개 3단 깊이(`0.15/0.35/0.60`) 프로시저럴 도트 패럴랙스 우주 별빛 배경 |
+| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` / `UI/FloatingTextManager.cs` / `Core/FeedbackManager.cs` | `StarForger.Gameplay` / `UI` / `Core` | `FullOrbit` 360° 공전 발사대(`14~20°/초`, 72세그먼트 원형 레일 `alpha 0.12`, 조준 중 연속 공전), 카메라 `right/up` 기준 드래그 투영, 플로팅 텍스트 카메라 회전 정립, `CameraRig` 하 `localPosition = Vector3.zero` 쉐이크 보정 |
+| `Assets/_Project/Scripts/Celestial/Gimmicks/ArcShieldGimmick.cs` / `BinaryStarGimmick.cs` / `BlackHoleGimmick.cs` / `WormholeGimmick.cs` / `GimmickVisualUtility.cs` | `StarForger.Celestial.Gimmicks` | 4대 특수 천체 기믹 구현 (`ArcShield` 미래 각도 호 차단, `BinaryStar` 이중 공전·이중 `OrbitalTrailEffect`·동반성 `1.2x` 합산, `BlackHole` 초강력 중력·사건의 지평선·`+2` 배수/`1.15x` 스윙바이, `Wormhole` 양방향 포털·`0.25s` 쿨타임) |
+| `Assets/_Project/Scripts/Core/GravitySimulator.cs` / `Celestial/GravitySource.cs` / `Gameplay/AsteroidProjectile.cs` / `Gameplay/TrajectoryPredictor.cs` / `Core/StageLoader.cs` | `StarForger.Core` / `Celestial` / `Gameplay` | `IOrbitPositionPredictor` 확장, 4대 기믹 단일 진실 공급원 통합, 웜홀 세그먼트 분리 예측(브랜치당 3 `LineRenderer`, 최대 2회 텔레포트, Zero-GC), 고정 무게중심 앵커 기반 `StageLoader` 기믹 스위칭 + VFX/Feedback/Audio 이벤트 연동 |
+| `Assets/_Project/Scripts/Data/PlayerSaveData.cs` / `Data/AsteroidSkinData.cs` / `Core/UpgradeManager.cs` / `Core/GameManager.cs` | `StarForger.Data` / `Core` | 3성 마스터리(`bestStars`, 구 세이브 자동 마이그레이션, 최초 달성 마스터리 보너스 `StarDust`), 10개 챕터 완성 영구 패시브 합산 반영, 6종 운석 스킨 프리셋(`classic_rock` ~ `golden_nova`) 해금/장착 및 `AsteroidSpawner` 자동 적용 |
+| `Assets/_Project/Scripts/UI/SkinShopPanelUI.cs` / `ResultPanelUI.cs` / `EncyclopediaSlotUI.cs` / `EncyclopediaPanelUI.cs` / `HUDController.cs` / `Core/AppLifecycleManager.cs` | `StarForger.UI` / `Core` | 로비 우측 하단 `[운석 스킨]` 대칭 버튼 + 2열 6종 스킨 격납고 모달, 결과/도감 3성 별점(`★ ★ ★`)·패시브 활성 배너 표시, `AppLifecycleManager` Back 스택 등록 |
+| `Assets/_Project/Scripts/Editor/Patch3SetupTool.cs` / `StageBalanceGenerator.cs` / `StarStageCsvImporterWindow.cs` / `Data/CSV/Chapters/Ch05~Ch10` | `StarForger.Editor` / *(데이터)* | Ch.05~10 후반 18개 스테이지 `FullOrbit` 배치, Dry Run 분포 리포트 확장, 원클릭 메뉴 `StarForger > Apply Patch 3 Setup & Wire Scene` 구축 (`#if UNITY_EDITOR`) |
+
+### 패치 3.5 — UI 겹침·가독성 일괄 교정 · 타원 궤도(`EllipticalOrbit`) 주력화 · 좌·우 측면 발사각 제한 *(완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/UI/EncyclopediaSlotUI.cs` / `EncyclopediaPanelUI.cs` / `Editor/Patch2UIPackager.cs` | `StarForger.UI` / `Editor` | 슬롯 우측 상단 `[최소 X발]` 배지 단일화 + 아이콘↔이름 중앙 `★ ★ ★` 분리, 도감 상세 중복 최소발사 줄 제거 + 6행 여유 행간·22px 설명 여백, 챕터 드롭다운 우측 `10/10 ★` 184px 비잘림 확장 |
+| `Assets/_Project/Scripts/Data/StarStageData.cs` / `Core/CameraViewportFitter.cs` / `Core/OrbitalCameraController.cs` / `Core/StageLoader.cs` | `StarForger.Data` / `Core` | `LaunchOriginMode.EllipticalOrbit` + `launchOrbitSpeedDeg`/`launchOrbitEccentricity`/`launchOrbitTiltDeg` 추가, 타원 근일점/원일점 `SmoothDamp` 오프셋·미세 줌아웃(`1.0~1.16x`) 보정 및 스테이지 로드 연동 |
+| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` | `StarForger.Gameplay` | 케플러 속도 변조(`0.80x~1.25x`) 타원 궤도 이동·72세그먼트 닫힌 타원 레일(`alpha 0.12`), SSOT `CalculateLaunchVelocity` 측면 발사각 제한(`32°~105°`, `±3°` 히스테리시스, 속력 보존) 및 Zero-GC 좌·우 허용 부채꼴 가이드(금지 구역 진입 시 앰버 강조) 구현 |
+| `Assets/_Project/Scripts/Editor/StageBalanceGenerator.cs` / `StarStageCsvImporterWindow.cs` / `Data/CSV/Chapters/Ch01~Ch10` | `StarForger.Editor` / *(데이터)* | 20컬럼 CSV 스키마(`launchOrbitSpeedDeg` 음수 시계 방향 지원 + `launchOrbitEccentricity`), Ch.01 입문(`FixedCenter` 2 / `ShiftOnShot` 4 / `PendulumOrbit` 4) 및 Ch.02~10 360° 공전 주력화(`FullOrbit` 46 / `EllipticalOrbit` 44) 반영 |
+| `Assets/_Project/Scripts/Editor/Patch3PolishTool.cs` & `Patch3SetupTool.cs` | `StarForger.Editor` | 원클릭 메뉴 `StarForger > Apply Patch 3.5 UI Fixes & Orbit Polish` 신설 — 클리어 7단 비겹침, `EncyclopediaSlotUI.prefab` 중앙 3성, 도감 상세·드롭다운 폭, 측면 발사각·타원 카메라 기본값 일괄 교정 (`#if UNITY_EDITOR`) |
+
 ---
 
 ## 2. 로컬 저장 파일 구조 및 `MainGame` 씬 구성
@@ -171,9 +191,11 @@
 ### `MainGame.unity` 씬 하이어라키 및 컴포넌트 참조 연결 표
 | Hierarchy 경로 | 주요 컴포넌트 | Inspector 설정 및 참조 연결 |
 | :--- | :--- | :--- |
-| **`Main Camera`** | `Camera`, `CameraViewportFitter` | Clear Flags: Solid Color, `Orthographic` (`8.89` preview), `_targetWorldWidth = 10` |
-| **`GameManager`** | `GameManager` | `_initialStageIndex = 0`, `_upgradeManager`, `_stageLoader`, `_slingshotController`, `_asteroidSpawner`, `_targetStar` |
-| **`StageLoader`** | `StageLoader` | `_stageDatabase` → `StageDatabase.asset`, `_planetPrefab` → `OrbitingPlanet.prefab`, `_targetStar` → `TestStar`, `_gameManager` |
+| **`CameraRig`** *(패치 3 추가)* | `OrbitalCameraController` | `Main Camera` 부모 리그. 일반 모드 `(0, 0, -10)` 정렬, `FullOrbit` 모드 시 항성 중상단·발사대 중하단 유지 360° 회전 |
+| ↳ **`Main Camera`** | `Camera`, `CameraViewportFitter` | `localPosition = (0, 0, 0)`, `Orthographic` (`8.89` preview), `_targetWorldWidth = 10` (`FeedbackManager` 로컬 쉐이크 전담) |
+| **`StarfieldBackground`** *(패치 3 추가)* | `StarfieldBackground` | 105개 3단 깊이(`0.15/0.35/0.60`) 도트 패럴랙스 우주 별빛 배경 |
+| **`GameManager`** | `GameManager` | `_initialStageIndex = 0`, 3성 마스터리 추적(`_usedShotCount`, `_hadSwingByHit`, `_hazardCrashCount`), `_upgradeManager`, `_stageLoader`, `_slingshotController`, `_asteroidSpawner`, `_targetStar` |
+| **`StageLoader`** | `StageLoader` | `_stageDatabase` → `StageDatabase.asset`, `_planetPrefab`, `_targetStar`, `_gameManager`, `_orbitalCameraController`, 하위 4대 기믹(`Gimmick_ArcShield` / `Gimmick_BinaryStar` / `Gimmick_BlackHole` / `Gimmick_Wormhole`) |
 | **`UpgradeManager`** *(Phase 3-1 추가)* | `UpgradeManager` | 질량(`10`, `+5`, Max `20`, `30`, `1.35x`), 보유량(`+1`, Max `10`, `50`, `1.5x`), 멀티샷(`1~5발`, 발당 `100~38%`, 확산 `8~11°`, `100`, `1.8x`) |
 | **`GameplaySystems`** | `SlingshotController`, `AsteroidSpawner` | `SlingshotController`: 비선형 커브(`2.4~13.57`, 드래그 `4.6`, 지수 `1.35`), 순수 스크린 델타 조준, 장력 링 색상 피드백, 쿨타임 `0.65s`, 동적 발사대 UX(`ShiftOnShot` 최소 거리 `0.75x` 보장 랜덤 이동·레일·예고 링·트레일·도착 핑, `Pendulum 0.48` 조준 중 연속 이동) / `AsteroidSpawner`: `EffectiveMassPerProjectile` 적용 |
 | ↳ **`LaunchOrigin`** | `SpriteRenderer` | 발사 기준점 `(0, -5.2, 0)` (동적 발사대 이동 및 장전 `0→1` 스케일/플래시 연출 대상) |
@@ -184,14 +206,15 @@
 | ↳ **`SafeAreaRoot`** *(Phase 3-6 추가)* | `SafeAreaFitter` (`_minBottomPaddingPx=48`) | `TopProgressHUD`, `AmmoIconBar`, `LobbyOverlay`를 `Screen.safeArea` 및 최소 하단 패딩 안쪽으로 안전 배치 |
 | ↳↳ **`TopProgressHUD`** *(패치 2 보정)* | `TopActionRow`(`StarDustBadge` + `SettingsIconButton` 118px 일치/20px 간격), `StageInfoGroup`(`CanvasGroup`, `StageProgressRow`, `StarSubtitleRow`) | 우상단 재화·설정 정렬 + `Lobby` 숨김 / `Playing` 페이드 인 스테이지 진행 바 |
 | ↳↳ **`AmmoIconBar`** *(패치 2 보정)* | `AmmoIconBarUI`, `CanvasGroup`, `HorizontalLayoutGroup`, `AmmoIcon_01~15`, `OverflowText` | `SafeAreaRoot` 내 하단 `44px` 여백, `Lobby` 숨김 / `Playing` 페이드 인 아이콘형 잔여 운석 바 |
-| ↳↳ **`LobbyOverlay`** *(패치 2 보정)* | `CanvasGroup`, `LobbySlideContent`, `TitleLogoGroup`, `DragGuide`(LaunchOrigin 동적 정렬), `LobbyEncyclopediaButton`(좌측 `24px`, 업그레이드 `+26px`), `LobbyUpgradePanel`(좌우 `24px`, 간격 `14px`) | 비차단 심리스 로비 + 엄지 영역 도감 카드 + 여백/AutoSize 보정 3종 업그레이드 |
-| ↳ **`DopamineResultPanel`** *(Phase 3-5 추가, 초기 비활성)* | `ResultPanelUI`, `CanvasGroup`, `SafeAreaContent`(`SafeAreaFitter`), `ClearView`, `FailView`(`FailUpgradePanel`) | 풀스크린 딤 배경 + Safe Area 내 클리어 보상 카운팅/대형 `[NEXT]` 및 실패 진화% 게이지/인라인 업그레이드/`[RETRY]` |
-| ↳ **`EncyclopediaPanel`** *(패치 3-1.5 확장, 초기 비활성)* | `EncyclopediaPanelUI`, 풀스크린 완전 불투명 `#0A0E1A` 배경 + `SafeAreaContent`(`SafeAreaFitter`) 내 5단(`Header` 100px / `FilterBar` Tab 72px + Filter 60px / `StarScrollView` 가변 21슬롯 / `DetailPanel` 450px) + `ChapterDropdownDismissBlocker` + `ChapterDropdownPanel`(최대 `520px` 스크롤 드롭다운) | 뒷배경 비침 차단, 5단 절대 비겹침, 챕터 드롭다운 수집률 선택, 수백 개 항성 대응 Zero-GC 가상화 도감 |
+| ↳↳ **`LobbyOverlay`** *(패치 3 확장)* | `CanvasGroup`, `LobbySlideContent`, `TitleLogoGroup`, `DragGuide`, `LobbyEncyclopediaButton`(좌측 `24px`), `LobbySkinShopButton`(우측 `24px` 대칭), `LobbyUpgradePanel` | 비차단 심리스 로비 + 좌/우 대칭 엄지 영역 도감/스킨 카드 + 여백/AutoSize 보정 3종 업그레이드 |
+| ↳ **`DopamineResultPanel`** *(패치 3 확장, 초기 비활성)* | `ResultPanelUI`, `CanvasGroup`, `SafeAreaContent`, `ClearView`(`ClearStarsText`, `ClearMasteryBonusText`), `FailView`(`FailUpgradePanel`) | 클리어 3성(`★ ★ ★`)·마스터리 보너스·보상 카운팅/대형 `[NEXT]` 및 실패 진화% 게이지/인라인 업그레이드/`[RETRY]` |
+| ↳ **`EncyclopediaPanel`** *(패치 3 확장, 초기 비활성)* | `EncyclopediaPanelUI`, 불투명 `#0A0E1A` + `SafeAreaContent` 내 5단(`Header`+`ChapterPassiveStatusText` / `FilterBar` / `StarScrollView` 21슬롯 / `DetailPanel`) + `ChapterDropdownPanel` | 챕터 드롭다운 수집률·`★패시브` 활성 표기, 슬롯·상세 3성 별점, Zero-GC 가상화 도감 |
+| ↳ **`SkinShopPanel`** *(패치 3 추가, 초기 비활성)* | `SkinShopPanelUI`, `SafeAreaContent`, `ModalCard`, `SkinCardsGrid`(2열 × 3행 = 6종 카드) | StarDust/누적 150성 운석 스킨 6종 미리보기·구매·장착 격납고 모달 |
 | ↳ **`SettingsPanel`** *(Phase 3-5 추가, 초기 비활성)* | `SettingsPanelUI`, `SafeAreaContent`(`SafeAreaFitter`), `SoundToggleButton`, `HapticToggleButton`, `ResetDataButton`, `CloseButton` | 설정 모달 (풀스크린 딤 배경 + Safe Area 카드, 사운드·진동 토글 + 2회 확인 초기화) |
 | ↳ **`ExitConfirmPanel`** *(패치 2 추가, 초기 비활성)* | `ExitConfirmPanelUI`, `SafeAreaContent`(`SafeAreaFitter`), `CancelButton`, `ExitButton` | 안드로이드 뒤로가기 종료 확인 모달 (iOS 자동 비활성화) |
 | ↳ **`SplashLoadingPanel`** *(패치 2 추가, 최상위 활성)* | `SplashLoadingUI`, `CanvasGroup`, `SafeAreaContent`, `StarEmblem`, `LoadingProgressSlider`, `LoadingStatusText` | 앱 시작 `#0A0E1A` 부트/로딩 오버레이 (`1.0초` 채움 + `0.35초` 페이드 아웃) |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
-| **`AppLifecycleManager`** *(패치 3-1.5 확장)* | `AppLifecycleManager` | 백그라운드·종료 자동 저장 + New Input System 안드로이드 Back 우선순위 스택 제어(`ExitConfirm → Settings → 도감 챕터 드롭다운 → 도감 → ExitConfirm`) |
+| **`AppLifecycleManager`** *(패치 3 확장)* | `AppLifecycleManager` | 백그라운드·종료 자동 저장 + New Input System 안드로이드 Back 우선순위 스택(`ExitConfirm → Settings → SkinShop → 도감 드롭다운 → 도감 → ExitConfirm`) |
 | **`VFXManager`** *(Phase 3-3 추가)* | `VFXManager` | `_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab` 연결 (시스템 참조 자동 탐색 지원) |
 | **`FeedbackManager`** *(Phase 3-3 추가)* | `FeedbackManager` | 발사/행성 충돌/별 흡수/진화 클리어 카메라 쉐이크 및 히트스톱 수치 제어 (참조 자동 탐색 지원) |
 | **`AudioManager`** *(Phase 3-3 추가)* | `AudioManager` | `_bgmClip` 및 7종 SFX `AudioClip` 슬롯(`_swingByClip` 포함), `_muteToggleButton`(선택), 6채널 SFX 풀 자동 생성 |
@@ -207,6 +230,6 @@
 
 ## 3. 향후 작업 로드맵 (Next Steps)
 
-### 패치 3 (후속) — 엔드게임 기믹 실구현, 3성 마스터리 & 출시 폴리싱
-* `StarStageData.gimmickTag`(`ArcShield`, `BinaryStar`, `BlackHole`, `Wormhole`), `parShots`(3성 마스터리) 및 `StarChapterData.passiveRewardTag`를 활용한 엔드게임 기믹·챕터 완성 영구 보상·잔여 `StarDust` 소비처 실구현
-* `Assets/_Project/Data/CSV/Chapters/`에 `Ch11_*.csv`~`Ch30_*.csv` 추가로 300+ 무중단 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
+### 패치 4 (후속) — 대규모 콘텐츠 확장, 비주얼 셰이더 & 글로벌 출시 폴리싱
+* `Assets/_Project/Data/CSV/Chapters/`에 `Ch11_*.csv`~`Ch30_*.csv` 추가로 300+ 무중단 확장 (자동 순환 챕터 패시브·점근선 밸런서 연동 완료)
+* URP 2D Bloom/발광 셰이더 머티리얼 고도화, 실제 우주 앰비언트 BGM·타격/스윙바이/웜홀 오디오 에셋 연결, Android AAB / iOS Xcode 출시 빌드 QA

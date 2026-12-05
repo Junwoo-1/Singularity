@@ -22,6 +22,9 @@ namespace StarForger.Data
 
         [Tooltip("총 클리어 횟수")]
         public int clearCount;
+
+        [Tooltip("패치 3: 획득한 최고 별점 (0 = 미클리어, 1 ~ 3성)")]
+        public int bestStars;
     }
 
     /// <summary>
@@ -56,6 +59,12 @@ namespace StarForger.Data
         [Tooltip("스테이지별 클리어 및 최소 운석 사용 기록 리스트")]
         public List<StageProgressRecord> stageRecords = new List<StageProgressRecord>();
 
+        [Tooltip("패치 3: 해금 보유 중인 운석 스킨 ID 목록")]
+        public List<string> unlockedSkinIds = new List<string>();
+
+        [Tooltip("패치 3: 현재 장착 중인 운석 스킨 ID")]
+        public string equippedSkinId = AsteroidSkinCatalog.DefaultSkinId;
+
         /// <summary>
         /// 역직렬화 직후 누락되거나 손상된 필드 범위를 기본값으로 보정하고,
         /// 잘못된 레코드 제거 및 중복 stageNumber 병합을 수행합니다.
@@ -76,62 +85,102 @@ namespace StarForger.Data
             if (stageRecords == null)
             {
                 stageRecords = new List<StageProgressRecord>();
-                return;
             }
 
-            if (stageRecords.Count == 0)
+            if (stageRecords.Count > 0)
             {
-                return;
-            }
+                // 유효하지 않은 stageNumber(<= 0) 레코드를 제거하고 중복 stageNumber는 최선 기록으로 병합
+                Dictionary<int, int> seenByStageNumber = new Dictionary<int, int>(stageRecords.Count);
+                int writeIndex = 0;
 
-            // 유효하지 않은 stageNumber(<= 0) 레코드를 제거하고 중복 stageNumber는 최선 기록으로 병합
-            Dictionary<int, int> seenByStageNumber = new Dictionary<int, int>(stageRecords.Count);
-            int writeIndex = 0;
-
-            for (int i = 0; i < stageRecords.Count; i++)
-            {
-                StageProgressRecord record = stageRecords[i];
-                if (record.stageNumber <= 0)
+                for (int i = 0; i < stageRecords.Count; i++)
                 {
-                    continue;
-                }
-
-                record.clearCount = record.isCleared ? Mathf.Max(1, record.clearCount) : 0;
-                record.bestUsedAmmo = record.isCleared ? Mathf.Max(0, record.bestUsedAmmo) : 0;
-
-                if (seenByStageNumber.TryGetValue(record.stageNumber, out int existingIndex))
-                {
-                    StageProgressRecord existing = stageRecords[existingIndex];
-                    existing.isCleared |= record.isCleared;
-                    if (existing.isCleared)
+                    StageProgressRecord record = stageRecords[i];
+                    if (record.stageNumber <= 0)
                     {
-                        existing.clearCount = Mathf.Max(1, Mathf.Max(existing.clearCount, record.clearCount));
-                        if (record.bestUsedAmmo > 0)
+                        continue;
+                    }
+
+                    record.clearCount = record.isCleared ? Mathf.Max(1, record.clearCount) : 0;
+                    record.bestUsedAmmo = record.isCleared ? Mathf.Max(0, record.bestUsedAmmo) : 0;
+                    // 기존 세이브 파일 마이그레이션: 클리어 기록은 있으나 bestStars == 0이면 1성 자동 부여
+                    record.bestStars = record.isCleared ? Mathf.Clamp(record.bestStars <= 0 ? 1 : record.bestStars, 1, 3) : 0;
+
+                    if (seenByStageNumber.TryGetValue(record.stageNumber, out int existingIndex))
+                    {
+                        StageProgressRecord existing = stageRecords[existingIndex];
+                        existing.isCleared |= record.isCleared;
+                        if (existing.isCleared)
                         {
-                            existing.bestUsedAmmo = existing.bestUsedAmmo <= 0
-                                ? record.bestUsedAmmo
-                                : Mathf.Min(existing.bestUsedAmmo, record.bestUsedAmmo);
+                            existing.clearCount = Mathf.Max(1, Mathf.Max(existing.clearCount, record.clearCount));
+                            existing.bestStars = Mathf.Clamp(Mathf.Max(1, Mathf.Max(existing.bestStars, record.bestStars)), 1, 3);
+                            if (record.bestUsedAmmo > 0)
+                            {
+                                existing.bestUsedAmmo = existing.bestUsedAmmo <= 0
+                                    ? record.bestUsedAmmo
+                                    : Mathf.Min(existing.bestUsedAmmo, record.bestUsedAmmo);
+                            }
                         }
+                        else
+                        {
+                            existing.clearCount = 0;
+                            existing.bestUsedAmmo = 0;
+                            existing.bestStars = 0;
+                        }
+
+                        stageRecords[existingIndex] = existing;
                     }
                     else
                     {
-                        existing.clearCount = 0;
-                        existing.bestUsedAmmo = 0;
+                        seenByStageNumber.Add(record.stageNumber, writeIndex);
+                        stageRecords[writeIndex] = record;
+                        writeIndex++;
                     }
-
-                    stageRecords[existingIndex] = existing;
                 }
-                else
+
+                if (writeIndex < stageRecords.Count)
                 {
-                    seenByStageNumber.Add(record.stageNumber, writeIndex);
-                    stageRecords[writeIndex] = record;
-                    writeIndex++;
+                    stageRecords.RemoveRange(writeIndex, stageRecords.Count - writeIndex);
                 }
             }
 
-            if (writeIndex < stageRecords.Count)
+            SanitizeSkins();
+        }
+
+        private void SanitizeSkins()
+        {
+            if (unlockedSkinIds == null)
             {
-                stageRecords.RemoveRange(writeIndex, stageRecords.Count - writeIndex);
+                unlockedSkinIds = new List<string>(6);
+            }
+
+            // 중복/빈 항목 정리 및 기본 무료 스킨 보장
+            bool hasDefault = false;
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = unlockedSkinIds.Count - 1; i >= 0; i--)
+            {
+                string id = unlockedSkinIds[i];
+                if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+                {
+                    unlockedSkinIds.RemoveAt(i);
+                    continue;
+                }
+
+                if (string.Equals(id, AsteroidSkinCatalog.DefaultSkinId, StringComparison.OrdinalIgnoreCase))
+                {
+                    hasDefault = true;
+                }
+            }
+
+            if (!hasDefault)
+            {
+                unlockedSkinIds.Insert(0, AsteroidSkinCatalog.DefaultSkinId);
+                seen.Add(AsteroidSkinCatalog.DefaultSkinId);
+            }
+
+            if (string.IsNullOrWhiteSpace(equippedSkinId) || !seen.Contains(equippedSkinId))
+            {
+                equippedSkinId = AsteroidSkinCatalog.DefaultSkinId;
             }
         }
     }

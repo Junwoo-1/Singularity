@@ -11,6 +11,14 @@ namespace StarForger.UI
     /// </summary>
     public class ResultPanelUI : MonoBehaviour
     {
+        private static readonly string[] StarRatingStrings =
+        {
+            "☆ ☆ ☆",
+            "★ ☆ ☆",
+            "★ ★ ☆",
+            "★ ★ ★"
+        };
+
         [Header("시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
         [Tooltip("다음 스테이지 이동 및 재도전을 요청할 GameManager")]
         [SerializeField] private GameManager _gameManager = null;
@@ -37,6 +45,12 @@ namespace StarForger.UI
 
         [Tooltip("진화 완료된 별 이름을 표시할 서브 타이틀 텍스트 (선택 사항)")]
         [SerializeField] private TMP_Text _clearStarNameText = null;
+
+        [Tooltip("패치 3: 획득한 3성 마스터리 별점(★ ★ ☆)을 표시할 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _clearStarsText = null;
+
+        [Tooltip("패치 3: 최고 별점 갱신 시 추가 지급된 마스터리 보너스 안내 텍스트 (선택 사항)")]
+        [SerializeField] private TMP_Text _clearMasteryBonusText = null;
 
         [Tooltip("획득 StarDust가 0부터 목표치까지 빠르게 카운팅되는 텍스트")]
         [SerializeField] private TMP_Text _clearRewardText = null;
@@ -209,6 +223,20 @@ namespace StarForger.UI
         /// </summary>
         public void ShowClear(int stageNumber, string starName, int earnedStarDust, bool isLastStage)
         {
+            ShowClear(stageNumber, starName, earnedStarDust, isLastStage, earnedStars: 1, masteryBonusStarDust: 0);
+        }
+
+        /// <summary>
+        /// 스테이지 클리어 도파민 연출과 함께 3성 마스터리 별점(★ ★ ★) 및 최초 달성 마스터리 보너스를 표시합니다.
+        /// </summary>
+        public void ShowClear(
+            int stageNumber,
+            string starName,
+            int earnedStarDust,
+            bool isLastStage,
+            int earnedStars,
+            int masteryBonusStarDust)
+        {
             EnsureInitialized();
 
             ActivatePanelWithFade();
@@ -228,6 +256,30 @@ namespace StarForger.UI
             if (_clearStarNameText != null)
             {
                 _clearStarNameText.SetText(string.IsNullOrEmpty(starName) ? string.Empty : starName);
+            }
+
+            if (_clearStarsText != null)
+            {
+                int clampedStars = Mathf.Clamp(earnedStars, 0, 3);
+                _clearStarsText.SetText(StarRatingStrings[clampedStars]);
+                if (!_clearStarsText.gameObject.activeSelf)
+                {
+                    _clearStarsText.gameObject.SetActive(true);
+                }
+            }
+
+            if (_clearMasteryBonusText != null)
+            {
+                bool showBonus = masteryBonusStarDust > 0;
+                if (_clearMasteryBonusText.gameObject.activeSelf != showBonus)
+                {
+                    _clearMasteryBonusText.gameObject.SetActive(showBonus);
+                }
+
+                if (showBonus)
+                {
+                    _clearMasteryBonusText.SetText("NEW 마스터리 보너스 +{0} StarDust!", masteryBonusStarDust);
+                }
             }
 
             if (_nextButtonText != null)

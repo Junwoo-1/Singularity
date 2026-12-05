@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using UnityEngine;
 
 namespace StarForger.Core
 {
     /// <summary>
-    /// GravitySimulator 궤적 예측 시뮬레이션 결과(절단 지점 수, 충돌 여부, 스윙바이 예고 여부, 누적 길이)를 담는 무할당 구조체입니다.
+    /// GravitySimulator 궤적 예측 시뮬레이션 결과(절단 지점 수, 충돌 여부, 스윙바이 예고 여부, 웜홀 세그먼트 분할, 누적 길이)를 담는 무할당 구조체입니다.
     /// </summary>
     public struct TrajectorySimulationResult
     {
@@ -14,8 +15,12 @@ namespace StarForger.Core
         public bool HitPlanet;
         public bool TriggeredSwingBy;
         public float TotalLength;
+        public int SegmentCount;
+        public int SegmentBreak0;
+        public int SegmentBreak1;
+        public int WormholeTeleportCount;
 
-        /// <summary>별 또는 행성에 충돌하여 예측선이 조기 절단되었는지 여부</summary>
+        /// <summary>별 또는 행성/장애물에 충돌하여 예측선이 조기 절단되었는지 여부</summary>
         public bool HitCelestial => HitStar || HitPlanet;
     }
 
@@ -47,13 +52,45 @@ namespace StarForger.Core
         private const float HighSpeedMinDecayFactor = 0.36f;
 
         private static readonly List<GravitySource> s_sources = new List<GravitySource>(16);
+        private static readonly List<ArcShieldGimmick> s_arcShields = new List<ArcShieldGimmick>(4);
+        private static readonly List<BlackHoleGimmick> s_blackHoles = new List<BlackHoleGimmick>(4);
+        private static readonly List<WormholeGimmick> s_wormholes = new List<WormholeGimmick>(4);
         private static TargetStar s_primaryStar;
+        private static BinaryStarGimmick s_binaryStar;
+        private static float s_globalSwingByRadiusMultiplier = 1f;
+        private static float s_globalSwingByScoreBonus = 0f;
 
         /// <summary>현재 등록된 활성 중력원 목록 (읽기 전용).</summary>
         public static IReadOnlyList<GravitySource> ActiveSources => s_sources;
 
+        /// <summary>현재 등록된 활성 아크 실드 기믹 목록 (읽기 전용).</summary>
+        public static IReadOnlyList<ArcShieldGimmick> ActiveArcShields => s_arcShields;
+
+        /// <summary>현재 등록된 활성 블랙홀 기믹 목록 (읽기 전용).</summary>
+        public static IReadOnlyList<BlackHoleGimmick> ActiveBlackHoles => s_blackHoles;
+
+        /// <summary>현재 등록된 활성 웜홀 기믹 목록 (읽기 전용).</summary>
+        public static IReadOnlyList<WormholeGimmick> ActiveWormholes => s_wormholes;
+
         /// <summary>현재 씬에 등록된 중심 항성 참조.</summary>
         public static TargetStar PrimaryStar => s_primaryStar;
+
+        /// <summary>현재 활성화된 쌍성계 기믹 참조 (없으면 null).</summary>
+        public static BinaryStarGimmick ActiveBinaryStar => s_binaryStar;
+
+        /// <summary>챕터 완성 영구 패시브에 의해 행성·블랙홀 스윙바이 감지 반경에 곱해지는 전역 배율 (기본 1.0).</summary>
+        public static float GlobalSwingByRadiusMultiplier
+        {
+            get => s_globalSwingByRadiusMultiplier;
+            set => s_globalSwingByRadiusMultiplier = Mathf.Clamp(value, 1f, 2f);
+        }
+
+        /// <summary>챕터 완성 영구 패시브에 의해 스윙바이(x2 이상) 명중 시 추가되는 보너스 비율 (예: 0.13 = +13%).</summary>
+        public static float GlobalSwingByScoreBonus
+        {
+            get => s_globalSwingByScoreBonus;
+            set => s_globalSwingByScoreBonus = Mathf.Clamp(value, 0f, 3f);
+        }
 
         /// <summary>
         /// Domain Reload 비활성화 환경에서도 Play 시작 시 정적 레지스트리를 초기화합니다.
@@ -62,7 +99,53 @@ namespace StarForger.Core
         private static void ResetRegistry()
         {
             s_sources.Clear();
+            s_arcShields.Clear();
+            s_blackHoles.Clear();
+            s_wormholes.Clear();
             s_primaryStar = null;
+            s_binaryStar = null;
+            s_globalSwingByRadiusMultiplier = 1f;
+            s_globalSwingByScoreBonus = 0f;
+        }
+
+        public static void RegisterArcShield(ArcShieldGimmick shield)
+        {
+            if (shield != null && !s_arcShields.Contains(shield)) s_arcShields.Add(shield);
+        }
+
+        public static void UnregisterArcShield(ArcShieldGimmick shield)
+        {
+            if (shield != null) s_arcShields.Remove(shield);
+        }
+
+        public static void RegisterBinaryStar(BinaryStarGimmick binaryStar)
+        {
+            if (binaryStar != null) s_binaryStar = binaryStar;
+        }
+
+        public static void UnregisterBinaryStar(BinaryStarGimmick binaryStar)
+        {
+            if (s_binaryStar == binaryStar) s_binaryStar = null;
+        }
+
+        public static void RegisterBlackHole(BlackHoleGimmick blackHole)
+        {
+            if (blackHole != null && !s_blackHoles.Contains(blackHole)) s_blackHoles.Add(blackHole);
+        }
+
+        public static void UnregisterBlackHole(BlackHoleGimmick blackHole)
+        {
+            if (blackHole != null) s_blackHoles.Remove(blackHole);
+        }
+
+        public static void RegisterWormhole(WormholeGimmick wormhole)
+        {
+            if (wormhole != null && !s_wormholes.Contains(wormhole)) s_wormholes.Add(wormhole);
+        }
+
+        public static void UnregisterWormhole(WormholeGimmick wormhole)
+        {
+            if (wormhole != null) s_wormholes.Remove(wormhole);
         }
 
         /// <summary>
@@ -88,13 +171,25 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 활성 중심 항성의 월드 위치와 충돌 반경을 조회합니다.
+        /// 활성 중심 항성의 현재 월드 위치와 충돌 반경을 조회합니다.
         /// </summary>
         public static bool TryGetPrimaryStar(out Vector2 starPosition, out float starRadius)
         {
+            return TryGetPrimaryStarAtTime(0f, out starPosition, out starRadius);
+        }
+
+        /// <summary>
+        /// 지정한 시간 오프셋(초) 시점의 활성 중심 항성 월드 위치와 충돌 반경을 조회합니다.
+        /// 쌍성계(BinaryStar) 활성 시 주성의 미래 공전 좌표를 정확히 반환합니다.
+        /// </summary>
+        public static bool TryGetPrimaryStarAtTime(float timeOffset, out Vector2 starPosition, out float starRadius)
+        {
             if (s_primaryStar != null && s_primaryStar.isActiveAndEnabled)
             {
-                starPosition = s_primaryStar.Position;
+                GravitySource starGravity = s_primaryStar.GravitySource;
+                starPosition = (timeOffset > 0f && starGravity != null)
+                    ? starGravity.GetPositionAtTime(timeOffset)
+                    : s_primaryStar.Position;
                 starRadius = s_primaryStar.CollisionWorldRadius;
                 return true;
             }
@@ -203,7 +298,7 @@ namespace StarForger.Core
             float timeOffset = 0f,
             float tangentialDecayRate = DefaultTangentialDecayRate)
         {
-            if (TryGetPrimaryStar(out Vector2 starPosition, out float starRadius))
+            if (TryGetPrimaryStarAtTime(timeOffset, out Vector2 starPosition, out float starRadius))
             {
                 return IntegrateVelocity(
                     position,
@@ -334,10 +429,10 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// AsteroidProjectile과 동일한 IntegrateVelocity로 궤적을 시뮬레이션하면서
-        /// 1) 중심 별·공전 행성 표면 충돌 시 즉시 절단,
-        /// 2) 최대 호 길이(maxArcLength) 도달 시 즉시 절단,
-        /// 3) 행성 충돌 없이 스윙바이 반경을 통과했는지 여부를 무할당(Zero-GC)으로 판정합니다.
+        /// AsteroidProjectile과 동일한 IntegrateVelocity 및 4대 기믹 수학 공식으로 궤적을 시뮬레이션하면서
+        /// 1) 주성·쌍성 동반성·공전 행성·아크 실드·블랙홀 사건의 지평선 충돌 시 즉시 절단,
+        /// 2) 웜홀 포털 통과 시 세그먼트 분리(예측당 최대 2회 제한, 0.25초 재진입 쿨타임),
+        /// 3) 최대 호 길이(maxArcLength) 도달 시 절단 및 행성·블랙홀 스윙바이 황금 예고를 무할당(Zero-GC)으로 판정합니다.
         /// </summary>
         public static TrajectorySimulationResult SimulateTrajectoryClipped(
             Vector2 startPosition,
@@ -357,19 +452,31 @@ namespace StarForger.Core
 
             int capacity = Mathf.Min(maxPointCount, outputPoints.Length);
             float dt = Time.fixedDeltaTime;
-            bool hasStar = TryGetPrimaryStar(out Vector2 starPosition, out float starRadius);
 
             Vector2 position = startPosition;
             Vector2 velocity = initialVelocity;
 
             outputPoints[0] = new Vector3(position.x, position.y, zPosition);
             int writtenCount = 1;
+            int segmentCount = 1;
+            int segmentBreak0 = 0;
+            int segmentBreak1 = 0;
+            int wormholeTeleports = 0;
+            float wormholeCooldown = 0f;
             float cumulativeLength = 0f;
-            bool grazedAnyPlanet = false;
+            bool grazedAnySwingBy = false;
 
-            for (int step = 1; step < capacity; step++)
+            int maxSimulationSteps = capacity - 1;
+            for (int step = 1; step <= maxSimulationSteps && writtenCount < capacity; step++)
             {
+                if (wormholeCooldown > 0f)
+                {
+                    wormholeCooldown = Mathf.Max(0f, wormholeCooldown - dt);
+                }
+
                 float timeOffset = step * dt;
+                bool hasStar = TryGetPrimaryStarAtTime(timeOffset, out Vector2 starPosition, out float starRadius);
+
                 velocity = hasStar
                     ? IntegrateVelocity(position, velocity, dt, starPosition, starRadius, timeOffset, tangentialDecayRate)
                     : IntegrateVelocity(position, velocity, dt, timeOffset, tangentialDecayRate);
@@ -378,19 +485,37 @@ namespace StarForger.Core
                 Vector2 segment = nextPosition - position;
                 float segmentLength = segment.magnitude;
 
-                // 1. 천체 충돌 검사 (항성 + 예측 위치 기준 공전 행성 중 가장 가까운 첫 표면 충돌 탐색)
-                bool hitStarThisStep = false;
-                bool hitPlanetThisStep = false;
+                // 1. 천체·기믹 충돌 검사 (가장 가까운 첫 이벤트 탐색)
+                // hitKind: 0 = 없음, 1 = 항성/동반성, 2 = 행성/실드/블랙홀 위험체, 3 = 웜홀 텔레포트
+                int hitKind = 0;
                 float bestHitT = 2f;
                 Vector2 bestHitPoint = nextPosition;
+                Vector2 wormholeExitPoint = nextPosition;
+                Vector2 wormholeExitVelocity = velocity;
 
+                // 1a. 중심 항성 (쌍성계 시 미래 주성 위치 반영)
                 if (hasStar && TryIntersectSegmentCircle(position, nextPosition, starPosition, starRadius, out float starT, out Vector2 starHit))
                 {
-                    hitStarThisStep = true;
+                    hitKind = 1;
                     bestHitT = starT;
                     bestHitPoint = starHit;
                 }
 
+                // 1b. 쌍성계 동반성 (BinaryStar)
+                if (s_binaryStar != null && s_binaryStar.isActiveAndEnabled)
+                {
+                    Vector2 companionPos = s_binaryStar.GetCompanionPredictedPosition(timeOffset);
+                    float companionRadius = s_binaryStar.CompanionCollisionWorldRadius;
+                    if (TryIntersectSegmentCircle(position, nextPosition, companionPos, companionRadius, out float compT, out Vector2 compHit)
+                        && compT < bestHitT)
+                    {
+                        hitKind = 1;
+                        bestHitT = compT;
+                        bestHitPoint = compHit;
+                    }
+                }
+
+                // 1c. 공전 행성 (OrbitingPlanet)
                 int sourceCount = s_sources.Count;
                 for (int i = 0; i < sourceCount; i++)
                 {
@@ -412,16 +537,85 @@ namespace StarForger.Core
                     if (TryIntersectSegmentCircle(position, nextPosition, planetPos, planetCollisionRadius, out float planetT, out Vector2 planetHit)
                         && planetT < bestHitT)
                     {
-                        hitPlanetThisStep = true;
-                        hitStarThisStep = false;
+                        hitKind = 2;
                         bestHitT = planetT;
                         bestHitPoint = planetHit;
                     }
                 }
 
-                // 충돌 지점까지 제한된 유효 선분 끝점 결정
-                Vector2 effectiveEnd = (hitStarThisStep || hitPlanetThisStep) ? bestHitPoint : nextPosition;
-                float effectiveSegLen = (hitStarThisStep || hitPlanetThisStep)
+                // 1d. 아크 실드 (ArcShield) — 미래 각도 기준 수학적 호 교차
+                int shieldCount = s_arcShields.Count;
+                for (int i = 0; i < shieldCount; i++)
+                {
+                    ArcShieldGimmick shield = s_arcShields[i];
+                    if (shield == null || !shield.isActiveAndEnabled)
+                    {
+                        continue;
+                    }
+
+                    if (shield.TryIntersectSegment(position, nextPosition, timeOffset, out float shieldT, out Vector2 shieldHit)
+                        && shieldT < bestHitT)
+                    {
+                        hitKind = 2;
+                        bestHitT = shieldT;
+                        bestHitPoint = shieldHit;
+                    }
+                }
+
+                // 1e. 블랙홀 사건의 지평선 (BlackHole)
+                int blackHoleCount = s_blackHoles.Count;
+                for (int i = 0; i < blackHoleCount; i++)
+                {
+                    BlackHoleGimmick blackHole = s_blackHoles[i];
+                    if (blackHole == null || !blackHole.isActiveAndEnabled)
+                    {
+                        continue;
+                    }
+
+                    if (TryIntersectSegmentCircle(position, nextPosition, blackHole.Position, blackHole.EventHorizonRadius, out float bhT, out Vector2 bhHit)
+                        && bhT < bestHitT)
+                    {
+                        hitKind = 2;
+                        bestHitT = bhT;
+                        bestHitPoint = bhHit;
+                    }
+                }
+
+                // 1f. 웜홀 포털 (Wormhole) — 쿨타임 0 및 최대 2회 텔레포트 제한 준수
+                if (wormholeCooldown <= 0f && wormholeTeleports < WormholeGimmick.MaxPredictedTeleports)
+                {
+                    int wormholeCount = s_wormholes.Count;
+                    for (int i = 0; i < wormholeCount; i++)
+                    {
+                        WormholeGimmick wormhole = s_wormholes[i];
+                        if (wormhole == null || !wormhole.isActiveAndEnabled)
+                        {
+                            continue;
+                        }
+
+                        if (wormhole.TryTeleportSegment(
+                                position,
+                                nextPosition,
+                                velocity,
+                                out float whT,
+                                out Vector2 whEnter,
+                                out Vector2 whExit,
+                                out Vector2 whExitVel,
+                                out _)
+                            && whT < bestHitT)
+                        {
+                            hitKind = 3;
+                            bestHitT = whT;
+                            bestHitPoint = whEnter;
+                            wormholeExitPoint = whExit;
+                            wormholeExitVelocity = whExitVel;
+                        }
+                    }
+                }
+
+                // 충돌/진입 지점까지 제한된 유효 선분 끝점 결정
+                Vector2 effectiveEnd = hitKind != 0 ? bestHitPoint : nextPosition;
+                float effectiveSegLen = hitKind != 0
                     ? Vector2.Distance(position, effectiveEnd)
                     : segmentLength;
 
@@ -433,13 +627,12 @@ namespace StarForger.Core
                     float ratio = Mathf.Clamp01(remaining / effectiveSegLen);
                     effectiveEnd = Vector2.Lerp(position, effectiveEnd, ratio);
                     effectiveSegLen = remaining;
-                    hitStarThisStep = false;
-                    hitPlanetThisStep = false;
+                    hitKind = 0;
                     clippedByLength = true;
                 }
 
-                // 3. 행성 충돌이 없는 유효 구간에서 스윙바이 감지 반경 통과 여부 검사
-                if (!hitPlanetThisStep && !grazedAnyPlanet)
+                // 3. 위험체 충돌이 없는 유효 구간에서 행성·블랙홀 스윙바이 감지 반경 통과 여부 검사
+                if (hitKind != 2 && !grazedAnySwingBy)
                 {
                     for (int i = 0; i < sourceCount; i++)
                     {
@@ -460,8 +653,28 @@ namespace StarForger.Core
                         float sqrDistToSegment = PointToSegmentSqrDistance(planetPos, position, effectiveEnd);
                         if (sqrDistToSegment <= swingByRadius * swingByRadius)
                         {
-                            grazedAnyPlanet = true;
+                            grazedAnySwingBy = true;
                             break;
+                        }
+                    }
+
+                    if (!grazedAnySwingBy)
+                    {
+                        for (int i = 0; i < blackHoleCount; i++)
+                        {
+                            BlackHoleGimmick blackHole = s_blackHoles[i];
+                            if (blackHole == null || !blackHole.isActiveAndEnabled)
+                            {
+                                continue;
+                            }
+
+                            float bhSwingByRadius = blackHole.SwingByRadius;
+                            float sqrDistToSegment = PointToSegmentSqrDistance(blackHole.Position, position, effectiveEnd);
+                            if (sqrDistToSegment <= bhSwingByRadius * bhSwingByRadius)
+                            {
+                                grazedAnySwingBy = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -470,16 +683,43 @@ namespace StarForger.Core
                 cumulativeLength += effectiveSegLen;
                 position = effectiveEnd;
 
-                if (hitStarThisStep)
+                if (hitKind == 1)
                 {
                     result.HitStar = true;
                     break;
                 }
 
-                if (hitPlanetThisStep)
+                if (hitKind == 2)
                 {
                     result.HitPlanet = true;
                     break;
+                }
+
+                if (hitKind == 3)
+                {
+                    // 포털 진입으로 현재 세그먼트를 종료하고, 버퍼 여유가 있으면 반대쪽 포털에서 새 세그먼트 시작
+                    if (writtenCount >= capacity)
+                    {
+                        break;
+                    }
+
+                    if (segmentCount == 1)
+                    {
+                        segmentBreak0 = writtenCount;
+                    }
+                    else if (segmentCount == 2)
+                    {
+                        segmentBreak1 = writtenCount;
+                    }
+
+                    segmentCount++;
+                    wormholeTeleports++;
+                    wormholeCooldown = WormholeGimmick.TeleportCooldownSeconds;
+
+                    position = wormholeExitPoint;
+                    velocity = wormholeExitVelocity;
+                    outputPoints[writtenCount++] = new Vector3(position.x, position.y, zPosition);
+                    continue;
                 }
 
                 if (clippedByLength)
@@ -490,12 +730,19 @@ namespace StarForger.Core
 
             result.PointCount = writtenCount;
             result.TotalLength = cumulativeLength;
-            // 행성에 부딪혀 파괴되는 경로가 아닐 때만 스윙바이 황금 예고 활성화
-            result.TriggeredSwingBy = grazedAnyPlanet && !result.HitPlanet;
+            result.SegmentCount = segmentCount;
+            result.SegmentBreak0 = segmentBreak0;
+            result.SegmentBreak1 = segmentBreak1;
+            result.WormholeTeleportCount = wormholeTeleports;
+            // 위험체 충돌로 파괴되는 경로가 아닐 때만 스윙바이 황금 예고 활성화
+            result.TriggeredSwingBy = grazedAnySwingBy && !result.HitPlanet;
             return result;
         }
 
-        private static bool TryIntersectSegmentCircle(
+        /// <summary>
+        /// 선분과 원의 첫 교차점을 계산하는 공용 무할당 헬퍼 (런타임 물리·예측선 공용).
+        /// </summary>
+        public static bool TryIntersectSegmentCircle(
             Vector2 a,
             Vector2 b,
             Vector2 center,

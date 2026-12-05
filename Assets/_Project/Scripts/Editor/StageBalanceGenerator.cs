@@ -64,6 +64,9 @@ namespace StarForger.Editor
             public float StarInfluenceRadius;
             public LaunchOriginMode LaunchOriginMode;
             public float LaunchArcHalfAngle;
+            public float LaunchOrbitSpeedDeg;
+            public float LaunchOrbitEccentricity;
+            public float LaunchOrbitTiltDeg;
             public List<PlanetOrbitConfig> Planets;
         }
 
@@ -83,7 +86,10 @@ namespace StarForger.Editor
             float csvStarInfluenceRadius,
             LaunchOriginMode? csvLaunchMode,
             float csvLaunchArcHalfAngle,
-            List<PlanetOrbitConfig> parsedCustomPlanets)
+            List<PlanetOrbitConfig> parsedCustomPlanets,
+            float csvLaunchOrbitSpeedDeg = 0f,
+            float csvLaunchOrbitEccentricity = 0f,
+            float csvLaunchOrbitTiltDeg = -1f)
         {
             int safeStage = Mathf.Max(1, stageNumber);
             bool effectiveBoss = isBossStage || (safeStage >= 10 && safeStage % 10 == 0);
@@ -113,8 +119,11 @@ namespace StarForger.Editor
                 ? csvLaunchMode.Value
                 : CalculateLaunchOriginMode(safeStage, effectiveBoss, rng);
 
+            bool isFullOrEllipticalOrbit = launchMode == LaunchOriginMode.FullOrbit
+                || launchMode == LaunchOriginMode.EllipticalOrbit;
+
             float launchArcHalfAngle;
-            if (launchMode == LaunchOriginMode.FixedCenter)
+            if (launchMode == LaunchOriginMode.FixedCenter || isFullOrEllipticalOrbit)
             {
                 launchArcHalfAngle = 0f;
             }
@@ -125,6 +134,34 @@ namespace StarForger.Editor
             else
             {
                 launchArcHalfAngle = CalculateLaunchArcHalfAngle(safeStage, launchMode, rng);
+            }
+
+            float launchOrbitSpeedDeg = 0f;
+            float launchOrbitEccentricity = 0f;
+            float launchOrbitTiltDeg = 0f;
+
+            if (isFullOrEllipticalOrbit)
+            {
+                if (Mathf.Abs(csvLaunchOrbitSpeedDeg) >= 0.01f)
+                {
+                    float sign = csvLaunchOrbitSpeedDeg < 0f ? -1f : 1f;
+                    launchOrbitSpeedDeg = sign * Mathf.Clamp(Mathf.Abs(csvLaunchOrbitSpeedDeg), 6f, 35f);
+                }
+                else
+                {
+                    launchOrbitSpeedDeg = CalculateLaunchOrbitSpeedDeg(safeStage, effectiveBoss, rng);
+                }
+            }
+
+            if (launchMode == LaunchOriginMode.EllipticalOrbit)
+            {
+                launchOrbitEccentricity = csvLaunchOrbitEccentricity > 0.001f
+                    ? Mathf.Clamp(csvLaunchOrbitEccentricity, 0.15f, 0.55f)
+                    : CalculateLaunchOrbitEccentricity(safeStage, effectiveBoss, rng);
+
+                launchOrbitTiltDeg = csvLaunchOrbitTiltDeg >= 0f
+                    ? Mathf.Repeat(csvLaunchOrbitTiltDeg, 180f)
+                    : CalculateLaunchOrbitTiltDeg(safeStage, rng);
             }
 
             List<PlanetOrbitConfig> planets = parsedCustomPlanets != null && parsedCustomPlanets.Count > 0
@@ -140,6 +177,9 @@ namespace StarForger.Editor
                 StarInfluenceRadius = starInfluence,
                 LaunchOriginMode = launchMode,
                 LaunchArcHalfAngle = launchArcHalfAngle,
+                LaunchOrbitSpeedDeg = launchOrbitSpeedDeg,
+                LaunchOrbitEccentricity = launchOrbitEccentricity,
+                LaunchOrbitTiltDeg = launchOrbitTiltDeg,
                 Planets = planets
             };
         }
@@ -302,11 +342,12 @@ namespace StarForger.Editor
         }
 
         /// <summary>
-        /// 챕터가 올라갈수록 ShiftOnShot 및 PendulumOrbit 발사대 비율을 점진적으로 높입니다.
+        /// 1챕터(1~10)는 입문용 FixedCenter/ShiftOnShot/PendulumOrbit로 구성하고,
+        /// 2챕터~10챕터+(11+)는 원형(FullOrbit) 및 타원(EllipticalOrbit) 360° 공전을 주력으로 편성합니다.
         /// </summary>
         public static LaunchOriginMode CalculateLaunchOriginMode(int stageNumber, bool isBossStage, System.Random rng)
         {
-            if (stageNumber <= 1)
+            if (stageNumber <= 2)
             {
                 return LaunchOriginMode.FixedCenter;
             }
@@ -316,17 +357,72 @@ namespace StarForger.Editor
                 return LaunchOriginMode.ShiftOnShot;
             }
 
-            // Stage 7(0.22) -> Stage 100+(0.62)로 PendulumOrbit 비율 점진 상승
-            float progress = Mathf.Clamp01((stageNumber - 7f) / 93f);
-            float pendulumChance = Mathf.Lerp(0.22f, 0.62f, progress);
-            if (isBossStage && stageNumber >= 40)
+            if (stageNumber <= 10)
             {
-                pendulumChance = Mathf.Min(0.85f, pendulumChance + 0.18f);
+                return LaunchOriginMode.PendulumOrbit;
             }
 
-            return rng.NextDouble() < pendulumChance
-                ? LaunchOriginMode.PendulumOrbit
-                : LaunchOriginMode.ShiftOnShot;
+            // 2~3챕터 (11~30): FullOrbit 주력 + 후반/보스 스테이지에 EllipticalOrbit 첫 도입
+            if (stageNumber <= 30)
+            {
+                if (isBossStage || (stageNumber >= 18 && rng.NextDouble() < 0.34))
+                {
+                    return LaunchOriginMode.EllipticalOrbit;
+                }
+
+                return LaunchOriginMode.FullOrbit;
+            }
+
+            // 4~10챕터+ (31+): FullOrbit과 EllipticalOrbit을 약 50:50으로 다채롭게 혼합
+            double ellipticalChance = isBossStage ? 0.60 : 0.50;
+            return rng.NextDouble() < ellipticalChance
+                ? LaunchOriginMode.EllipticalOrbit
+                : LaunchOriginMode.FullOrbit;
+        }
+
+        /// <summary>
+        /// FullOrbit / EllipticalOrbit 발사대의 공전 각속도(±12° ~ ±23°/s, 시계/반시계 교차)를 결정론적으로 산출합니다.
+        /// </summary>
+        public static float CalculateLaunchOrbitSpeedDeg(int stageNumber, bool isBossStage, System.Random rng)
+        {
+            float progress = Mathf.Clamp01((Mathf.Max(11, stageNumber) - 11f) / 89f);
+            float baseSpeed = Mathf.Lerp(13.0f, 21.5f, progress);
+            if (isBossStage)
+            {
+                baseSpeed += 1.5f;
+            }
+
+            float jitter = NextRange(rng, -1.5f, 1.5f);
+            float magnitude = Mathf.Round(Mathf.Clamp(baseSpeed + jitter, 12f, 23f) * 2f) * 0.5f;
+            // 인접 스테이지마다 시계(-)/반시계(+) 방향을 자연스럽게 교차시켜 단조로움 방지
+            float sign = ((stageNumber % 2 == 0) ^ (rng.NextDouble() < 0.22)) ? -1f : 1f;
+            return sign * magnitude;
+        }
+
+        /// <summary>
+        /// EllipticalOrbit 발사대의 타원 이심률(0.25 ~ 0.40)을 결정론적으로 산출합니다.
+        /// </summary>
+        public static float CalculateLaunchOrbitEccentricity(int stageNumber, bool isBossStage, System.Random rng)
+        {
+            float progress = Mathf.Clamp01((Mathf.Max(11, stageNumber) - 11f) / 89f);
+            float baseEcc = Mathf.Lerp(0.26f, 0.37f, progress);
+            if (isBossStage)
+            {
+                baseEcc += 0.02f;
+            }
+
+            float jitter = NextRange(rng, -0.02f, 0.02f);
+            return RoundTwoDecimals(Mathf.Clamp(baseEcc + jitter, 0.25f, 0.40f));
+        }
+
+        /// <summary>
+        /// EllipticalOrbit 장축 기울기 각도(0° ~ 165°, 15° 간격)를 결정론적으로 산출합니다.
+        /// </summary>
+        public static float CalculateLaunchOrbitTiltDeg(int stageNumber, System.Random rng)
+        {
+            // stageNumber와 rng를 조합해 매 타원 스테이지마다 개성 있는 경사각 배정
+            int step = (stageNumber * 5 + rng.Next(0, 12)) % 12;
+            return step * 15f;
         }
 
         private static float CalculateLaunchArcHalfAngle(int stageNumber, LaunchOriginMode mode, System.Random rng)

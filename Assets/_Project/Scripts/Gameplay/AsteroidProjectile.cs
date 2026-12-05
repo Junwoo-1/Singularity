@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarForger.Celestial;
+using StarForger.Celestial.Gimmicks;
 using StarForger.Core;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -16,7 +17,7 @@ namespace StarForger.Gameplay
     public class AsteroidProjectile : MonoBehaviour
     {
         private const float MinVelocitySqrEpsilon = 1e-6f;
-        private const int MaxSwingByMultiplier = 5;
+        private const int MaxSwingByMultiplier = 6;
         private const int InitialGrazedPlanetCapacity = 8;
 
         [Header("수명 및 이탈 판정 설정")]
@@ -57,13 +58,20 @@ namespace StarForger.Gameplay
 
         private Transform _cachedTransform;
         private Rigidbody2D _rb;
+        private SpriteRenderer _spriteRenderer;
         private TrailRenderer _trailRenderer;
+        private Color _defaultSpriteColor = Color.white;
+        private Vector3 _defaultBaseScale = Vector3.one;
         private Gradient _defaultTrailGradient;
+        private Gradient _activeSkinTrailGradient;
         private Gradient _swingByGoldGradient;
         private Gradient _swingByOverdriveGradient;
         private IObjectPool<AsteroidProjectile> _pool;
         private float _elapsedLifetime;
+        private float _wormholeCooldown;
         private float _outOfBoundsSqrRadius;
+        private float _skinPulseSpeed;
+        private float _skinPulseAmount;
         private int _currentMultiplier = 1;
         private bool _isReleased = true;
         private bool _isInitialized;
@@ -98,11 +106,17 @@ namespace StarForger.Gameplay
                 return;
             }
 
-            _elapsedLifetime += Time.fixedDeltaTime;
+            float dt = Time.fixedDeltaTime;
+            _elapsedLifetime += dt;
             if (_elapsedLifetime >= _maxLifetime)
             {
                 ReleaseToPool();
                 return;
+            }
+
+            if (_wormholeCooldown > 0f)
+            {
+                _wormholeCooldown = Mathf.Max(0f, _wormholeCooldown - dt);
             }
 
             Vector2 currentPosition = _rb.position;
@@ -113,12 +127,21 @@ namespace StarForger.Gameplay
             }
 
             // TrajectoryPredictor와 동일한 GravitySimulator 단일 진실 공급원 적분(중력 + 접선 에너지 감쇠) 유지
-            _rb.linearVelocity = GravitySimulator.IntegrateVelocity(
+            Vector2 integratedVelocity = GravitySimulator.IntegrateVelocity(
                 currentPosition,
                 _rb.linearVelocity,
-                Time.fixedDeltaTime);
+                dt);
+            Vector2 nextPosition = currentPosition + (integratedVelocity * dt);
 
-            // 공전 행성 근접 스윙바이(Swing-by) 감지 및 가속·배수 누적 (Zero-GC)
+            // 4대 특수 천체 기믹(Wormhole / ArcShield / BlackHole / BinaryStar 동반성) 선분 스윕 판정 (Zero-GC, 예측선과 동일 수식)
+            if (EvaluateActiveGimmickInteractions(currentPosition, nextPosition, integratedVelocity))
+            {
+                return;
+            }
+
+            _rb.linearVelocity = integratedVelocity;
+
+            // 공전 행성 및 블랙홀 근접 스윙바이(Swing-by) 감지 및 가속·배수 누적 (Zero-GC)
             EvaluateSwingByProximity(currentPosition);
         }
 
@@ -142,6 +165,12 @@ namespace StarForger.Gameplay
                 : targetAngle;
 
             _cachedTransform.rotation = Quaternion.Euler(0f, 0f, nextAngle);
+
+            if (_skinPulseAmount > 0.001f)
+            {
+                float pulse = 1f + (Mathf.Sin(_elapsedLifetime * _skinPulseSpeed) * _skinPulseAmount);
+                _cachedTransform.localScale = _defaultBaseScale * pulse;
+            }
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -176,6 +205,7 @@ namespace StarForger.Gameplay
 
             _massScore = Mathf.Max(0.1f, massScore);
             _elapsedLifetime = 0f;
+            _wormholeCooldown = 0f;
             _currentMultiplier = 1;
             _grazedPlanetIds.Clear();
             _isReleased = false;
@@ -204,14 +234,151 @@ namespace StarForger.Gameplay
 
             if (_trailRenderer != null)
             {
-                if (_defaultTrailGradient != null)
+                Gradient baseGradient = _activeSkinTrailGradient != null ? _activeSkinTrailGradient : _defaultTrailGradient;
+                if (baseGradient != null)
                 {
-                    _trailRenderer.colorGradient = _defaultTrailGradient;
+                    _trailRenderer.colorGradient = baseGradient;
                 }
 
                 _trailRenderer.Clear();
                 _trailRenderer.emitting = true;
             }
+        }
+
+        /// <summary>
+        /// 장착된 운석 스킨의 코어 색상, 트레일 그라데이션, 스케일 펄스 설정을 발사체에 적용합니다. (Zero-GC)
+        /// </summary>
+        public void ApplyVisualSkin(Color coreColor, Gradient trailGradient, float pulseSpeed, float pulseAmount)
+        {
+            EnsureInitialized();
+
+            if (_spriteRenderer != null)
+            {
+                _spriteRenderer.color = coreColor.a > 0f ? coreColor : _defaultSpriteColor;
+            }
+
+            _activeSkinTrailGradient = trailGradient;
+            _skinPulseSpeed = Mathf.Max(0f, pulseSpeed);
+            _skinPulseAmount = Mathf.Clamp(pulseAmount, 0f, 0.35f);
+
+            if (_cachedTransform != null)
+            {
+                _cachedTransform.localScale = _defaultBaseScale;
+            }
+
+            if (_trailRenderer != null && _currentMultiplier < 2)
+            {
+                Gradient targetGradient = _activeSkinTrailGradient != null ? _activeSkinTrailGradient : _defaultTrailGradient;
+                if (targetGradient != null)
+                {
+                    _trailRenderer.colorGradient = targetGradient;
+                }
+            }
+        }
+
+        private bool EvaluateActiveGimmickInteractions(Vector2 segA, Vector2 segB, Vector2 velocity)
+        {
+            // 1. 웜홀 텔레포트 (0.25초 재진입 쿨타임 준수)
+            if (_wormholeCooldown <= 0f)
+            {
+                IReadOnlyList<WormholeGimmick> wormholes = GravitySimulator.ActiveWormholes;
+                int whCount = wormholes.Count;
+                for (int i = 0; i < whCount; i++)
+                {
+                    WormholeGimmick wormhole = wormholes[i];
+                    if (wormhole == null || !wormhole.isActiveAndEnabled)
+                    {
+                        continue;
+                    }
+
+                    if (wormhole.TryTeleportSegment(
+                        segA,
+                        segB,
+                        velocity,
+                        out _,
+                        out Vector2 enterPoint,
+                        out Vector2 exitPoint,
+                        out Vector2 exitVelocity,
+                        out bool enteredPortalA))
+                    {
+                        _wormholeCooldown = WormholeGimmick.TeleportCooldownSeconds;
+                        Vector3 pos3 = _cachedTransform.position;
+                        pos3.x = exitPoint.x;
+                        pos3.y = exitPoint.y;
+                        _cachedTransform.position = pos3;
+                        _rb.position = exitPoint;
+                        _rb.linearVelocity = exitVelocity;
+
+                        if (exitVelocity.sqrMagnitude > MinVelocitySqrEpsilon)
+                        {
+                            float exitAngle = Mathf.Atan2(exitVelocity.y, exitVelocity.x) * Mathf.Rad2Deg + _rotationOffsetDegrees;
+                            _cachedTransform.rotation = Quaternion.Euler(0f, 0f, exitAngle);
+                        }
+
+                        if (_trailRenderer != null)
+                        {
+                            _trailRenderer.Clear();
+                        }
+
+                        wormhole.NotifyTeleported(enterPoint, exitPoint, enteredPortalA);
+                        return true;
+                    }
+                }
+            }
+
+            // 2. 아크 실드 차단 (미래가 아닌 현재 프레임 스윕 선분 검사)
+            IReadOnlyList<ArcShieldGimmick> shields = GravitySimulator.ActiveArcShields;
+            int shieldCount = shields.Count;
+            for (int i = 0; i < shieldCount; i++)
+            {
+                ArcShieldGimmick shield = shields[i];
+                if (shield == null || !shield.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                if (shield.TryIntersectSegment(segA, segB, 0f, out _, out Vector2 hitPoint))
+                {
+                    shield.NotifyBlocked(hitPoint);
+                    ReleaseToPool();
+                    return true;
+                }
+            }
+
+            // 3. 블랙홀 사건의 지평선 소멸
+            IReadOnlyList<BlackHoleGimmick> blackHoles = GravitySimulator.ActiveBlackHoles;
+            int bhCount = blackHoles.Count;
+            for (int i = 0; i < bhCount; i++)
+            {
+                BlackHoleGimmick blackHole = blackHoles[i];
+                if (blackHole == null || !blackHole.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                if (GravitySimulator.TryIntersectSegmentCircle(segA, segB, blackHole.Position, blackHole.EventHorizonRadius, out _, out Vector2 bhHit))
+                {
+                    blackHole.NotifyAsteroidSwallowed(bhHit);
+                    ReleaseToPool();
+                    return true;
+                }
+            }
+
+            // 4. 쌍성계 동반성 명중 (TargetStar로 1.2배 보너스 질량 합산)
+            BinaryStarGimmick binaryStar = GravitySimulator.ActiveBinaryStar;
+            if (binaryStar != null && binaryStar.isActiveAndEnabled)
+            {
+                if (GravitySimulator.TryIntersectSegmentCircle(segA, segB, binaryStar.CompanionPosition, binaryStar.CompanionCollisionWorldRadius, out _, out Vector2 compHit))
+                {
+                    if (binaryStar.AbsorbCompanionHit(_massScore, compHit, _currentMultiplier))
+                    {
+                        ReleaseToPool();
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void EvaluateSwingByProximity(Vector2 currentPosition)
@@ -271,6 +438,51 @@ namespace StarForger.Gameplay
                     return;
                 }
             }
+
+            // 블랙홀 하이리스크-하이리턴 스윙바이 (+2 배수, 1.15x 강한 가속)
+            IReadOnlyList<BlackHoleGimmick> blackHoles = GravitySimulator.ActiveBlackHoles;
+            int bhCount = blackHoles.Count;
+            for (int i = 0; i < bhCount; i++)
+            {
+                BlackHoleGimmick blackHole = blackHoles[i];
+                if (blackHole == null || !blackHole.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                int gimmickId = blackHole.GimmickId;
+                if (HasGrazedPlanet(gimmickId))
+                {
+                    continue;
+                }
+
+                Vector2 toBlackHole = blackHole.Position - currentPosition;
+                float sqrDistance = toBlackHole.sqrMagnitude;
+                float horizonR = blackHole.EventHorizonRadius;
+                float swingByR = blackHole.SwingByRadius;
+
+                if (sqrDistance <= horizonR * horizonR || sqrDistance > swingByR * swingByR)
+                {
+                    continue;
+                }
+
+                _grazedPlanetIds.Add(gimmickId);
+                _currentMultiplier = Mathf.Min(_currentMultiplier + blackHole.SwingByMultiplierBonus, MaxSwingByMultiplier);
+
+                if (blackHole.SwingBySpeedBoost > 1f)
+                {
+                    _rb.linearVelocity *= blackHole.SwingBySpeedBoost;
+                }
+
+                ApplySwingByTrailColor(_currentMultiplier);
+                blackHole.NotifySwingByTriggered();
+                OnSwingByTriggered?.Invoke(currentPosition, _currentMultiplier);
+
+                if (_currentMultiplier >= MaxSwingByMultiplier)
+                {
+                    return;
+                }
+            }
         }
 
         private bool HasGrazedPlanet(int planetId)
@@ -311,7 +523,18 @@ namespace StarForger.Gameplay
             }
 
             _cachedTransform = transform;
+            _defaultBaseScale = _cachedTransform.localScale;
+            if (_defaultBaseScale.sqrMagnitude <= 1e-6f)
+            {
+                _defaultBaseScale = Vector3.one;
+            }
+
             _rb = GetComponent<Rigidbody2D>();
+            if (TryGetComponent(out _spriteRenderer))
+            {
+                _defaultSpriteColor = _spriteRenderer.color;
+            }
+
             if (TryGetComponent(out _trailRenderer))
             {
                 _defaultTrailGradient = _trailRenderer.colorGradient;
@@ -378,16 +601,23 @@ namespace StarForger.Gameplay
             }
 
             _isReleased = true;
+            _wormholeCooldown = 0f;
             _currentMultiplier = 1;
             _grazedPlanetIds.Clear();
+
+            if (_cachedTransform != null)
+            {
+                _cachedTransform.localScale = _defaultBaseScale;
+            }
 
             if (_trailRenderer != null)
             {
                 _trailRenderer.emitting = false;
                 _trailRenderer.Clear();
-                if (_defaultTrailGradient != null)
+                Gradient resetGradient = _activeSkinTrailGradient != null ? _activeSkinTrailGradient : _defaultTrailGradient;
+                if (resetGradient != null)
                 {
-                    _trailRenderer.colorGradient = _defaultTrailGradient;
+                    _trailRenderer.colorGradient = resetGradient;
                 }
             }
 
