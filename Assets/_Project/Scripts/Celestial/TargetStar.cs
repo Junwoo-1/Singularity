@@ -30,15 +30,23 @@ namespace StarForger.Celestial
         [Tooltip("팽창된 스케일이 목표 스케일로 부드럽게 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
 
+        [Tooltip("운석 흡수 순간 별이 밝게 번쩍이는 Hit Flash 지속 시간(초, 실시간 기준)")]
+        [SerializeField, Min(0f)] private float _hitFlashDuration = 0.08f;
+
+        [Tooltip("운석 흡수 순간 일시적으로 적용될 Hit Flash 색상")]
+        [SerializeField] private Color _hitFlashColor = Color.white;
+
         private Transform _cachedTransform;
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
         private SpriteRenderer _spriteRenderer;
         private Sprite _defaultSprite;
         private Color _defaultColor = Color.white;
+        private Color _baseStarColor = Color.white;
         private float _currentMassScore;
         private float _targetScale;
         private float _currentScale;
+        private float _flashRemainingTime;
         private bool _hasReachedTarget;
         private bool _isAbsorptionEnabled = true;
         private bool _isInitialized;
@@ -60,6 +68,27 @@ namespace StarForger.Celestial
         /// <summary>연결된 중력원 컴포넌트</summary>
         public GravitySource GravitySource => _gravitySource;
 
+        /// <summary>중심 별의 현재 2D 월드 좌표</summary>
+        public Vector2 Position
+        {
+            get
+            {
+                if (_cachedTransform == null)
+                {
+                    _cachedTransform = transform;
+                }
+
+                Vector3 pos = _cachedTransform.position;
+                return new Vector2(pos.x, pos.y);
+            }
+        }
+
+        /// <summary>Hit Flash가 적용되지 않은 중심 별의 고유 색상</summary>
+        public Color StarColor => _baseStarColor;
+
+        /// <summary>운석 흡수 순간 (충돌 월드 좌표, 중심 별 고유 색상)을 전달합니다.</summary>
+        public event Action<Vector2, Color> OnStarImpact;
+
         /// <summary>질량 점수가 변경될 때 (현재 점수, 목표 점수)를 전달합니다.</summary>
         public event Action<float, float> OnMassChanged;
 
@@ -76,8 +105,22 @@ namespace StarForger.Celestial
             }
         }
 
+        private void OnDisable()
+        {
+            RestoreBaseColorImmediate();
+        }
+
         private void Update()
         {
+            if (_flashRemainingTime > 0f)
+            {
+                _flashRemainingTime -= Time.unscaledDeltaTime;
+                if (_flashRemainingTime <= 0f)
+                {
+                    RestoreBaseColorImmediate();
+                }
+            }
+
             if (Mathf.Approximately(_currentScale, _targetScale))
             {
                 return;
@@ -106,9 +149,18 @@ namespace StarForger.Celestial
 
         /// <summary>
         /// 운석을 흡수하여 질량을 누적하고 성장 및 탄성 팽창 연출을 적용합니다.
-        /// 목표 질량에 이미 도달했거나 흡수가 잠겨 있으면 중복 누적 없이 무시합니다.
         /// </summary>
         public void AbsorbAsteroid(float massScore)
+        {
+            AbsorbAsteroid(massScore, Position);
+        }
+
+        /// <summary>
+        /// 지정된 충돌 좌표에서 운석을 흡수하여 질량을 누적하고,
+        /// 탄성 팽창·Hit Flash 연출 및 OnStarImpact / OnMassChanged / OnTargetMassReached 이벤트를 발행합니다.
+        /// 목표 질량에 이미 도달했거나 흡수가 잠겨 있으면 중복 누적 없이 무시합니다.
+        /// </summary>
+        public void AbsorbAsteroid(float massScore, Vector2 hitPosition)
         {
             if (massScore <= 0f || _hasReachedTarget || !_isAbsorptionEnabled)
             {
@@ -131,6 +183,9 @@ namespace StarForger.Celestial
                 ApplyScale(_currentScale);
             }
 
+            TriggerHitFlash();
+
+            OnStarImpact?.Invoke(hitPosition, _baseStarColor);
             OnMassChanged?.Invoke(_currentMassScore, _targetMassScore);
 
             if (reachedTargetNow)
@@ -147,11 +202,13 @@ namespace StarForger.Celestial
             EnsureComponentsCached();
 
             _baseScale = Mathf.Max(0.1f, baseScale);
+            _baseStarColor = tintColor.a > 0f ? tintColor : _defaultColor;
+            _flashRemainingTime = 0f;
 
             if (_spriteRenderer != null)
             {
                 _spriteRenderer.sprite = starSprite != null ? starSprite : _defaultSprite;
-                _spriteRenderer.color = tintColor.a > 0f ? tintColor : _defaultColor;
+                _spriteRenderer.color = _baseStarColor;
             }
 
             ResetStar(targetMassScore);
@@ -192,6 +249,7 @@ namespace StarForger.Celestial
             {
                 _defaultSprite = _spriteRenderer.sprite;
                 _defaultColor = _spriteRenderer.color;
+                _baseStarColor = _defaultColor;
             }
         }
 
@@ -207,7 +265,28 @@ namespace StarForger.Celestial
             _targetScale = _baseScale;
             _currentScale = _baseScale;
 
+            RestoreBaseColorImmediate();
             ApplyScale(_currentScale);
+        }
+
+        private void TriggerHitFlash()
+        {
+            if (_spriteRenderer == null || _hitFlashDuration <= 0f)
+            {
+                return;
+            }
+
+            _flashRemainingTime = _hitFlashDuration;
+            _spriteRenderer.color = _hitFlashColor;
+        }
+
+        private void RestoreBaseColorImmediate()
+        {
+            _flashRemainingTime = 0f;
+            if (_spriteRenderer != null)
+            {
+                _spriteRenderer.color = _baseStarColor;
+            }
         }
 
         private float CalculateTargetScale()
@@ -228,6 +307,7 @@ namespace StarForger.Celestial
             _maxScaleMultiplier = Mathf.Max(1f, _maxScaleMultiplier);
             _punchScaleAmount = Mathf.Max(0f, _punchScaleAmount);
             _scaleLerpSpeed = Mathf.Max(0.1f, _scaleLerpSpeed);
+            _hitFlashDuration = Mathf.Max(0f, _hitFlashDuration);
 
             if (Application.isPlaying)
             {

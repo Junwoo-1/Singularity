@@ -110,7 +110,8 @@ namespace StarForger.Gameplay
 
             if (other.TryGetComponent(out TargetStar star))
             {
-                star.AbsorbAsteroid(_massScore);
+                Vector2 hitPosition = other.ClosestPoint(_rb.position);
+                star.AbsorbAsteroid(_massScore, hitPosition);
                 ReleaseToPool();
             }
         }
@@ -150,16 +151,17 @@ namespace StarForger.Gameplay
                 gameObject.SetActive(true);
             }
 
-            if (_trailRenderer != null)
-            {
-                _trailRenderer.Clear();
-            }
-
             // 활성화 직후 물리 위치 및 속도 동기화
             _rb.position = spawnPosition;
             _rb.linearVelocity = initialVelocity;
             _rb.angularVelocity = 0f;
             _rb.WakeUp();
+
+            if (_trailRenderer != null)
+            {
+                _trailRenderer.Clear();
+                _trailRenderer.emitting = true;
+            }
         }
 
         private void EnsureInitialized()
@@ -212,6 +214,7 @@ namespace StarForger.Gameplay
 
             if (_trailRenderer != null)
             {
+                _trailRenderer.emitting = false;
                 _trailRenderer.Clear();
             }
 

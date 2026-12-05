@@ -36,11 +36,12 @@ Assets/
     ├── Scenes/
     │   └── MainGame.unity   # 단일 씬 기반 상태 전환 구조
     └── Scripts/
-        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter
-        ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner
+        ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
+        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager
+        ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer (#if UNITY_EDITOR)
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier (#if UNITY_EDITOR)
         └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI
 ```
 
@@ -102,3 +103,23 @@ Assets/
 3. **모달 입력 잠금 (`GameManager.SetGameplayInputLocked`):**
    * `HUDController`의 `[도감]` 버튼으로 `EncyclopediaPanelUI.Open()`을 호출할 때 `GameManager.SetGameplayInputLocked(true)`로 배경 `SlingshotController`의 조준·발사 입력을 차단한다. (`_encyclopediaPanel` 미연결 시 영구 잠금이 발생하지 않도록 방어)
    * 창 닫기 시 `SetGameplayInputLocked(false)`를 호출하되, `GameState.Playing` 및 `CurrentAmmo > 0`인 경우에만 실제 슬링샷 입력이 복구된다.
+
+---
+
+## 6. 타격감·파티클 VFX·사운드 폴리싱 아키텍처 (Feedback, VFX & Audio)
+코어 게임플레이 스크립트와 연출 코드를 분리하기 위해 **이벤트 구독 기반 매니저 패턴**을 사용한다.
+
+1. **충돌 좌표 이벤트 및 Hit Flash (`AsteroidProjectile`, `TargetStar`, `OrbitingPlanet`):**
+   * `AsteroidProjectile`: `TrailRenderer` 부착 시 풀 대여(`Launch`) 및 반환(`ReleaseToPool`) 시점에 `emitting` 제어와 `Clear()`를 수행해 재사용 잔상을 원천 방지하며, 별 충돌 시 `Collider2D.ClosestPoint`로 표면 충돌 좌표를 전달한다.
+   * `TargetStar`: 흡수 순간 고유 색상(`_baseStarColor`)과 충돌 좌표를 `OnStarImpact(Vector2, Color)`로 발행하고, `Time.unscaledDeltaTime` 기반 무할당 타이머로 `0.08초` 동안 흰색 Hit Flash 후 고유 색상으로 복원한다.
+   * `OrbitingPlanet`: 운석 차단 시 표면 충돌 좌표와 행성 색상을 `OnPlanetImpact(Vector2, Color)`로 발행한다.
+2. **오브젝트 풀 기반 파티클 (`PooledVFX`, `VFXManager`):**
+   * `PooledVFX`: `ParticleSystemStopAction.Callback` 및 `OnParticleSystemStopped()`로 자동 풀 반환(`_isReleased` 이중 반환 차단, 안전 수명 폴백 포함)하며, `Play(position, tintColor, scaleMultiplier)`로 천체 색상을 즉시 입힌다.
+   * `VFXManager`: `ObjectPool<PooledVFX>` 3종 채널(`_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab`)을 운용하며, `StageLoader.ActivePlanets` 동적 구독을 통해 스테이지가 바뀌어도 모든 행성/별 이펙트를 자동 재생한다. 프리팹 미할당 시 에러 없이 생략된다.
+3. **카메라 쉐이크 & 히트스톱 (`FeedbackManager`):**
+   * `LateUpdate`(`[DefaultExecutionOrder(100)]`)에서 `Camera.orthographicSize`를 건드리지 않고 초기 `_basePosition` 기준 로컬 오프셋 진동만 감쇠 적용한 뒤 원위치로 복귀한다(발사 약함 / 행성 중간 / 별 흡수 묵직함 / 진화 성공 강함, 강한 진동 우선 유지).
+   * 히트스톱은 사전 캐싱된 `WaitForSecondsRealtime` 단일 코루틴으로 동작하며(별 흡수 `0.025초`, 진화 성공 `0.06초`, `timeScale = 0.05`), `OnStageLoaded`·`OnDisable`·`OnDestroy`·`OnApplicationQuit`에서 `Time.timeScale = 1f`를 강제 복구한다.
+4. **다중 채널 사운드 매니저 (`AudioManager` - `StarForger.Audio`):**
+   * BGM 루프 `AudioSource` 1개와 4~12채널 순환 SFX `AudioSource` 풀(유휴 채널 우선 탐색)을 자동 구성해 멀티 샷 동시 타격음 끊김을 방지한다.
+   * 모든 `AudioClip`(`_bgmClip`, `_launchClip`, `_starAbsorbClip`, `_planetHitClip`, `_stageClearClip`, `_stageFailClip`, `_buttonClickClip`)이 비어 있어도 무경고·무에러로 동작한다.
+   * SFX 재생 시 랜덤 피치(`0.94 ~ 1.06`) 및 별 진화 진행률 비례 피치 상승 옵션을 지원하며, `ToggleMute()` / `SetMuted(bool)` 상태를 `PlayerPrefs`(`StarForger_AudioMuted`)에 영구 저장한다.

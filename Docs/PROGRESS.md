@@ -48,11 +48,23 @@
 | `Assets/_Project/Scripts/UI/EncyclopediaSlotUI.cs` | `StarForger.UI` | 도감 그리드 개별 별 카드 UI. 정적 공유 `StringBuilder`와 Dirty-Check 캐시로 수백 개 슬롯 재오픈 시 TMP/레이아웃 재빌드를 최소화하며 해금/실루엣 전환 수행 |
 | `Assets/_Project/Scripts/UI/EncyclopediaPanelUI.cs` | `StarForger.UI` | `StageDatabase` 기반 슬롯 1회 일괄 생성(레이아웃 일시 정지 최적화)·캐싱, O(1) 선택 하이라이트 및 인덱스 조회, 무할당 거리 포맷팅, **[이 별 도전하기]** 즉시 플레이 연동 |
 | `Assets/_Project/Scripts/Editor/EncyclopediaUIFixer.cs` | `StarForger.Editor` | 메뉴 `StarForger > Fix & Wire Encyclopedia UI`로 `EncyclopediaSlotUI` 프리팹·`EncyclopediaPanel` 9:16 레이아웃·`ScrollRect`/`GridLayoutGroup` 및 Inspector 참조 일괄 교정 (`#if UNITY_EDITOR`) |
+| `Assets/_Project/Scripts/Editor/TMPFontBatchApplier.cs` | `StarForger.Editor` | 메뉴 `StarForger > Apply Korean TMP Font` 에디터 윈도우로 열린 씬(비활성 포함), 프리팹, `TMP_Settings` 기본 폰트에 한글 `TMP_FontAsset` 일괄 적용 (`#if UNITY_EDITOR`) |
 
-### 전체 코드베이스 정밀 감사 및 안정화 리팩토링 (Phase 1 ~ 3-2 완료) *(방금 완료)*
+### 전체 코드베이스 정밀 감사 및 안정화 리팩토링 (Phase 1 ~ 3-2 완료)
 * **상태 머신 & 경합 조건 제거:** `GameManager` 단일 발사 제어(`AsteroidSpawner.SetExternalLaunchControl` / `FireFromSlingshot`), `StageClear` 직후 `TargetStar.SetAbsorptionEnabled(false)` + `ClearActiveProjectiles()` 선행으로 멀티 샷 잔여 운석의 중복 흡수·지연 실패 판정 차단, `StageClear` 기록/보상 단일 디스크 저장 원자화, `SlingshotController` 무할당 UI 클릭 관통 방지 및 앱 포커스 상실 시 조준 자동 취소.
 * **다중 중력 & 궤적 예측 100% 동기화:** `OrbitingPlanet`(`[DefaultExecutionOrder(-50)]`) ↔ `AsteroidProjectile`(`[DefaultExecutionOrder(10)]`) 실행 순서 고정, `GravitySimulator.RotateVector2` 단일화 및 `TrajectoryPredictor` ↔ `AsteroidSpawner.LaunchPosition` 기준점 동기화, `AsteroidProjectile` `NeverSleep` 및 `TrailRenderer` 풀 초기화 대비, `GravitySimulator` 파괴된 중력원 지연 정리.
 * **모바일 GC 최적화 & 300+ 스테이지 확장성:** 핫 패스 `Transform` 캐싱(`GravitySource`, `OrbitingPlanet`, `TargetStar`, `AsteroidProjectile`, `SlingshotController`), `CameraViewportFitter` 런타임 해상도 변화 대응, `SaveSystem` `.tmp`/`.bak` 크래시 안전 저장 및 자동 복구, `PlayerSaveData` `saveVersion` 및 중복 레코드 병합, `StageDatabase`/`UpgradeManager`/`EncyclopediaPanelUI` O(1) 조회·O(1) 선택 하이라이트·슬롯 Dirty-Check 적용.
+
+### Phase 3 — Step 3: 타격감(Shake·Hitstop·Hit Flash), 풀링 파티클 VFX 및 사운드 시스템 *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Gameplay/PooledVFX.cs` | `StarForger.Gameplay` | `ParticleSystemStopAction.Callback` 기반 자동 풀 반환(`_isReleased` 이중 반환 방지), 천체 색상·스케일 즉시 반영 파티클 컴포넌트 |
+| `Assets/_Project/Scripts/Core/VFXManager.cs` | `StarForger.Core` | `ObjectPool<PooledVFX>` 기반 별 흡수·행성 파편·별 진화 초신성 3종 VFX 풀링 및 `TargetStar`/`OrbitingPlanet`/`GameManager` 이벤트 연동 |
+| `Assets/_Project/Scripts/Core/FeedbackManager.cs` | `StarForger.Core` | 카메라 `orthographicSize` 비간섭 로컬 오프셋 쉐이크(4단계 강도) 및 `WaitForSecondsRealtime` 캐싱 히트스톱(`Time.timeScale = 1f` 복구 안전장치 포함) 전담 제어 |
+| `Assets/_Project/Scripts/Audio/AudioManager.cs` | `StarForger.Audio` | BGM 단일 채널 + 다중 SFX 순환 채널 풀, 랜덤 피치 및 별 진행률 비례 피치 상승, 무클립 안전 처리, `ToggleMute` + `PlayerPrefs` 저장 지원 |
+| `Assets/_Project/Scripts/Celestial/TargetStar.cs` *(확장)* | `StarForger.Celestial` | 충돌 지점·별 고유 색상 이벤트 `OnStarImpact(Vector2, Color)` 및 `0.08초` 무할당 흰색 Hit Flash 추가 |
+| `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | 운석 차단 지점·행성 색상 이벤트 `OnPlanetImpact(Vector2, Color)` 추가 |
+| `Assets/_Project/Scripts/Gameplay/AsteroidProjectile.cs` *(확장)* | `StarForger.Gameplay` | 별 표면 충돌 좌표(`ClosestPoint`) 전달 및 `TrailRenderer` 풀 재사용 시 `emitting`/`Clear()` 완벽 초기화 |
 
 ---
 
@@ -97,13 +109,17 @@
 | ↳ **`ResultPanel`** *(초기 비활성)* | `Image`, `ResultText`, `EarnedStarDustText`, `UpgradePanelUI`, `NextStageButton`, `RetryButton` | 결과 메시지, 이번 판 획득 재화, 3종 업그레이드 버튼 슬롯, 다음/재도전 버튼 |
 | ↳ **`EncyclopediaPanel`** *(Phase 3-2 추가, 초기 비활성)* | `EncyclopediaPanelUI`, `ScrollRect` (`GridLayoutGroup`), 상세 패널(`Image`, 7개 `TMP_Text`, `ChallengeButton`), `CloseButton` | `_stageDatabase`, `_upgradeManager`, `_gameManager`, `_slotPrefab`(`EncyclopediaSlotUI.prefab`), `_slotContainer` 및 상세 UI 연결 |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
+| **`VFXManager`** *(Phase 3-3 추가)* | `VFXManager` | `_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab` 연결 (시스템 참조 자동 탐색 지원) |
+| **`FeedbackManager`** *(Phase 3-3 추가)* | `FeedbackManager` | 발사/행성 충돌/별 흡수/진화 클리어 카메라 쉐이크 및 히트스톱 수치 제어 (참조 자동 탐색 지원) |
+| **`AudioManager`** *(Phase 3-3 추가)* | `AudioManager` | `_bgmClip` 및 6종 SFX `AudioClip` 슬롯, `_muteToggleButton`(선택), 6채널 SFX 풀 자동 생성 |
 
-### 프로젝트 프리팹 추가 항목 (Phase 3-2)
+### 프로젝트 프리팹 추가 항목 (Phase 3-2 ~ 3-3)
 * `Assets/_Project/Prefabs/UI/EncyclopediaSlotUI.prefab` (`Button`, `Image`, `EncyclopediaSlotUI`: `_button`, `_starIcon`, `_numberText`, `_nameText`, `_bestRecordText`, `_bestRecordBadge`(선택))
+* `Assets/_Project/Art/VFX/` (선택 생성): `VFX_StarAbsorb.prefab`, `VFX_PlanetHit.prefab`, `VFX_StarEvolution.prefab` (`ParticleSystem` + `PooledVFX`)
 
 ---
 
 ## 3. 다음 진행 예정 사항 (Next Steps)
 
-### Phase 3 — Step 3: 진화 연출 및 타격감 폴리싱 (VFX / SFX / Juice)
-* 별 진화 단계별 발광 셰이더/컬러 전환, 흡수 파티클, 카메라 쉐이크, 히트스톱, BGM/SFX 사운드 시스템 추가
+### Phase 4 — 콘텐츠 확장 및 출시 폴리싱
+* 실제 천문 카탈로그 기반 다수 별 스테이지(CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결

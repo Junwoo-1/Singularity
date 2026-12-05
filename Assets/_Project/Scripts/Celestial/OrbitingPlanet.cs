@@ -1,3 +1,4 @@
+using System;
 using StarForger.Data;
 using StarForger.Gameplay;
 using UnityEngine;
@@ -43,6 +44,7 @@ namespace StarForger.Celestial
         private CircleCollider2D _circleCollider;
         private SpriteRenderer _spriteRenderer;
         private Color _defaultColor = Color.white;
+        private Color _planetColor = Color.white;
         private Vector3 _baseLocalScale;
         private float _currentAngle;
         private float _currentScaleMultiplier = 1f;
@@ -53,6 +55,12 @@ namespace StarForger.Celestial
 
         /// <summary>현재 공전 각도 (도 단위, 0~360)</summary>
         public float CurrentAngle => _currentAngle;
+
+        /// <summary>현재 행성에 적용된 색상</summary>
+        public Color PlanetColor => _planetColor;
+
+        /// <summary>운석을 차단해 충돌했을 때 (충돌 월드 좌표, 행성 색상)을 전달합니다.</summary>
+        public event Action<Vector2, Color> OnPlanetImpact;
 
         private void Awake()
         {
@@ -98,8 +106,16 @@ namespace StarForger.Celestial
                 return;
             }
 
+            Vector2 projectilePosition = other.attachedRigidbody != null
+                ? other.attachedRigidbody.position
+                : (Vector2)other.transform.position;
+            Vector2 hitPosition = _circleCollider != null
+                ? _circleCollider.ClosestPoint(projectilePosition)
+                : projectilePosition;
+
             projectile.ReleaseToPool();
             TriggerPunchScale();
+            OnPlanetImpact?.Invoke(hitPosition, _planetColor);
         }
 
         /// <summary>
@@ -126,9 +142,10 @@ namespace StarForger.Celestial
             float scale = Mathf.Max(0.1f, config.planetScale);
             _baseLocalScale = new Vector3(scale, scale, 1f);
 
+            _planetColor = config.planetColor.a > 0f ? config.planetColor : _defaultColor;
             if (_spriteRenderer != null)
             {
-                _spriteRenderer.color = config.planetColor.a > 0f ? config.planetColor : _defaultColor;
+                _spriteRenderer.color = _planetColor;
             }
 
             if (_gravitySource != null)
@@ -193,6 +210,7 @@ namespace StarForger.Celestial
             if (_spriteRenderer == null && TryGetComponent(out _spriteRenderer))
             {
                 _defaultColor = _spriteRenderer.color;
+                _planetColor = _defaultColor;
             }
         }
 
