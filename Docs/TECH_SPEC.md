@@ -39,10 +39,10 @@ Assets/
         ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
         ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
-        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer
+        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier (#if UNITY_EDITOR)
-        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager
+        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager (#if UNITY_EDITOR)
+        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI
 ```
 
 ---
@@ -126,3 +126,22 @@ Assets/
    * BGM 루프 `AudioSource` 1개와 4~12채널 순환 SFX `AudioSource` 풀(유휴 채널 우선 탐색)을 자동 구성해 멀티 샷 동시 타격음 끊김을 방지한다.
    * 모든 `AudioClip`(`_bgmClip`, `_launchClip`, `_starAbsorbClip`, `_planetHitClip`, `_swingByClip`, `_stageClearClip`, `_stageFailClip`, `_buttonClickClip`)이 비어 있어도 무경고·무에러로 동작한다.
    * SFX 재생 시 랜덤 피치(`0.94 ~ 1.06`), 별 진화 진행률 비례 피치 상승 및 스윙바이 콤보 배수 피치 상승을 지원하며, `ToggleMute()` / `SetMuted(bool)` 상태를 `PlayerPrefs`(`StarForger_AudioMuted`)에 영구 저장한다.
+
+---
+
+## 7. 심리스 로비 및 하이퍼캐주얼 모바일 UI/UX 아키텍처 (Seamless Lobby, HUD & Haptics)
+1. **심리스 로비 상태 머신 (`GameManager`, `SlingshotController`, `HUDController`):**
+   * `GameState`에 `Lobby`를 추가(`Lobby`, `Playing`, `StageClear`, `StageFail`)하여 앱 시작과 `[NEXT]` 스테이지 이동 시 `Lobby`로 진입하되, `SlingshotController.InputEnabled = true`를 유지한다.
+   * `LobbyOverlay` 루트에는 풀스크린 `Image`를 두지 않고 하단 업그레이드 카드 버튼만 `raycastTarget = true`로 두어, 빈 화면 터치 드래그 시 `SlingshotController.OnAimStarted`가 즉시 발행되고 `GameManager`가 **드래그 취소 없이** `Lobby → Playing`으로 전이한다.
+   * `HUDController`는 `Playing` 전이 즉시 `_lobbyOverlayGroup.blocksRaycasts = false`를 적용하고 `0.2초` 동안 페이드/슬라이드 아웃한다. `Lobby` 상태에서 운석 보유량을 업그레이드하면 `GameManager`가 즉시 `CurrentAmmo`/`MaxAmmo`를 갱신해 하단 아이콘 바에 실시간 반영한다. `[RETRY]`는 `StartStage(index, enterLobby: false)`로 로비를 건너뛰고 즉시 `Playing`으로 진입한다.
+2. **시각 중심 인게임 HUD (`StarProgressRing`, `AmmoIconBarUI`, `HUDController`):**
+   * `StarProgressRing` (`StarForger.Celestial`): `TargetStar` 자식으로 부착되는 로컬 `LineRenderer`(64세그먼트 사전 할당, 12시 방향 시계방향 채움). `TargetStar.OnMassChanged`를 구독해 진화 진행률(`0 ~ 100%`)을 원형 오라로 표시하고 `85%` 이상 도달 시 선 두께·알파 맥동(Pulse)을 연출한다.
+   * `AmmoIconBarUI` (`StarForger.UI`): `Awake()`에서 최대 15개(`_maxIconSlots`) `Image` 슬롯과 `SlotVisualState[]` 배열을 사전 풀링하여 GC 없이 소모 축소·페이드(`0.22초`) 및 충전 팝인(`0.18초`)을 처리한다.
+   * 상단 HUD는 Helix Jump 스타일 `[현재 스테이지] ━━(Slider)━━ [다음 스테이지]` 배지·바와 우상단 `StarDust` 필·`[도감]`·`[설정]` 버튼으로 구성한다.
+3. **도파민 결과 화면 & 설정 모달 (`ResultPanelUI`, `SettingsPanelUI`):**
+   * `ResultPanelUI`: 클리어 뷰(`STAGE X`, `EVOLVED!`, 별 이름, `0.6초` ease-out 보상 숫자 카운팅 via `TMP_Text.SetText`, 대형 초록 `[NEXT]`)와 실패 뷰(`"진화 XX% 달성!"`, `0.45초` 애니메이션 게이지, 위로 보상, 인라인 `UpgradePanelUI`, `[RETRY]`)를 단일 컨트롤러에서 전환 연출한다.
+   * `SettingsPanelUI`: 사운드 ON/OFF(`AudioManager.ToggleMute`), 모바일 진동 ON/OFF(`FeedbackManager.ToggleHaptic`), 2회 클릭 확인(`3초` 자동 해제) 세이브 초기화(`UpgradeManager.ResetSaveData` + Stage 1 복귀), `[X]` 닫기 및 `GameManager.SetGameplayInputLocked` 모달 입력 잠금을 제공한다.
+4. **모바일 햅틱 피드백 (`FeedbackManager` + `SlingshotController`):**
+   * `SlingshotController.OnMaxTensionReached` 이벤트(90% 히스테리시스 재무장)를 추가하고, `FeedbackManager`에 `HapticStrength` (`Light`/`Medium`/`Heavy`), `PlayerPrefs`(`StarForger_HapticEnabled`) 영구 저장, `0.045초` 쿨다운, Android JNI `Vibrator`/`VibrationEffect` 캐싱 및 iOS 폴백 진동을 구현했다.
+5. **에디터 일괄 UI 패키저 (`HyperCasualUIPackager` - `#if UNITY_EDITOR`):**
+   * 메뉴 `StarForger > Package Hyper-Casual UI` 1회 실행으로 `MainGame.unity`에 `ProgressRing`, `TopProgressHUD`, `AmmoIconBar`, `LobbyOverlay`, `DopamineResultPanel`, `SettingsPanel`을 9:16(`1080x1920`) 기준으로 자동 구축하고, 기존 구버전 HUD 오브젝트를 비파괴 비활성화하며 모든 Inspector 참조를 `SerializedObject`로 일괄 연결한다.

@@ -66,13 +66,26 @@
 | `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | 스윙바이 감지 반경(`_swingByRadius`, 자동 `2.6x`), `OnPlanetImpact(Vector2, Color)`, `OnSwingByPulse(Vector2, int)`, `OnVisualConfigChanged` 제공 |
 | `Assets/_Project/Scripts/Gameplay/AsteroidProjectile.cs` *(확장)* | `StarForger.Gameplay` | Zero-GC `List<int> _grazedPlanetIds` 스윙바이 감지·속도 부스트(`1.08x`)·황금/청백색 고에너지 트레일 전환·`OnSwingByTriggered` 발행 및 배수 점수 전달 |
 
-### Phase 3 — Step 4: 스윙바이(Swing-by) UX 고도화, 중력장 시각화, 궤적 페이드아웃 및 플로팅 텍스트 *(방금 완료)*
+### Phase 3 — Step 4: 스윙바이(Swing-by) UX 고도화, 중력장 시각화, 궤적 페이드아웃 및 플로팅 텍스트 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Celestial/GravityWellVisualizer.cs` | `StarForger.Celestial` | `OrbitingPlanet` 부착용 48세그먼트 로컬 `LineRenderer` 원형 중력장 링(`Awake` 1회 생성, 반투명 `alpha=0.25`), 스윙바이 발동 시 밝기·두께 펄스 피드백 |
 | `Assets/_Project/Scripts/UI/FloatingTextManager.cs` | `StarForger.UI` | `ObjectPool<TMP_Text>` 기반 월드 스페이스 플로팅 텍스트 (`SWING-BY x2!`, `+10`, `x2! +20`) 무할당 팝인·상승·페이드아웃 연출 |
 | `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` *(확장)* | `StarForger.Gameplay` | 다중 예측선에 시작 `0.9` → `55%` → `75%` 이후 완전 투명 페이드아웃 `Gradient` 자동 적용 |
 | `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` *(리밸런싱)* | `StarForger.Editor` | Stage 1~5 공전 행성을 저궤도(`1.45f ~ 2.10f`)로 좁히고 행성 중력(`7.5f ~ 12.5f`)을 상향해 커브 샷 및 스윙바이 적극 유도 |
+
+### Phase 3 — Step 5: 하이퍼캐주얼 UI/UX 플로우(심리스 로비·아이콘 HUD·도파민 결과·설정/햅틱) *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Core/GameManager.cs` *(확장)* | `StarForger.Core` | `GameState.Lobby` 추가, `SlingshotController.OnAimStarted` 구독으로 드래그 유지 심리스 `Lobby → Playing` 전이, 로비 중 탄약 업그레이드 실시간 반영 |
+| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` *(확장)* | `StarForger.Gameplay` | 최대 장력 도달 시 1회 발행되는 `OnMaxTensionReached` 이벤트(90% 히스테리시스 재무장) 추가 |
+| `Assets/_Project/Scripts/Core/FeedbackManager.cs` *(확장)* | `StarForger.Core` | `HapticStrength`(`Light`/`Medium`/`Heavy`), `ToggleHaptic` + `PlayerPrefs` 저장, Android JNI `VibrationEffect` 캐싱 햅틱 제어 및 최대 장력·스윙바이·흡수·클리어 연동 |
+| `Assets/_Project/Scripts/Celestial/StarProgressRing.cs` | `StarForger.Celestial` | `TargetStar` 자식 원형 에너지 링 게이지(`LineRenderer` 64세그먼트 사전 할당, 12시 시계방향 채움, `85%` 이상 맥동 연출) |
+| `Assets/_Project/Scripts/UI/AmmoIconBarUI.cs` | `StarForger.UI` | 하단 가로 운석 아이콘 바 (`Awake` 15슬롯 사전 풀링, 소모 시 축소·페이드아웃 후 비활성화, Zero-GC) |
+| `Assets/_Project/Scripts/UI/ResultPanelUI.cs` | `StarForger.UI` | 클리어 뷰(`STAGE X`, `EVOLVED!`, `0.6초` 보상 카운팅, 대형 초록 `[NEXT]`) 및 실패 뷰(`진화 XX% 달성!`, 애니메이션 게이지, 인라인 업그레이드, `[RETRY]`) 전담 UI |
+| `Assets/_Project/Scripts/UI/SettingsPanelUI.cs` | `StarForger.UI` | 사운드·진동 토글, 2회 클릭 확인 세이브 초기화, 닫기(`[X]`) 및 모달 입력 잠금 컨트롤러 |
+| `Assets/_Project/Scripts/UI/HUDController.cs` *(확장)* | `StarForger.UI` | 심리스 로비 `0.2초` 페이드/슬라이드 아웃, 드래그 가이드 바운싱, Helix Jump 상단 스테이지 배지, 도감/설정 모달 상호 배타 전환 및 `ResultPanelUI` 위임 |
+| `Assets/_Project/Scripts/Editor/HyperCasualUIPackager.cs` | `StarForger.Editor` | 메뉴 `StarForger > Package Hyper-Casual UI`로 9:16 하이퍼캐주얼 UI 전체 계층·`StarProgressRing`·`SerializedObject` 참조 자동 구성 (`#if UNITY_EDITOR`) |
 
 ---
 
@@ -110,12 +123,14 @@
 | ↳ **`LaunchOrigin`** | `SpriteRenderer` | 발사 기준점 `(0, -3.5, 0)` |
 | ↳ **`TrajectoryLine`** | `LineRenderer`, `TrajectoryPredictor` | `TrajectoryPredictor`: `_slingshotController`, `_upgradeManager`, `_linePrefab`(선택), `_stepCount = 30` |
 | **`TestStar`** | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | `StageLoader`가 스테이지별 데이터·아키타입으로 동적 초기화 |
-| **`HUDCanvas`** | `Canvas`, `CanvasScaler`, `GraphicRaycaster`, `HUDController` | `_gameManager`, `_targetStar`, `_upgradeManager`, `_encyclopediaButton`, `_encyclopediaPanel`, `_starDustText`, `_earnedStarDustText`, `_upgradePanel` 연결 |
-| ↳ **`StageTitleText` / `StarTierText` / `StarDustText`** | `TextMeshProUGUI` | 상단 스테이지/별 이름, 천체 유형, 보유 StarDust 상시 표시 |
-| ↳ **`EncyclopediaButton`** *(Phase 3-2 추가)* | `Button`, `Image`, `TMP_Text` | 상단 `[도감]` 버튼 (`HUDController._encyclopediaButton` 연결) |
-| ↳ **`MassGaugeSlider` / `MassScoreText` / `AmmoText`** | `Slider`, `TextMeshProUGUI` | 별 진화 게이지, 질량 점수, 잔여 운석 표시 |
-| ↳ **`ResultPanel`** *(초기 비활성)* | `Image`, `ResultText`, `EarnedStarDustText`, `UpgradePanelUI`, `NextStageButton`, `RetryButton` | 결과 메시지, 이번 판 획득 재화, 3종 업그레이드 버튼 슬롯, 다음/재도전 버튼 |
+| ↳ **`ProgressRing`** *(Phase 3-5 추가)* | `LineRenderer`, `StarProgressRing` | 별 주위 원형 진화 오라 게이지 (`HyperCasualUIPackager` 자동 부착 및 `_targetStar` 연결) |
+| **`HUDCanvas`** | `Canvas`, `CanvasScaler(1080x1920)`, `GraphicRaycaster`, `HUDController` | 신규 하이퍼캐주얼 UI 및 모달/로비/결과 참조 일괄 연결 (`StarForger > Package Hyper-Casual UI`) |
+| ↳ **`TopProgressHUD`** *(Phase 3-5 추가)* | `StarDustBadge`, `EncyclopediaIconButton`, `SettingsIconButton`, `StageProgressRow`, `StarSubtitleRow` | 우상단 재화/도감/설정 + Helix Jump 상단 `[현재] ━━ [다음]` 진행 바 + 별 이름/등급 |
+| ↳ **`AmmoIconBar`** *(Phase 3-5 추가)* | `AmmoIconBarUI`, `HorizontalLayoutGroup`, `AmmoIcon_01~15`, `OverflowText` | 하단 아이콘형 잔여 운석 바 (15슬롯 사전 풀링) |
+| ↳ **`LobbyOverlay`** *(Phase 3-5 추가)* | `CanvasGroup`, `LobbySlideContent`, `TitleLogoGroup`, `DragGuide`, `LobbyUpgradePanel`(`UpgradePanelUI`) | 비차단 심리스 로비 오버레이 (드래그 즉시 `0.2초` 페이드/슬라이드 아웃) |
+| ↳ **`DopamineResultPanel`** *(Phase 3-5 추가, 초기 비활성)* | `ResultPanelUI`, `CanvasGroup`, `ClearView`, `FailView`(`FailUpgradePanel`) | 클리어 보상 카운팅/대형 `[NEXT]` 및 실패 진화% 게이지/인라인 업그레이드/`[RETRY]` |
 | ↳ **`EncyclopediaPanel`** *(Phase 3-2 추가, 초기 비활성)* | `EncyclopediaPanelUI`, `ScrollRect` (`GridLayoutGroup`), 상세 패널(`Image`, 7개 `TMP_Text`, `ChallengeButton`), `CloseButton` | `_stageDatabase`, `_upgradeManager`, `_gameManager`, `_slotPrefab`(`EncyclopediaSlotUI.prefab`), `_slotContainer` 및 상세 UI 연결 |
+| ↳ **`SettingsPanel`** *(Phase 3-5 추가, 초기 비활성)* | `SettingsPanelUI`, `SoundToggleButton`, `HapticToggleButton`, `ResetDataButton`, `CloseButton` | 최상위 설정 모달 (사운드·진동 토글 + 2회 확인 초기화) |
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
 | **`VFXManager`** *(Phase 3-3 추가)* | `VFXManager` | `_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab` 연결 (시스템 참조 자동 탐색 지원) |
 | **`FeedbackManager`** *(Phase 3-3 추가)* | `FeedbackManager` | 발사/행성 충돌/별 흡수/진화 클리어 카메라 쉐이크 및 히트스톱 수치 제어 (참조 자동 탐색 지원) |

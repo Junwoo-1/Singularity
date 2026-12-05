@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using StarForger.Celestial;
@@ -8,12 +9,23 @@ using UnityEngine;
 namespace StarForger.Core
 {
     /// <summary>
+    /// 모바일 햅틱 진동 강도 단계입니다.
+    /// </summary>
+    public enum HapticStrength
+    {
+        Light,
+        Medium,
+        Heavy
+    }
+
+    /// <summary>
     /// SlingshotController, TargetStar, OrbitingPlanet, GameManager의 이벤트를 구독해
-    /// 카메라 쉐이크(Camera Shake)와 히트스톱(Hitstop) 타격감을 전담 제어하는 매니저입니다.
+    /// 카메라 쉐이크(Camera Shake), 히트스톱(Hitstop), 모바일 진동(Haptic) 타격감을 전담 제어하는 매니저입니다.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class FeedbackManager : MonoBehaviour
     {
+        private const string HapticPrefKey = "StarForger_HapticEnabled";
         [Header("시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
         [Tooltip("흔들림 오프셋을 적용할 메인 카메라 (orthographicSize는 변경하지 않음)")]
         [SerializeField] private Camera _mainCamera = null;
@@ -86,6 +98,13 @@ namespace StarForger.Core
         [Tooltip("별 진화 성공 히트스톱 유지 시간(실제 시간 초)")]
         [SerializeField, Min(0f)] private float _stageClearHitstopDuration = 0.06f;
 
+        [Header("모바일 햅틱 진동(Haptic) 설정")]
+        [Tooltip("모바일 햅틱 진동 기본 활성화 여부 (PlayerPrefs 설정이 우선 적용됨)")]
+        [SerializeField] private bool _defaultHapticEnabled = true;
+
+        [Tooltip("연속 다중 충돌 시 모터 과부하를 막기 위한 최소 진동 간격(실시간 초)")]
+        [SerializeField, Min(0.01f)] private float _minHapticInterval = 0.045f;
+
         private readonly HashSet<OrbitingPlanet> _subscribedPlanets = new HashSet<OrbitingPlanet>();
         private readonly List<OrbitingPlanet> _subscribedPlanetList = new List<OrbitingPlanet>(16);
         private readonly WaitForSecondsRealtime _cachedHitstopWait = new WaitForSecondsRealtime(0.025f);
@@ -103,19 +122,60 @@ namespace StarForger.Core
         private float _hitstopEndRealtime;
         private float _activeHitstopScale = 1f;
 
+        private bool _isHapticEnabled = true;
+        private float _lastHapticRealtime = -10f;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private AndroidJavaObject _androidVibrator;
+        private AndroidJavaClass _androidVibrationEffectClass;
+        private int _androidSdkVersion;
+        private bool _androidHapticInitialized;
+#endif
+
+        /// <summary>현재 활성화된 FeedbackManager 인스턴스</summary>
+        public static FeedbackManager Instance { get; private set; }
+
+        /// <summary>현재 모바일 햅틱 진동이 활성화되어 있는지 여부</summary>
+        public bool IsHapticEnabled => _isHapticEnabled;
+
+        /// <summary>햅틱 설정이 변경되었을 때 새로운 활성화 상태를 전달합니다.</summary>
+        public event Action<bool> OnHapticChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance()
+        {
+            Instance = null;
+        }
+
         private void Awake()
         {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+
             ResolveReferences();
             CacheCameraBasePosition();
+            LoadHapticStateFromPrefs();
+            InitializePlatformHaptics();
         }
 
         private void OnEnable()
         {
+            if (Instance != null && Instance != this)
+            {
+                return;
+            }
+
             ResolveReferences();
             CacheCameraBasePosition();
 
             if (_slingshotController != null)
             {
+                _slingshotController.OnMaxTensionReached += HandleMaxTensionReached;
                 _slingshotController.OnLaunched += HandleLaunched;
             }
 
@@ -140,6 +200,7 @@ namespace StarForger.Core
 
             if (_slingshotController != null)
             {
+                _slingshotController.OnMaxTensionReached -= HandleMaxTensionReached;
                 _slingshotController.OnLaunched -= HandleLaunched;
             }
 
@@ -165,6 +226,11 @@ namespace StarForger.Core
 
         private void OnDestroy()
         {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
             UnsubscribeAllPlanets();
             ResetFeedbackImmediate();
         }
@@ -190,7 +256,7 @@ namespace StarForger.Core
 
             float normalizedRemaining = Mathf.Clamp01(_shakeRemainingTime / _shakeTotalDuration);
             float currentAmplitude = _shakePeakIntensity * normalizedRemaining * normalizedRemaining;
-            Vector2 randomOffset = Random.insideUnitCircle * currentAmplitude;
+            Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * currentAmplitude;
 
             _cameraTransform.localPosition = new Vector3(
                 _basePosition.x + randomOffset.x,
@@ -272,6 +338,61 @@ namespace StarForger.Core
         }
 
         /// <summary>
+        /// 모바일 진동(Haptic) 활성화 상태를 반전시키고 PlayerPrefs에 즉시 저장합니다.
+        /// </summary>
+        public void ToggleHaptic()
+        {
+            SetHapticEnabled(!_isHapticEnabled);
+        }
+
+        /// <summary>
+        /// 모바일 진동(Haptic) 활성화 상태를 설정하고 PlayerPrefs에 저장합니다.
+        /// </summary>
+        public void SetHapticEnabled(bool isEnabled)
+        {
+            if (_isHapticEnabled == isEnabled)
+            {
+                return;
+            }
+
+            _isHapticEnabled = isEnabled;
+            PlayerPrefs.SetInt(HapticPrefKey, _isHapticEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+
+            if (_isHapticEnabled)
+            {
+                TriggerHaptic(HapticStrength.Light);
+            }
+
+            OnHapticChanged?.Invoke(_isHapticEnabled);
+        }
+
+        /// <summary>
+        /// 햅틱 설정이 켜져 있을 때 플랫폼별 경량 진동(Android VibrationEffect / iOS Handheld.Vibrate)을 발생시킵니다.
+        /// </summary>
+        public void TriggerHaptic(HapticStrength strength)
+        {
+            if (!_isHapticEnabled)
+            {
+                return;
+            }
+
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastHapticRealtime < _minHapticInterval)
+            {
+                return;
+            }
+
+            _lastHapticRealtime = now;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            TriggerAndroidHaptic(strength);
+#elif UNITY_IOS && !UNITY_EDITOR
+            Handheld.Vibrate();
+#endif
+        }
+
+        /// <summary>
         /// 진행 중인 카메라 쉐이크와 히트스톱을 즉시 중단하고 원상태(원위치 및 Time.timeScale = 1)로 복구합니다.
         /// </summary>
         public void ResetFeedbackImmediate()
@@ -279,6 +400,98 @@ namespace StarForger.Core
             StopShakeImmediate();
             RestoreTimeScaleImmediate();
         }
+
+        private void LoadHapticStateFromPrefs()
+        {
+            int defaultVal = _defaultHapticEnabled ? 1 : 0;
+            _isHapticEnabled = PlayerPrefs.GetInt(HapticPrefKey, defaultVal) == 1;
+        }
+
+        private void InitializePlatformHaptics()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_androidHapticInitialized)
+            {
+                return;
+            }
+
+            _androidHapticInitialized = true;
+            try
+            {
+                using (AndroidJavaClass versionClass = new AndroidJavaClass("android.os.Build$VERSION"))
+                {
+                    _androidSdkVersion = versionClass.GetStatic<int>("SDK_INT");
+                }
+
+                using (AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (AndroidJavaObject currentActivity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                {
+                    if (currentActivity != null)
+                    {
+                        _androidVibrator = currentActivity.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                    }
+                }
+
+                if (_androidSdkVersion >= 26)
+                {
+                    _androidVibrationEffectClass = new AndroidJavaClass("android.os.VibrationEffect");
+                }
+            }
+            catch
+            {
+                _androidVibrator = null;
+                _androidVibrationEffectClass = null;
+            }
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private void TriggerAndroidHaptic(HapticStrength strength)
+        {
+            if (_androidVibrator == null)
+            {
+                Handheld.Vibrate();
+                return;
+            }
+
+            long durationMs;
+            int amplitude;
+            switch (strength)
+            {
+                case HapticStrength.Heavy:
+                    durationMs = 45L;
+                    amplitude = 220;
+                    break;
+                case HapticStrength.Medium:
+                    durationMs = 24L;
+                    amplitude = 140;
+                    break;
+                default:
+                    durationMs = 12L;
+                    amplitude = 80;
+                    break;
+            }
+
+            try
+            {
+                if (_androidSdkVersion >= 26 && _androidVibrationEffectClass != null)
+                {
+                    using (AndroidJavaObject effect = _androidVibrationEffectClass.CallStatic<AndroidJavaObject>("createOneShot", durationMs, amplitude))
+                    {
+                        _androidVibrator.Call("vibrate", effect);
+                    }
+                }
+                else
+                {
+                    _androidVibrator.Call("vibrate", durationMs);
+                }
+            }
+            catch
+            {
+                Handheld.Vibrate();
+            }
+        }
+#endif
 
         private IEnumerator HitstopRoutine()
         {
@@ -364,9 +577,16 @@ namespace StarForger.Core
             }
         }
 
+        private void HandleMaxTensionReached()
+        {
+            TriggerHaptic(HapticStrength.Light);
+        }
+
         private void HandleLaunched(Vector2 _)
         {
-            if (_gameManager != null && (_gameManager.CurrentState != GameState.Playing || _gameManager.IsGameplayInputLocked))
+            if (_gameManager != null
+                && ((_gameManager.CurrentState != GameState.Playing && _gameManager.CurrentState != GameState.Lobby)
+                    || _gameManager.IsGameplayInputLocked))
             {
                 return;
             }
@@ -387,12 +607,14 @@ namespace StarForger.Core
 
             ShakeCamera(_starAbsorbShakeIntensity * shakeScale, _starAbsorbShakeDuration * (1f + bonusStacks * 0.08f));
             TriggerHitstop(_absorbHitstopTimeScale, hitstopDuration);
+            TriggerHaptic(multiplier >= 2 ? HapticStrength.Medium : HapticStrength.Light);
         }
 
         private void HandleSwingByTriggered(Vector2 _, int multiplier)
         {
             float intensityScale = 1f + Mathf.Clamp(multiplier - 2, 0, 3) * 0.15f;
             ShakeCamera(_swingByShakeIntensity * intensityScale, _swingByShakeDuration);
+            TriggerHaptic(HapticStrength.Light);
         }
 
         private void HandleGameStateChanged(GameState state)
@@ -401,8 +623,9 @@ namespace StarForger.Core
             {
                 ShakeCamera(_stageClearShakeIntensity, _stageClearShakeDuration);
                 TriggerHitstop(_stageClearHitstopTimeScale, _stageClearHitstopDuration);
+                TriggerHaptic(HapticStrength.Heavy);
             }
-            else if (state == GameState.Playing)
+            else if (state == GameState.Playing || state == GameState.Lobby)
             {
                 RestoreTimeScaleImmediate();
             }
@@ -477,6 +700,7 @@ namespace StarForger.Core
             _absorbHitstopDuration = Mathf.Max(0f, _absorbHitstopDuration);
             _comboHitstopBonusPerStack = Mathf.Max(0f, _comboHitstopBonusPerStack);
             _stageClearHitstopDuration = Mathf.Max(0f, _stageClearHitstopDuration);
+            _minHapticInterval = Mathf.Max(0.01f, _minHapticInterval);
         }
 #endif
     }

@@ -421,7 +421,9 @@ namespace StarForger.Audio
 
         private void HandleLaunched(Vector2 _)
         {
-            if (_gameManager != null && (_gameManager.CurrentState != GameState.Playing || _gameManager.IsGameplayInputLocked))
+            if (_gameManager != null
+                && ((_gameManager.CurrentState != GameState.Playing && _gameManager.CurrentState != GameState.Lobby)
+                    || _gameManager.IsGameplayInputLocked))
             {
                 return;
             }

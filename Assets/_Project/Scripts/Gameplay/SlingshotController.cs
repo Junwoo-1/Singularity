@@ -38,11 +38,15 @@ namespace StarForger.Gameplay
         private bool _inputEnabled = true;
         private bool _isAiming;
         private bool _hasValidDrag;
+        private bool _hasReachedMaxTension;
         private Vector2 _dragStartWorldPos;
         private Vector2 _currentLaunchVelocity;
 
         /// <summary>조준이 시작되었을 때 호출됩니다.</summary>
         public event Action OnAimStarted;
+
+        /// <summary>드래그 거리가 최대 파워(_maxDragDistance)에 도달한 순간 1회 호출됩니다.</summary>
+        public event Action OnMaxTensionReached;
 
         /// <summary>조준 중 매 프레임 계산된 발사 속도 벡터를 전달합니다. 최소 드래그 거리 미만이면 Vector2.zero가 전달됩니다.</summary>
         public event Action<Vector2> OnAimUpdated;
@@ -201,6 +205,7 @@ namespace StarForger.Gameplay
         {
             _isAiming = true;
             _hasValidDrag = false;
+            _hasReachedMaxTension = false;
             _dragStartWorldPos = ScreenToWorld2D(screenPosition);
             _currentLaunchVelocity = Vector2.zero;
 
@@ -218,6 +223,7 @@ namespace StarForger.Gameplay
             if (dragDistance < _minDragDistance)
             {
                 _hasValidDrag = false;
+                _hasReachedMaxTension = false;
                 _currentLaunchVelocity = Vector2.zero;
             }
             else
@@ -226,6 +232,19 @@ namespace StarForger.Gameplay
                 float clampedDistance = Mathf.Min(dragDistance, _maxDragDistance);
                 Vector2 launchDirection = pullVector / dragDistance;
                 _currentLaunchVelocity = launchDirection * (clampedDistance * _launchForceMultiplier);
+
+                if (dragDistance >= _maxDragDistance)
+                {
+                    if (!_hasReachedMaxTension)
+                    {
+                        _hasReachedMaxTension = true;
+                        OnMaxTensionReached?.Invoke();
+                    }
+                }
+                else if (_hasReachedMaxTension && dragDistance < _maxDragDistance * 0.9f)
+                {
+                    _hasReachedMaxTension = false;
+                }
             }
 
             OnAimUpdated?.Invoke(_currentLaunchVelocity);
@@ -242,6 +261,7 @@ namespace StarForger.Gameplay
             Vector2 launchVelocity = _currentLaunchVelocity;
             _isAiming = false;
             _hasValidDrag = false;
+            _hasReachedMaxTension = false;
             _currentLaunchVelocity = Vector2.zero;
 
             OnLaunched?.Invoke(launchVelocity);
@@ -251,6 +271,7 @@ namespace StarForger.Gameplay
         {
             _isAiming = false;
             _hasValidDrag = false;
+            _hasReachedMaxTension = false;
             _currentLaunchVelocity = Vector2.zero;
 
             OnAimCancelled?.Invoke();

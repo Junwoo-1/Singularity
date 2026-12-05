@@ -11,6 +11,7 @@ namespace StarForger.Core
     /// </summary>
     public enum GameState
     {
+        Lobby,
         Playing,
         StageClear,
         StageFail
@@ -51,7 +52,7 @@ namespace StarForger.Core
         [Tooltip("StageLoader 미사용 시 재시작할 고정 공전 행성 배열")]
         [SerializeField] private OrbitingPlanet[] _orbitingPlanets = null;
 
-        private GameState _currentState = GameState.Playing;
+        private GameState _currentState = GameState.Lobby;
         private StarStageData _currentStageData;
         private int _currentStageIndex;
         private int _currentAmmo;
@@ -59,6 +60,7 @@ namespace StarForger.Core
         private int _usedShotCount;
         private int _lastEarnedStarDust;
         private bool _isGameplayInputLocked;
+        private bool _pendingEnterLobbyOnLoad = true;
 
         /// <summary>현재 스테이지 상태</summary>
         public GameState CurrentState => _currentState;
@@ -110,13 +112,14 @@ namespace StarForger.Core
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
             _lastEarnedStarDust = 0;
-            _currentState = GameState.Playing;
+            _currentState = GameState.Lobby;
         }
 
         private void OnEnable()
         {
             if (_slingshotController != null)
             {
+                _slingshotController.OnAimStarted += HandleAimStarted;
                 _slingshotController.OnLaunched += HandleLaunched;
             }
 
@@ -130,12 +133,18 @@ namespace StarForger.Core
                 _asteroidSpawner.SetExternalLaunchControl(true);
                 _asteroidSpawner.OnAllProjectilesCleared += HandleAllProjectilesCleared;
             }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged += HandleUpgradeDataChanged;
+            }
         }
 
         private void OnDisable()
         {
             if (_slingshotController != null)
             {
+                _slingshotController.OnAimStarted -= HandleAimStarted;
                 _slingshotController.OnLaunched -= HandleLaunched;
             }
 
@@ -148,6 +157,11 @@ namespace StarForger.Core
             {
                 _asteroidSpawner.OnAllProjectilesCleared -= HandleAllProjectilesCleared;
                 _asteroidSpawner.SetExternalLaunchControl(false);
+            }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
             }
         }
 
@@ -163,7 +177,7 @@ namespace StarForger.Core
 
                 if (_stageLoader.TryGetValidStageIndex(startIndex, out int safeIndex))
                 {
-                    StartStage(safeIndex);
+                    StartStage(safeIndex, enterLobby: true);
                     return;
                 }
             }
@@ -190,7 +204,8 @@ namespace StarForger.Core
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
             _lastEarnedStarDust = 0;
-            _currentState = GameState.Playing;
+            _currentState = _pendingEnterLobbyOnLoad ? GameState.Lobby : GameState.Playing;
+            _pendingEnterLobbyOnLoad = true;
 
             RefreshSlingshotInputState();
 
@@ -200,11 +215,13 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 지정한 인덱스의 스테이지를 로드해 플레이를 시작합니다.
+        /// 지정한 인덱스의 스테이지를 로드해 심리스 로비(또는 즉시 플레이) 상태로 시작합니다.
         /// 스테이지 재구성 전 잔여 발사체 회수 및 조준 취소를 선행하여 전환 중 오충돌을 차단합니다.
         /// </summary>
-        public void StartStage(int index)
+        public void StartStage(int index, bool enterLobby = true)
         {
+            _pendingEnterLobbyOnLoad = enterLobby;
+
             if (_slingshotController != null)
             {
                 _slingshotController.InputEnabled = false;
@@ -223,20 +240,20 @@ namespace StarForger.Core
                 return;
             }
 
-            ResetFallbackSceneState();
+            ResetFallbackSceneState(enterLobby);
         }
 
         /// <summary>
-        /// 현재 스테이지를 초기 상태로 되돌리고 다시 플레이를 시작합니다.
+        /// 현재 스테이지를 초기 상태로 되돌리고 즉시 재도전(Playing)합니다.
         /// </summary>
         public void RestartStage()
         {
-            StartStage(_currentStageIndex);
+            StartStage(_currentStageIndex, enterLobby: false);
         }
 
         /// <summary>
-        /// 도감 등 모달 UI가 열리거나 닫힐 때 배경 슬링샷 입력 잠금 상태를 제어합니다.
-        /// 잠금 해제는 게임 상태가 Playing일 때만 실제 입력을 허용합니다.
+        /// 도감/설정 등 모달 UI가 열리거나 닫힐 때 배경 슬링샷 입력 잠금 상태를 제어합니다.
+        /// 잠금 해제는 게임 상태가 Lobby 또는 Playing일 때만 실제 입력을 허용합니다.
         /// </summary>
         public void SetGameplayInputLocked(bool isLocked)
         {
@@ -245,7 +262,8 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 다음 유효 스테이지를 로드합니다. 마지막 스테이지인 경우 첫 번째 유효 스테이지로 순환합니다.
+        /// 다음 유효 스테이지를 로드해 즉시 드래그 가능한 심리스 Lobby 상태로 전환합니다.
+        /// 마지막 스테이지인 경우 첫 번째 유효 스테이지로 순환합니다.
         /// </summary>
         public void LoadNextStage()
         {
@@ -253,14 +271,14 @@ namespace StarForger.Core
                 || !_stageLoader.HasDatabase
                 || !_stageLoader.TryGetNextValidStageIndex(_currentStageIndex, out int nextIndex))
             {
-                RestartStage();
+                StartStage(_currentStageIndex, enterLobby: true);
                 return;
             }
 
-            StartStage(nextIndex);
+            StartStage(nextIndex, enterLobby: true);
         }
 
-        private void ResetFallbackSceneState()
+        private void ResetFallbackSceneState(bool enterLobby)
         {
             if (_asteroidSpawner != null)
             {
@@ -288,7 +306,8 @@ namespace StarForger.Core
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
             _lastEarnedStarDust = 0;
-            _currentState = GameState.Playing;
+            _currentState = enterLobby ? GameState.Lobby : GameState.Playing;
+            _pendingEnterLobbyOnLoad = true;
 
             RefreshSlingshotInputState();
 
@@ -329,9 +348,51 @@ namespace StarForger.Core
             }
         }
 
+        private void HandleAimStarted()
+        {
+            if (_currentState != GameState.Lobby || _isGameplayInputLocked)
+            {
+                return;
+            }
+
+            // 진행 중인 드래그 조준을 절대 취소하지 않고 즉시 Playing 상태로 전환 (심리스 로비)
+            _currentState = GameState.Playing;
+            OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        private void HandleUpgradeDataChanged()
+        {
+            // 로비 대기 상태에서 보유량(Ammo) 업그레이드 시 즉시 현재 스테이지 탄약 바에 반영
+            if (_currentState != GameState.Lobby || _usedShotCount > 0 || _upgradeManager == null)
+            {
+                return;
+            }
+
+            int baseAmmo = _currentStageData != null ? Mathf.Max(1, _currentStageData.startingAmmo) : _startingAmmo;
+            int updatedMaxAmmo = baseAmmo + _upgradeManager.BonusAmmoCount;
+            if (updatedMaxAmmo != _maxAmmo)
+            {
+                _maxAmmo = updatedMaxAmmo;
+                _currentAmmo = updatedMaxAmmo;
+                OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
+                RefreshSlingshotInputState();
+            }
+        }
+
         private void HandleLaunched(Vector2 launchVelocity)
         {
-            if (_currentState != GameState.Playing || _currentAmmo <= 0 || _isGameplayInputLocked)
+            if (_isGameplayInputLocked || _currentAmmo <= 0)
+            {
+                return;
+            }
+
+            if (_currentState == GameState.Lobby)
+            {
+                _currentState = GameState.Playing;
+                OnGameStateChanged?.Invoke(_currentState);
+            }
+
+            if (_currentState != GameState.Playing)
             {
                 return;
             }
@@ -431,9 +492,10 @@ namespace StarForger.Core
                 return;
             }
 
+            bool isInteractiveState = _currentState == GameState.Lobby || _currentState == GameState.Playing;
             _slingshotController.InputEnabled =
                 !_isGameplayInputLocked
-                && _currentState == GameState.Playing
+                && isInteractiveState
                 && _currentAmmo > 0;
         }
 
