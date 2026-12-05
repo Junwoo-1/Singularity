@@ -14,7 +14,7 @@ namespace StarForger.Editor
     /// </summary>
     public class TMPFontBatchApplier : EditorWindow
     {
-        private const string MenuPath = "StarForger/Apply Korean TMP Font";
+        private const string MenuPath = "StarForger/Tools/Apply Korean TMP Font";
         private const string WindowTitle = "Korean TMP Font Applier";
         private const string PrefabsSearchFolder = "Assets/_Project/Prefabs";
         private const string ProjectAssetsSearchFolder = "Assets/_Project";
@@ -23,7 +23,7 @@ namespace StarForger.Editor
         private TMP_FontAsset _targetFont;
         private string _lastSummaryMessage = string.Empty;
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 100)]
         public static void ShowWindow()
         {
             TMPFontBatchApplier window = GetWindow<TMPFontBatchApplier>(utility: true, title: WindowTitle, focus: true);

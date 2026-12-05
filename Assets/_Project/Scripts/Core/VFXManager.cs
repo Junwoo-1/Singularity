@@ -266,6 +266,7 @@ namespace StarForger.Core
             }
 
             UnsubscribeAllPlanets();
+            ClearAllActiveVFX();
         }
 
         private void Start()
@@ -342,6 +343,8 @@ namespace StarForger.Core
 
         private void HandleStageLoaded(StarStageData _, int __)
         {
+            ClearAllActiveVFX();
+            UnsubscribeAllPlanets();
             SyncPlanetSubscriptions();
         }
 

@@ -12,9 +12,9 @@ namespace StarForger.UI
     /// <summary>
     /// GameManager, TargetStar, UpgradeManager의 이벤트를 구독해 스테이지 헤더, 보유 StarDust,
     /// 잔여 운석 수, 별 진화 게이지, 결과 팝업 및 업그레이드 패널을 갱신하는 HUD 컨트롤러입니다.
-    /// GC 발생을 피하기 위해 Update 루프 없이 이벤트 콜백과 TMP_Text.SetText 포맷팅만 사용합니다.
+    /// 책임별로 partial 파일(코어 바인딩 / 로비 전환·드래그 가이드 / 모달·결과 패널)로 분리되어 있습니다.
     /// </summary>
-    public class HUDController : MonoBehaviour
+    public partial class HUDController : MonoBehaviour
     {
         [Header("게임 시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
         [Tooltip("스테이지 로드, 잔여 운석 및 승패 상태 이벤트를 구독할 GameManager")]
@@ -228,6 +228,130 @@ namespace StarForger.UI
 
         private void Awake()
         {
+            ResolveReferences();
+
+            if (_massSlider != null)
+            {
+                _massSlider.minValue = 0f;
+                _massSlider.maxValue = 1f;
+                _massSlider.interactable = false;
+            }
+
+            CacheLobbyPositions();
+        }
+
+        private void OnEnable()
+        {
+            if (_gameManager != null)
+            {
+                _gameManager.OnStageLoaded += HandleStageLoaded;
+                _gameManager.OnAmmoChanged += HandleAmmoChanged;
+                _gameManager.OnGameStateChanged += HandleGameStateChanged;
+            }
+
+            if (_targetStar != null)
+            {
+                _targetStar.OnMassChanged += HandleMassChanged;
+            }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged += HandleUpgradeDataChanged;
+            }
+
+            if (_nextStageButton != null)
+            {
+                _nextStageButton.onClick.AddListener(HandleNextStageButtonClicked);
+            }
+
+            if (_retryButton != null)
+            {
+                _retryButton.onClick.AddListener(HandleRetryButtonClicked);
+            }
+
+            if (_encyclopediaButton != null)
+            {
+                _encyclopediaButton.onClick.AddListener(HandleEncyclopediaButtonClicked);
+            }
+
+            if (_settingsButton != null)
+            {
+                _settingsButton.onClick.AddListener(HandleSettingsButtonClicked);
+            }
+
+            if (_skinShopButton != null)
+            {
+                _skinShopButton.onClick.AddListener(HandleSkinShopButtonClicked);
+            }
+
+            if (_lobbySafeAreaFitter != null)
+            {
+                _lobbySafeAreaFitter.OnSafeAreaApplied += HandleSafeAreaApplied;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_lobbySafeAreaFitter != null)
+            {
+                _lobbySafeAreaFitter.OnSafeAreaApplied -= HandleSafeAreaApplied;
+            }
+
+            if (_gameManager != null)
+            {
+                _gameManager.OnStageLoaded -= HandleStageLoaded;
+                _gameManager.OnAmmoChanged -= HandleAmmoChanged;
+                _gameManager.OnGameStateChanged -= HandleGameStateChanged;
+            }
+
+            if (_targetStar != null)
+            {
+                _targetStar.OnMassChanged -= HandleMassChanged;
+            }
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
+            }
+
+            if (_nextStageButton != null)
+            {
+                _nextStageButton.onClick.RemoveListener(HandleNextStageButtonClicked);
+            }
+
+            if (_retryButton != null)
+            {
+                _retryButton.onClick.RemoveListener(HandleRetryButtonClicked);
+            }
+
+            if (_encyclopediaButton != null)
+            {
+                _encyclopediaButton.onClick.RemoveListener(HandleEncyclopediaButtonClicked);
+            }
+
+            if (_settingsButton != null)
+            {
+                _settingsButton.onClick.RemoveListener(HandleSettingsButtonClicked);
+            }
+
+            if (_skinShopButton != null)
+            {
+                _skinShopButton.onClick.RemoveListener(HandleSkinShopButtonClicked);
+            }
+        }
+
+        private void Start()
+        {
+            RefreshAllUI();
+        }
+
+        private void Update()
+        {
+            UpdateLobbyAndHudTransitions();
+        }
+
+        private void ResolveReferences()
+        {
             if (_gameManager == null)
             {
                 _gameManager = FindFirstObjectByType<GameManager>();
@@ -323,429 +447,6 @@ namespace StarForger.UI
                     _skinShopPanel = FindFirstObjectByType<SkinShopPanelUI>(FindObjectsInactive.Include);
                 }
             }
-
-            if (_massSlider != null)
-            {
-                _massSlider.minValue = 0f;
-                _massSlider.maxValue = 1f;
-                _massSlider.interactable = false;
-            }
-
-            CacheLobbyPositions();
-        }
-
-        private void OnEnable()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.OnStageLoaded += HandleStageLoaded;
-                _gameManager.OnAmmoChanged += HandleAmmoChanged;
-                _gameManager.OnGameStateChanged += HandleGameStateChanged;
-            }
-
-            if (_targetStar != null)
-            {
-                _targetStar.OnMassChanged += HandleMassChanged;
-            }
-
-            if (_upgradeManager != null)
-            {
-                _upgradeManager.OnUpgradeDataChanged += HandleUpgradeDataChanged;
-            }
-
-            if (_nextStageButton != null)
-            {
-                _nextStageButton.onClick.AddListener(HandleNextStageButtonClicked);
-            }
-
-            if (_retryButton != null)
-            {
-                _retryButton.onClick.AddListener(HandleRetryButtonClicked);
-            }
-
-            if (_encyclopediaButton != null)
-            {
-                _encyclopediaButton.onClick.AddListener(HandleEncyclopediaButtonClicked);
-            }
-
-            if (_encyclopediaPanel != null)
-            {
-                _encyclopediaPanel.OnClosed += HandleEncyclopediaClosed;
-            }
-
-            if (_settingsButton != null)
-            {
-                _settingsButton.onClick.AddListener(HandleSettingsButtonClicked);
-            }
-
-            if (_settingsPanel != null)
-            {
-                _settingsPanel.OnClosed += HandleSettingsClosed;
-            }
-
-            if (_skinShopButton != null)
-            {
-                _skinShopButton.onClick.AddListener(HandleSkinShopButtonClicked);
-            }
-
-            if (_skinShopPanel != null)
-            {
-                _skinShopPanel.OnClosed += HandleSkinShopClosed;
-            }
-
-            if (_lobbySafeAreaFitter != null)
-            {
-                _lobbySafeAreaFitter.OnSafeAreaApplied += HandleSafeAreaApplied;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (_lobbySafeAreaFitter != null)
-            {
-                _lobbySafeAreaFitter.OnSafeAreaApplied -= HandleSafeAreaApplied;
-            }
-            if (_gameManager != null)
-            {
-                _gameManager.OnStageLoaded -= HandleStageLoaded;
-                _gameManager.OnAmmoChanged -= HandleAmmoChanged;
-                _gameManager.OnGameStateChanged -= HandleGameStateChanged;
-            }
-
-            if (_targetStar != null)
-            {
-                _targetStar.OnMassChanged -= HandleMassChanged;
-            }
-
-            if (_upgradeManager != null)
-            {
-                _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
-            }
-
-            if (_nextStageButton != null)
-            {
-                _nextStageButton.onClick.RemoveListener(HandleNextStageButtonClicked);
-            }
-
-            if (_retryButton != null)
-            {
-                _retryButton.onClick.RemoveListener(HandleRetryButtonClicked);
-            }
-
-            if (_encyclopediaButton != null)
-            {
-                _encyclopediaButton.onClick.RemoveListener(HandleEncyclopediaButtonClicked);
-            }
-
-            if (_encyclopediaPanel != null)
-            {
-                _encyclopediaPanel.OnClosed -= HandleEncyclopediaClosed;
-            }
-
-            if (_settingsButton != null)
-            {
-                _settingsButton.onClick.RemoveListener(HandleSettingsButtonClicked);
-            }
-
-            if (_settingsPanel != null)
-            {
-                _settingsPanel.OnClosed -= HandleSettingsClosed;
-            }
-
-            if (_skinShopButton != null)
-            {
-                _skinShopButton.onClick.RemoveListener(HandleSkinShopButtonClicked);
-            }
-
-            if (_skinShopPanel != null)
-            {
-                _skinShopPanel.OnClosed -= HandleSkinShopClosed;
-            }
-        }
-
-        private void Start()
-        {
-            RefreshAllUI();
-        }
-
-        private void Update()
-        {
-            if (_isLobbyTransitioning && _lobbyOverlayGroup != null)
-            {
-                _lobbyTransitionElapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(_lobbyTransitionElapsed / _lobbyFadeDuration);
-                float inv = 1f - t;
-                float easeOut = 1f - (inv * inv);
-
-                float alpha = Mathf.Lerp(_lobbyStartAlpha, _lobbyTargetAlpha, easeOut);
-                _lobbyOverlayGroup.alpha = alpha;
-
-                if (_lobbySlideTarget != null)
-                {
-                    float slideOffset = _lobbyTargetAlpha <= 0f
-                        ? Mathf.Lerp(0f, _lobbySlideOffsetY, easeOut)
-                        : Mathf.Lerp(_lobbySlideOffsetY, 0f, easeOut);
-                    _lobbySlideTarget.anchoredPosition = new Vector2(
-                        _lobbySlideBasePosition.x,
-                        _lobbySlideBasePosition.y + slideOffset);
-                }
-
-                if (t >= 1f)
-                {
-                    _isLobbyTransitioning = false;
-                    _lobbyOverlayGroup.alpha = _lobbyTargetAlpha;
-
-                    if (_lobbyTargetAlpha <= 0f)
-                    {
-                        _lobbyOverlayGroup.interactable = false;
-                        _lobbyOverlayGroup.blocksRaycasts = false;
-                        if (_lobbyOverlayGroup.gameObject.activeSelf)
-                        {
-                            _lobbyOverlayGroup.gameObject.SetActive(false);
-                        }
-                    }
-                    else
-                    {
-                        _lobbyOverlayGroup.interactable = true;
-                        _lobbyOverlayGroup.blocksRaycasts = true;
-                        if (_lobbySlideTarget != null)
-                        {
-                            _lobbySlideTarget.anchoredPosition = _lobbySlideBasePosition;
-                        }
-                    }
-                }
-            }
-
-            UpdateCanvasGroupFade(
-                _stageInfoGroup,
-                ref _isStageInfoFading,
-                ref _stageInfoFadeElapsed,
-                _stageInfoStartAlpha,
-                _stageInfoTargetAlpha);
-
-            UpdateCanvasGroupFade(
-                _ammoBarCanvasGroup,
-                ref _isAmmoBarFading,
-                ref _ammoBarFadeElapsed,
-                _ammoBarStartAlpha,
-                _ammoBarTargetAlpha);
-
-            if (_lastVisualState == GameState.Lobby
-                && _dragGuideTransform != null
-                && _dragGuideTransform.gameObject.activeInHierarchy)
-            {
-                if (!_isLobbyTransitioning && NeedsDragGuideReposition())
-                {
-                    RepositionDragGuideAboveLaunchOrigin(force: false);
-                }
-
-                float bobOffset = Mathf.Sin(Time.unscaledTime * _dragGuideBobSpeed) * _dragGuideBobAmplitude;
-                _dragGuideTransform.anchoredPosition = new Vector2(
-                    _dragGuideBasePosition.x,
-                    _dragGuideBasePosition.y + bobOffset);
-            }
-        }
-
-        private void UpdateCanvasGroupFade(
-            CanvasGroup group,
-            ref bool isFading,
-            ref float elapsed,
-            float startAlpha,
-            float targetAlpha)
-        {
-            if (!isFading || group == null)
-            {
-                return;
-            }
-
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / _lobbyFadeDuration);
-            float inv = 1f - t;
-            float easeOut = 1f - (inv * inv);
-
-            group.alpha = Mathf.Lerp(startAlpha, targetAlpha, easeOut);
-            if (t >= 1f)
-            {
-                isFading = false;
-                group.alpha = targetAlpha;
-            }
-        }
-
-        private void HandleSafeAreaApplied()
-        {
-            if (_lastVisualState == GameState.Lobby && !_isLobbyTransitioning)
-            {
-                RepositionDragGuideAboveLaunchOrigin(force: true);
-            }
-        }
-
-        private bool NeedsDragGuideReposition()
-        {
-            if (!_hasPositionedDragGuide)
-            {
-                return true;
-            }
-
-            if (Screen.width != _lastDragGuideScreenWidth
-                || Screen.height != _lastDragGuideScreenHeight
-                || Screen.safeArea != _lastDragGuideSafeArea)
-            {
-                return true;
-            }
-
-            if (_mainCamera != null && !Mathf.Approximately(_mainCamera.orthographicSize, _lastDragGuideOrthoSize))
-            {
-                return true;
-            }
-
-            if (_dragGuideParentRect != null && !Mathf.Approximately(_dragGuideParentRect.rect.height, _lastDragGuideParentHeight))
-            {
-                return true;
-            }
-
-            if (_launchOriginTransform != null)
-            {
-                Vector3 currentPos = _launchOriginTransform.position;
-                if ((currentPos - _lastDragGuideOriginWorldPos).sqrMagnitude > 0.0001f)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private void RepositionDragGuideAboveLaunchOrigin(bool force)
-        {
-            if (_dragGuideTransform == null || _launchOriginTransform == null)
-            {
-                return;
-            }
-
-            if (!force && !NeedsDragGuideReposition())
-            {
-                return;
-            }
-
-            if (_dragGuideParentRect == null)
-            {
-                _dragGuideParentRect = _dragGuideTransform.parent as RectTransform;
-                if (_dragGuideParentRect == null)
-                {
-                    return;
-                }
-            }
-
-            if (_mainCamera == null)
-            {
-                _mainCamera = Camera.main;
-                if (_mainCamera == null)
-                {
-                    return;
-                }
-            }
-
-            Rect parentRect = _dragGuideParentRect.rect;
-            if (parentRect.height <= 1f)
-            {
-                return;
-            }
-
-            Vector3 originWorldPos = _launchOriginTransform.position;
-            Vector3 screenPos = _mainCamera.WorldToScreenPoint(originWorldPos);
-            if (screenPos.z < 0f)
-            {
-                return;
-            }
-
-            Camera uiCamera = (_rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
-                ? _rootCanvas.worldCamera
-                : null;
-
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    _dragGuideParentRect,
-                    new Vector2(screenPos.x, screenPos.y),
-                    uiCamera,
-                    out Vector2 originLocalPoint))
-            {
-                return;
-            }
-
-            float dragHeight = _dragGuideTransform.rect.height > 1f
-                ? _dragGuideTransform.rect.height
-                : _dragGuideTransform.sizeDelta.y;
-            float dragHalfHeight = dragHeight * 0.5f;
-
-            // LaunchOrigin 흰 점 중심 기준 위쪽(+70~+90px) 여유 공간에 가이드 중심을 배치
-            float targetCenterLocalY = originLocalPoint.y + _dragGuideOffsetAboveLaunchOrigin;
-
-            // 하단 천체 도감 버튼(LobbyEncyclopediaButton) 상단과 최소 36px 이상 간격 보장
-            if (_lobbyEncyclopediaRect != null && _lobbyEncyclopediaRect.gameObject.activeInHierarchy)
-            {
-                float encTopLocalY;
-                if (_lobbyEncyclopediaRect.parent == _dragGuideParentRect)
-                {
-                    float encHeight = _lobbyEncyclopediaRect.rect.height > 1f
-                        ? _lobbyEncyclopediaRect.rect.height
-                        : _lobbyEncyclopediaRect.sizeDelta.y;
-                    float encAnchorLocalY = parentRect.yMin + (_lobbyEncyclopediaRect.anchorMin.y * parentRect.height);
-                    encTopLocalY = encAnchorLocalY
-                        + _lobbyEncyclopediaRect.anchoredPosition.y
-                        + ((1f - _lobbyEncyclopediaRect.pivot.y) * encHeight);
-                }
-                else
-                {
-                    Vector3 encWorldTop = _lobbyEncyclopediaRect.TransformPoint(new Vector3(0f, _lobbyEncyclopediaRect.rect.yMax, 0f));
-                    encTopLocalY = _dragGuideParentRect.InverseTransformPoint(encWorldTop).y;
-                }
-
-                float minCenterLocalY = encTopLocalY + _dragGuideMinGapAboveEncyclopedia + dragHalfHeight + _dragGuideBobAmplitude;
-                if (targetCenterLocalY < minCenterLocalY)
-                {
-                    targetCenterLocalY = minCenterLocalY;
-                }
-            }
-
-            float maxCenterLocalY = parentRect.yMax - 360f;
-            if (targetCenterLocalY > maxCenterLocalY && maxCenterLocalY > parentRect.yMin + dragHalfHeight)
-            {
-                targetCenterLocalY = maxCenterLocalY;
-            }
-
-            float anchorLocalY = parentRect.yMin + (_dragGuideTransform.anchorMin.y * parentRect.height);
-            float pivotOffsetFromCenter = (_dragGuideTransform.pivot.y - 0.5f) * dragHeight;
-            float anchoredY = (targetCenterLocalY + pivotOffsetFromCenter) - anchorLocalY;
-
-            _dragGuideBasePosition = new Vector2(0f, anchoredY);
-            _dragGuideTransform.anchoredPosition = _dragGuideBasePosition;
-
-            _lastDragGuideScreenWidth = Screen.width;
-            _lastDragGuideScreenHeight = Screen.height;
-            _lastDragGuideSafeArea = Screen.safeArea;
-            _lastDragGuideOrthoSize = _mainCamera.orthographicSize;
-            _lastDragGuideParentHeight = parentRect.height;
-            _lastDragGuideOriginWorldPos = originWorldPos;
-            _hasPositionedDragGuide = true;
-        }
-
-        private void CacheLobbyPositions()
-        {
-            if (_hasCachedLobbyPositions)
-            {
-                return;
-            }
-
-            if (_lobbySlideTarget != null)
-            {
-                _lobbySlideBasePosition = _lobbySlideTarget.anchoredPosition;
-            }
-
-            if (_dragGuideTransform != null)
-            {
-                _dragGuideBasePosition = _dragGuideTransform.anchoredPosition;
-            }
-
-            _hasCachedLobbyPositions = true;
         }
 
         private void RefreshAllUI()
@@ -959,381 +660,6 @@ namespace StarForger.UI
             if (_massScoreText != null)
             {
                 _massScoreText.SetText(_massScoreFormat, currentMass, targetMass);
-            }
-        }
-
-        private void HandleGameStateChanged(GameState state)
-        {
-            _lastVisualState = state;
-            UpdateLobbyOverlayForState(state);
-
-            if (_dopamineResultPanel != null)
-            {
-                if (_resultPanel != null && _resultPanel.activeSelf)
-                {
-                    _resultPanel.SetActive(false);
-                }
-
-                HandleDopamineResultPanel(state);
-                return;
-            }
-
-            if (_resultPanel == null)
-            {
-                return;
-            }
-
-            switch (state)
-            {
-                case GameState.Lobby:
-                case GameState.Playing:
-                    _resultPanel.SetActive(false);
-                    break;
-
-                case GameState.StageClear:
-                    bool isLastStage = _gameManager != null && _gameManager.IsLastStage;
-                    if (_resultText != null)
-                    {
-                        _resultText.SetText(isLastStage ? _allClearResultMessage : _clearResultMessage);
-                    }
-
-                    if (_nextStageButtonText != null)
-                    {
-                        _nextStageButtonText.SetText(isLastStage ? _restartLoopLabel : _nextStageLabel);
-                    }
-
-                    UpdateEarnedStarDustText();
-                    SetButtonVisible(_nextStageButton, true);
-                    SetButtonVisible(_retryButton, false);
-
-                    bool upgradePanelWasActiveOnClear = _upgradePanel != null && _upgradePanel.isActiveAndEnabled;
-                    if (!_resultPanel.activeSelf)
-                    {
-                        _resultPanel.SetActive(true);
-                    }
-
-                    if (upgradePanelWasActiveOnClear)
-                    {
-                        _upgradePanel.RefreshUI();
-                    }
-                    break;
-
-                case GameState.StageFail:
-                    if (_resultText != null)
-                    {
-                        _resultText.SetText(_failResultMessage);
-                    }
-
-                    UpdateEarnedStarDustText();
-                    SetButtonVisible(_nextStageButton, false);
-                    SetButtonVisible(_retryButton, true);
-
-                    bool upgradePanelWasActiveOnFail = _upgradePanel != null && _upgradePanel.isActiveAndEnabled;
-                    if (!_resultPanel.activeSelf)
-                    {
-                        _resultPanel.SetActive(true);
-                    }
-
-                    if (upgradePanelWasActiveOnFail)
-                    {
-                        _upgradePanel.RefreshUI();
-                    }
-                    break;
-            }
-        }
-
-        private void UpdateLobbyOverlayForState(GameState state)
-        {
-            UpdateInGameHudGroupsForState(state);
-
-            if (_lobbyOverlayGroup == null)
-            {
-                return;
-            }
-
-            CacheLobbyPositions();
-
-            if (state == GameState.Lobby)
-            {
-                bool lobbyUpgradeWasActive = _lobbyUpgradePanel != null && _lobbyUpgradePanel.isActiveAndEnabled;
-
-                if (!_lobbyOverlayGroup.gameObject.activeSelf)
-                {
-                    _lobbyOverlayGroup.gameObject.SetActive(true);
-                }
-
-                _isLobbyTransitioning = false;
-                _lobbyOverlayGroup.alpha = 1f;
-                _lobbyOverlayGroup.interactable = true;
-                _lobbyOverlayGroup.blocksRaycasts = true;
-
-                if (_lobbySlideTarget != null)
-                {
-                    _lobbySlideTarget.anchoredPosition = _lobbySlideBasePosition;
-                }
-
-                if (_dragGuideTransform != null)
-                {
-                    _dragGuideTransform.anchoredPosition = _dragGuideBasePosition;
-                    RepositionDragGuideAboveLaunchOrigin(force: true);
-                }
-
-                if (lobbyUpgradeWasActive && _lobbyUpgradePanel != null)
-                {
-                    _lobbyUpgradePanel.RefreshUI();
-                }
-            }
-            else if (state == GameState.Playing)
-            {
-                // 드래그 시작 즉시 레이캐스트를 차단하고 0.2초 동안 부드럽게 페이드/슬라이드 아웃
-                _lobbyOverlayGroup.interactable = false;
-                _lobbyOverlayGroup.blocksRaycasts = false;
-
-                if (_lobbyOverlayGroup.gameObject.activeSelf && _lobbyOverlayGroup.alpha > 0.01f)
-                {
-                    _lobbyStartAlpha = _lobbyOverlayGroup.alpha;
-                    _lobbyTargetAlpha = 0f;
-                    _lobbyTransitionElapsed = 0f;
-                    _isLobbyTransitioning = true;
-                }
-                else
-                {
-                    _isLobbyTransitioning = false;
-                    _lobbyOverlayGroup.alpha = 0f;
-                    if (_lobbyOverlayGroup.gameObject.activeSelf)
-                    {
-                        _lobbyOverlayGroup.gameObject.SetActive(false);
-                    }
-                }
-            }
-            else
-            {
-                _isLobbyTransitioning = false;
-                _lobbyOverlayGroup.alpha = 0f;
-                _lobbyOverlayGroup.interactable = false;
-                _lobbyOverlayGroup.blocksRaycasts = false;
-                if (_lobbyOverlayGroup.gameObject.activeSelf)
-                {
-                    _lobbyOverlayGroup.gameObject.SetActive(false);
-                }
-            }
-        }
-
-        private void UpdateInGameHudGroupsForState(GameState state)
-        {
-            if (state == GameState.Lobby)
-            {
-                // 로비에서는 상단 스테이지 진행 바/별 이름 및 하단 운석 바를 숨겨 타이틀·업그레이드 패널과 완전 분리
-                SetCanvasGroupImmediate(_stageInfoGroup, 0f, ref _isStageInfoFading);
-                SetCanvasGroupImmediate(_ammoBarCanvasGroup, 0f, ref _isAmmoBarFading);
-            }
-            else if (state == GameState.Playing)
-            {
-                // 인게임 전환 시 상단 스테이지 진행 바와 하단 운석 바를 부드럽게 페이드 인
-                BeginCanvasGroupFade(_stageInfoGroup, 1f, ref _isStageInfoFading, ref _stageInfoFadeElapsed, ref _stageInfoStartAlpha, ref _stageInfoTargetAlpha);
-                BeginCanvasGroupFade(_ammoBarCanvasGroup, 1f, ref _isAmmoBarFading, ref _ammoBarFadeElapsed, ref _ammoBarStartAlpha, ref _ammoBarTargetAlpha);
-            }
-            else
-            {
-                SetCanvasGroupImmediate(_stageInfoGroup, 1f, ref _isStageInfoFading);
-                SetCanvasGroupImmediate(_ammoBarCanvasGroup, 0f, ref _isAmmoBarFading);
-            }
-        }
-
-        private static void SetCanvasGroupImmediate(CanvasGroup group, float alpha, ref bool isFading)
-        {
-            isFading = false;
-            if (group == null)
-            {
-                return;
-            }
-
-            group.alpha = alpha;
-            group.interactable = false;
-            group.blocksRaycasts = false;
-        }
-
-        private static void BeginCanvasGroupFade(
-            CanvasGroup group,
-            float targetAlpha,
-            ref bool isFading,
-            ref float elapsed,
-            ref float startAlpha,
-            ref float cachedTargetAlpha)
-        {
-            if (group == null)
-            {
-                isFading = false;
-                return;
-            }
-
-            group.interactable = false;
-            group.blocksRaycasts = false;
-
-            if (Mathf.Approximately(group.alpha, targetAlpha))
-            {
-                isFading = false;
-                group.alpha = targetAlpha;
-                return;
-            }
-
-            startAlpha = group.alpha;
-            cachedTargetAlpha = targetAlpha;
-            elapsed = 0f;
-            isFading = true;
-        }
-
-        private void HandleDopamineResultPanel(GameState state)
-        {
-            switch (state)
-            {
-                case GameState.Lobby:
-                case GameState.Playing:
-                    _dopamineResultPanel.Hide();
-                    break;
-
-                case GameState.StageClear:
-                    StarStageData stageData = _gameManager != null ? _gameManager.CurrentStageData : null;
-                    int stageNumber = stageData != null
-                        ? stageData.stageNumber
-                        : (_gameManager != null ? _gameManager.CurrentStageIndex + 1 : 1);
-                    string starName = stageData != null ? stageData.starName : string.Empty;
-                    int earned = _gameManager != null ? _gameManager.LastEarnedStarDust : 0;
-                    int earnedStars = _gameManager != null ? _gameManager.LastEarnedStars : 1;
-                    int masteryBonus = _gameManager != null ? _gameManager.LastMasteryBonusStarDust : 0;
-                    bool isLast = _gameManager != null && _gameManager.IsLastStage;
-                    _dopamineResultPanel.ShowClear(stageNumber, starName, earned, isLast, earnedStars, masteryBonus);
-                    break;
-
-                case GameState.StageFail:
-                    float progress = _targetStar != null ? _targetStar.Progress : 0f;
-                    int consolation = _gameManager != null ? _gameManager.LastEarnedStarDust : 0;
-                    _dopamineResultPanel.ShowFail(progress, consolation);
-                    break;
-            }
-        }
-
-        private void UpdateEarnedStarDustText()
-        {
-            if (_earnedStarDustText != null && _gameManager != null)
-            {
-                _earnedStarDustText.SetText(_earnedStarDustFormat, _gameManager.LastEarnedStarDust);
-            }
-        }
-
-        private void HandleNextStageButtonClicked()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.LoadNextStage();
-            }
-        }
-
-        private void HandleRetryButtonClicked()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.RestartStage();
-            }
-        }
-
-        private void HandleEncyclopediaButtonClicked()
-        {
-            if (_encyclopediaPanel == null)
-            {
-                Debug.LogWarning($"[{nameof(HUDController)}] _encyclopediaPanel이 연결되지 않아 천체 도감을 열 수 없습니다.", this);
-                return;
-            }
-
-            if (_settingsPanel != null && _settingsPanel.IsOpen)
-            {
-                _settingsPanel.Close();
-            }
-
-            if (_skinShopPanel != null && _skinShopPanel.IsOpen)
-            {
-                _skinShopPanel.Close();
-            }
-
-            if (_upgradeManager != null)
-            {
-                _upgradeManager.MarkEncyclopediaSeen();
-            }
-
-            _encyclopediaPanel.Open();
-        }
-
-        private void HandleEncyclopediaClosed()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.SetGameplayInputLocked(false);
-            }
-        }
-
-        private void HandleSettingsButtonClicked()
-        {
-            if (_settingsPanel == null)
-            {
-                Debug.LogWarning($"[{nameof(HUDController)}] _settingsPanel이 연결되지 않아 설정 창을 열 수 없습니다.", this);
-                return;
-            }
-
-            if (_encyclopediaPanel != null && _encyclopediaPanel.gameObject.activeInHierarchy)
-            {
-                _encyclopediaPanel.Close();
-            }
-
-            if (_skinShopPanel != null && _skinShopPanel.IsOpen)
-            {
-                _skinShopPanel.Close();
-            }
-
-            _settingsPanel.Open();
-        }
-
-        private void HandleSettingsClosed()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.SetGameplayInputLocked(false);
-            }
-        }
-
-        private void HandleSkinShopButtonClicked()
-        {
-            if (_skinShopPanel == null)
-            {
-                Debug.LogWarning($"[{nameof(HUDController)}] _skinShopPanel이 연결되지 않아 운석 격납고를 열 수 없습니다.", this);
-                return;
-            }
-
-            if (_settingsPanel != null && _settingsPanel.IsOpen)
-            {
-                _settingsPanel.Close();
-            }
-
-            if (_encyclopediaPanel != null && _encyclopediaPanel.IsOpen)
-            {
-                _encyclopediaPanel.Close();
-            }
-
-            _skinShopPanel.Open();
-        }
-
-        private void HandleSkinShopClosed()
-        {
-            if (_gameManager != null)
-            {
-                _gameManager.SetGameplayInputLocked(false);
-            }
-        }
-
-        private static void SetButtonVisible(Button button, bool isVisible)
-        {
-            if (button != null)
-            {
-                button.gameObject.SetActive(isVisible);
             }
         }
     }

@@ -16,6 +16,8 @@ namespace StarForger.UI
     /// </summary>
     public class SkinShopPanelUI : MonoBehaviour
     {
+        private const string InputLockKey = "SkinShop";
+
         [Serializable]
         public struct SkinCardView
         {
@@ -102,6 +104,11 @@ namespace StarForger.UI
             {
                 _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
             }
+
+            if (_gameManager != null)
+            {
+                _gameManager.SetGameplayInputLocked(InputLockKey, false);
+            }
         }
 
         private void OnDestroy()
@@ -127,7 +134,7 @@ namespace StarForger.UI
 
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(true);
+                _gameManager.SetGameplayInputLocked(InputLockKey, true);
             }
         }
 
@@ -150,7 +157,7 @@ namespace StarForger.UI
 
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(false);
+                _gameManager.SetGameplayInputLocked(InputLockKey, false);
             }
 
             OnClosed?.Invoke();

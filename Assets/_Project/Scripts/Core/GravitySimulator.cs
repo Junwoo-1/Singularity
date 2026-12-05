@@ -631,7 +631,7 @@ namespace StarForger.Core
                     clippedByLength = true;
                 }
 
-                // 3. 위험체 충돌이 없는 유효 구간에서 행성·블랙홀 스윙바이 감지 반경 통과 여부 검사
+                // 3. 위험체 충돌이 없는 유효 구간에서 행성·블랙홀 스윙바이 감지 반경 통과 여부 검사 (단일 진실 공급원 호출)
                 if (hitKind != 2 && !grazedAnySwingBy)
                 {
                     for (int i = 0; i < sourceCount; i++)
@@ -649,9 +649,7 @@ namespace StarForger.Core
                         }
 
                         Vector2 planetPos = planet.GetPredictedPosition(timeOffset);
-                        float swingByRadius = planet.SwingByRadius;
-                        float sqrDistToSegment = PointToSegmentSqrDistance(planetPos, position, effectiveEnd);
-                        if (sqrDistToSegment <= swingByRadius * swingByRadius)
+                        if (TryEvaluateSwingByZone(position, effectiveEnd, planetPos, planet.CollisionWorldRadius, planet.SwingByRadius))
                         {
                             grazedAnySwingBy = true;
                             break;
@@ -668,9 +666,7 @@ namespace StarForger.Core
                                 continue;
                             }
 
-                            float bhSwingByRadius = blackHole.SwingByRadius;
-                            float sqrDistToSegment = PointToSegmentSqrDistance(blackHole.Position, position, effectiveEnd);
-                            if (sqrDistToSegment <= bhSwingByRadius * bhSwingByRadius)
+                            if (TryEvaluateSwingByZone(position, effectiveEnd, blackHole.Position, blackHole.EventHorizonRadius, blackHole.SwingByRadius))
                             {
                                 grazedAnySwingBy = true;
                                 break;
@@ -793,6 +789,28 @@ namespace StarForger.Core
             hitT = 0f;
             hitPoint = b;
             return false;
+        }
+
+        /// <summary>
+        /// [단일 진실 공급원] 비행 선분(segA → segB)이 천체의 파괴 충돌 반경은 침범하지 않으면서
+        /// 스윙바이 감지 반경 안쪽을 스쳐 지나갔는지 무할당으로 판정합니다.
+        /// AsteroidProjectile.FixedUpdate와 SimulateTrajectoryClipped가 동일한 수식을 공유해 고속 터널링과 예측 오차를 차단합니다.
+        /// </summary>
+        public static bool TryEvaluateSwingByZone(
+            Vector2 segA,
+            Vector2 segB,
+            Vector2 bodyPosition,
+            float innerHazardRadius,
+            float swingByRadius)
+        {
+            if (swingByRadius <= innerHazardRadius)
+            {
+                return false;
+            }
+
+            float sqrDist = PointToSegmentSqrDistance(bodyPosition, segA, segB);
+            return sqrDist > (innerHazardRadius * innerHazardRadius)
+                && sqrDist <= (swingByRadius * swingByRadius);
         }
 
         private static float PointToSegmentSqrDistance(Vector2 point, Vector2 a, Vector2 b)

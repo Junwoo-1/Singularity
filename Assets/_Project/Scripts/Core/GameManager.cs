@@ -54,8 +54,11 @@ namespace StarForger.Core
         [Tooltip("StageLoader 미사용 시 재시작할 고정 공전 행성 배열")]
         [SerializeField] private OrbitingPlanet[] _orbitingPlanets = null;
 
+        private const string DefaultInputLockKey = "Global";
+
         private readonly HashSet<OrbitingPlanet> _subscribedPlanets = new HashSet<OrbitingPlanet>();
         private readonly List<OrbitingPlanet> _subscribedPlanetList = new List<OrbitingPlanet>(16);
+        private readonly HashSet<string> _inputLockKeys = new HashSet<string>(StringComparer.Ordinal);
 
         private GameState _currentState = GameState.Lobby;
         private StarStageData _currentStageData;
@@ -192,6 +195,8 @@ namespace StarForger.Core
             {
                 _upgradeManager.OnUpgradeDataChanged -= HandleUpgradeDataChanged;
             }
+
+            RestoreTimeScaleSafely();
         }
 
         private void Start()
@@ -228,43 +233,22 @@ namespace StarForger.Core
             _currentStageData = stageData;
 
             int baseAmmo = stageData != null ? Mathf.Max(1, stageData.startingAmmo) : _startingAmmo;
-            int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
-            _maxAmmo = baseAmmo + bonusAmmo;
-            _currentAmmo = _maxAmmo;
-            _usedShotCount = 0;
-            _hadSwingByHit = false;
-            _hazardCrashCount = 0;
-            _lastEarnedStarDust = 0;
-            _lastEarnedStars = 0;
-            _lastMasteryBonusStarDust = 0;
-            _lastIsNewBestStars = false;
-            _currentState = _pendingEnterLobbyOnLoad ? GameState.Lobby : GameState.Playing;
-            _pendingEnterLobbyOnLoad = true;
-
-            SyncPlanetHazardSubscriptions();
-
-            if (_slingshotController != null)
-            {
-                _slingshotController.ResetCooldownImmediate();
-            }
-
-            RefreshSlingshotInputState();
-
-            OnStageLoaded?.Invoke(_currentStageData, _currentStageIndex);
-            OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
-            OnGameStateChanged?.Invoke(_currentState);
+            GameState targetState = _pendingEnterLobbyOnLoad ? GameState.Lobby : GameState.Playing;
+            ApplyStageRunSetup(baseAmmo, targetState, emitStageLoaded: true);
         }
 
         /// <summary>
         /// 지정한 인덱스의 스테이지를 로드해 심리스 로비(또는 즉시 플레이) 상태로 시작합니다.
-        /// 스테이지 재구성 전 잔여 발사체 회수 및 조준 취소를 선행하여 전환 중 오충돌을 차단합니다.
+        /// 스테이지 재구성 전 잔여 발사체 회수, 타임스케일 복구 및 조준 취소를 선행하여 전환 중 오충돌을 차단합니다.
         /// </summary>
         public void StartStage(int index, bool enterLobby = true)
         {
             _pendingEnterLobbyOnLoad = enterLobby;
+            RestoreTimeScaleSafely();
 
             if (_slingshotController != null)
             {
+                _slingshotController.CancelAimIfActive();
                 _slingshotController.InputEnabled = false;
             }
 
@@ -293,12 +277,56 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 도감/설정 등 모달 UI가 열리거나 닫힐 때 배경 슬링샷 입력 잠금 상태를 제어합니다.
-        /// 잠금 해제는 게임 상태가 Lobby 또는 Playing일 때만 실제 입력을 허용합니다.
+        /// [하위 호환 오버로드] 기본 키("Global")로 배경 슬링샷 입력 잠금 상태를 제어합니다.
+        /// 다중 팝업 중첩 시에는 요청자별 고유 키를 전달하는 SetGameplayInputLocked(string lockKey, bool isLocked) 사용을 권장합니다.
         /// </summary>
         public void SetGameplayInputLocked(bool isLocked)
         {
-            _isGameplayInputLocked = isLocked;
+            SetGameplayInputLocked(DefaultInputLockKey, isLocked);
+        }
+
+        /// <summary>
+        /// 요청자 키(lockKey) 기반으로 배경 슬링샷 입력 잠금을 등록/해제합니다.
+        /// 두 개 이상의 모달(예: 설정 + 종료 확인, 스플래시 + 팝업)이 겹치더라도 모든 키가 해제될 때까지 안전하게 잠금을 유지합니다.
+        /// </summary>
+        public void SetGameplayInputLocked(string lockKey, bool isLocked)
+        {
+            string resolvedKey = string.IsNullOrEmpty(lockKey) ? DefaultInputLockKey : lockKey;
+
+            if (isLocked)
+            {
+                _inputLockKeys.Add(resolvedKey);
+            }
+            else
+            {
+                _inputLockKeys.Remove(resolvedKey);
+            }
+
+            _isGameplayInputLocked = _inputLockKeys.Count > 0;
+            if (_isGameplayInputLocked)
+            {
+                RestoreTimeScaleSafely();
+                if (_slingshotController != null)
+                {
+                    _slingshotController.CancelAimIfActive();
+                }
+            }
+
+            RefreshSlingshotInputState();
+        }
+
+        /// <summary>
+        /// 등록된 모든 모달 입력 잠금 키를 일괄 해제합니다.
+        /// </summary>
+        public void ClearAllGameplayInputLocks()
+        {
+            if (_inputLockKeys.Count == 0 && !_isGameplayInputLocked)
+            {
+                return;
+            }
+
+            _inputLockKeys.Clear();
+            _isGameplayInputLocked = false;
             RefreshSlingshotInputState();
         }
 
@@ -342,8 +370,14 @@ namespace StarForger.Core
                 }
             }
 
+            GameState targetState = enterLobby ? GameState.Lobby : GameState.Playing;
+            ApplyStageRunSetup(_startingAmmo, targetState, emitStageLoaded: false);
+        }
+
+        private void ApplyStageRunSetup(int baseAmmo, GameState targetState, bool emitStageLoaded)
+        {
             int bonusAmmo = _upgradeManager != null ? _upgradeManager.BonusAmmoCount : 0;
-            _maxAmmo = _startingAmmo + bonusAmmo;
+            _maxAmmo = Mathf.Max(1, baseAmmo) + bonusAmmo;
             _currentAmmo = _maxAmmo;
             _usedShotCount = 0;
             _hadSwingByHit = false;
@@ -352,10 +386,11 @@ namespace StarForger.Core
             _lastEarnedStars = 0;
             _lastMasteryBonusStarDust = 0;
             _lastIsNewBestStars = false;
-            _currentState = enterLobby ? GameState.Lobby : GameState.Playing;
+            _currentState = targetState;
             _pendingEnterLobbyOnLoad = true;
 
             SyncPlanetHazardSubscriptions();
+            RestoreTimeScaleSafely();
 
             if (_slingshotController != null)
             {
@@ -364,8 +399,25 @@ namespace StarForger.Core
 
             RefreshSlingshotInputState();
 
+            if (emitStageLoaded)
+            {
+                OnStageLoaded?.Invoke(_currentStageData, _currentStageIndex);
+            }
+
             OnAmmoChanged?.Invoke(_currentAmmo, _maxAmmo);
             OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        private static void RestoreTimeScaleSafely()
+        {
+            if (FeedbackManager.Instance != null)
+            {
+                FeedbackManager.Instance.ResetFeedbackImmediate();
+            }
+            else if (!Mathf.Approximately(Time.timeScale, 1f))
+            {
+                Time.timeScale = 1f;
+            }
         }
 
         private void ResolveReferences()
@@ -494,11 +546,7 @@ namespace StarForger.Core
                 _asteroidSpawner.ClearActiveProjectiles();
             }
 
-            int stageClearReward = 50 + ((_currentStageIndex + 1) * 25);
-            int remainingAmmoBonus = _currentAmmo * 10;
-            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
-            int totalReward = Mathf.RoundToInt((stageClearReward + remainingAmmoBonus) * dustPassiveMult);
-
+            int totalReward = ComputeClearStarDustReward();
             int earnedStars = EvaluateEarnedStars();
             _lastEarnedStars = earnedStars;
             _lastMasteryBonusStarDust = 0;
@@ -522,6 +570,21 @@ namespace StarForger.Core
             _lastEarnedStarDust = totalReward + _lastMasteryBonusStarDust;
 
             OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        private int ComputeClearStarDustReward()
+        {
+            int stageClearReward = 50 + ((_currentStageIndex + 1) * 25);
+            int remainingAmmoBonus = _currentAmmo * 10;
+            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
+            return Mathf.RoundToInt((stageClearReward + remainingAmmoBonus) * dustPassiveMult);
+        }
+
+        private int ComputeConsolationStarDustReward(float progress)
+        {
+            int stageBaseReward = 50 + ((_currentStageIndex + 1) * 25);
+            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
+            return Mathf.Max(10, Mathf.RoundToInt(stageBaseReward * 0.6f * progress * dustPassiveMult));
         }
 
         private int EvaluateEarnedStars()
@@ -634,9 +697,7 @@ namespace StarForger.Core
             }
 
             float progress = _targetStar != null ? _targetStar.Progress : 0f;
-            int stageBaseReward = 50 + ((_currentStageIndex + 1) * 25);
-            float dustPassiveMult = _upgradeManager != null ? _upgradeManager.TotalPassiveDustMultiplier : 1f;
-            int consolationReward = Mathf.Max(10, Mathf.RoundToInt(stageBaseReward * 0.6f * progress * dustPassiveMult));
+            int consolationReward = ComputeConsolationStarDustReward(progress);
             _lastEarnedStarDust = consolationReward;
 
             if (_upgradeManager != null)

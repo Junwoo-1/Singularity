@@ -101,6 +101,13 @@ namespace StarForger.Core
             ResolveReferences();
         }
 
+        private void OnDestroy()
+        {
+            DeactivateAllGimmicks();
+            _activePlanets.Clear();
+            _planetPool.Clear();
+        }
+
         /// <summary>
         /// 지정한 인덱스의 스테이지 데이터를 읽어 씬(중심 별, 공전 행성, 게임 매니저)을 동적으로 구성합니다.
         /// </summary>
@@ -141,8 +148,20 @@ namespace StarForger.Core
             // 4. gimmickTag 기반 4대 특수 천체 기믹 활성화
             ApplyStageGimmick(stageData);
 
-            // 5. 동적 발사대(FixedCenter / ShiftOnShot / PendulumOrbit / FullOrbit / EllipticalOrbit) 구성
-            Vector2 barycenter = StageBarycenter;
+            // 5~6. 동적 발사대 및 궤도 회전 카메라 구성
+            ConfigureLaunchOriginAndCamera(stageData, StageBarycenter);
+
+            // 7. GameManager 탄약 및 상태 초기화
+            if (_gameManager != null)
+            {
+                _gameManager.InitializeStageGameplay(resolvedIndex, stageData);
+            }
+
+            return true;
+        }
+
+        private void ConfigureLaunchOriginAndCamera(StarStageData stageData, Vector2 barycenter)
+        {
             if (_slingshotController != null)
             {
                 float signedSpeed = stageData.launchOrbitSpeedDeg;
@@ -178,20 +197,11 @@ namespace StarForger.Core
                     orbitTiltDeg: tiltDeg);
             }
 
-            // 6. 궤도 회전 카메라 즉시 정렬 (일반 모드 복귀 / FullOrbit 시작 각도 스냅)
             if (_orbitalCameraController != null)
             {
                 float initialAngle = _slingshotController != null ? _slingshotController.CurrentLaunchAngle : 0f;
                 _orbitalCameraController.SnapToCurrentModeImmediate(barycenter, stageData.launchOriginMode, initialAngle);
             }
-
-            // 7. GameManager 탄약 및 상태 초기화
-            if (_gameManager != null)
-            {
-                _gameManager.InitializeStageGameplay(resolvedIndex, stageData);
-            }
-
-            return true;
         }
 
         private void ResolveReferences()

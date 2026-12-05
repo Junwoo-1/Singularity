@@ -141,8 +141,8 @@ namespace StarForger.Gameplay
 
             _rb.linearVelocity = integratedVelocity;
 
-            // 공전 행성 및 블랙홀 근접 스윙바이(Swing-by) 감지 및 가속·배수 누적 (Zero-GC)
-            EvaluateSwingByProximity(currentPosition);
+            // 공전 행성 및 블랙홀 근접 스윙바이(Swing-by) 감지 및 가속·배수 누적 (GravitySimulator SSOT 선분 스윕 판정, Zero-GC)
+            EvaluateSwingByProximity(currentPosition, nextPosition);
         }
 
         private void Update()
@@ -381,7 +381,7 @@ namespace StarForger.Gameplay
             return false;
         }
 
-        private void EvaluateSwingByProximity(Vector2 currentPosition)
+        private void EvaluateSwingByProximity(Vector2 segA, Vector2 segB)
         {
             if (_currentMultiplier >= MaxSwingByMultiplier)
             {
@@ -411,12 +411,12 @@ namespace StarForger.Gameplay
                     continue;
                 }
 
-                Vector2 toPlanet = planet.Position - currentPosition;
-                float sqrDistance = toPlanet.sqrMagnitude;
-                float swingByRadius = planet.SwingByRadius;
-                float collisionRadius = planet.CollisionWorldRadius;
-
-                if (sqrDistance <= collisionRadius * collisionRadius || sqrDistance > swingByRadius * swingByRadius)
+                if (!GravitySimulator.TryEvaluateSwingByZone(
+                        segA,
+                        segB,
+                        planet.Position,
+                        planet.CollisionWorldRadius,
+                        planet.SwingByRadius))
                 {
                     continue;
                 }
@@ -430,8 +430,8 @@ namespace StarForger.Gameplay
                 }
 
                 ApplySwingByTrailColor(_currentMultiplier);
-                planet.NotifySwingByTriggered(currentPosition, _currentMultiplier);
-                OnSwingByTriggered?.Invoke(currentPosition, _currentMultiplier);
+                planet.NotifySwingByTriggered(segA, _currentMultiplier);
+                OnSwingByTriggered?.Invoke(segA, _currentMultiplier);
 
                 if (_currentMultiplier >= MaxSwingByMultiplier)
                 {
@@ -456,12 +456,12 @@ namespace StarForger.Gameplay
                     continue;
                 }
 
-                Vector2 toBlackHole = blackHole.Position - currentPosition;
-                float sqrDistance = toBlackHole.sqrMagnitude;
-                float horizonR = blackHole.EventHorizonRadius;
-                float swingByR = blackHole.SwingByRadius;
-
-                if (sqrDistance <= horizonR * horizonR || sqrDistance > swingByR * swingByR)
+                if (!GravitySimulator.TryEvaluateSwingByZone(
+                        segA,
+                        segB,
+                        blackHole.Position,
+                        blackHole.EventHorizonRadius,
+                        blackHole.SwingByRadius))
                 {
                     continue;
                 }
@@ -476,7 +476,7 @@ namespace StarForger.Gameplay
 
                 ApplySwingByTrailColor(_currentMultiplier);
                 blackHole.NotifySwingByTriggered();
-                OnSwingByTriggered?.Invoke(currentPosition, _currentMultiplier);
+                OnSwingByTriggered?.Invoke(segA, _currentMultiplier);
 
                 if (_currentMultiplier >= MaxSwingByMultiplier)
                 {

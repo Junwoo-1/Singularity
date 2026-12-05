@@ -21,7 +21,6 @@ namespace StarForger.Celestial.Gimmicks
         public const int MaxPredictedTeleports = 2;
 
         private const int PortalRingSegments = 32;
-        private const float SegmentEpsilon = 1e-8f;
 
         [Header("웜홀 포털 물리 설정")]
         [Tooltip("포털 진입 감지 반경 (월드 단위)")]
@@ -51,6 +50,8 @@ namespace StarForger.Celestial.Gimmicks
 
         private SpriteRenderer _portalACore;
         private SpriteRenderer _portalBCore;
+        private Transform _portalACoreTransform;
+        private Transform _portalBCoreTransform;
         private LineRenderer _portalARing;
         private LineRenderer _portalBRing;
         private LineRenderer _portalAArrow;
@@ -195,8 +196,8 @@ namespace StarForger.Celestial.Gimmicks
                 return false;
             }
 
-            bool hitA = TryIntersectCircle(segA, segB, _portalAPosition, _portalRadius, out float tA, out Vector2 ptA);
-            bool hitB = TryIntersectCircle(segA, segB, _portalBPosition, _portalRadius, out float tB, out Vector2 ptB);
+            bool hitA = GravitySimulator.TryIntersectSegmentCircle(segA, segB, _portalAPosition, _portalRadius, out float tA, out Vector2 ptA);
+            bool hitB = GravitySimulator.TryIntersectSegmentCircle(segA, segB, _portalBPosition, _portalRadius, out float tB, out Vector2 ptB);
 
             if (!hitA && !hitB)
             {
@@ -238,56 +239,6 @@ namespace StarForger.Celestial.Gimmicks
             OnWormholeTeleported?.Invoke(enterPoint, exitPoint, enterColor, exitColor);
         }
 
-        private static bool TryIntersectCircle(
-            Vector2 a,
-            Vector2 b,
-            Vector2 center,
-            float radius,
-            out float hitT,
-            out Vector2 hitPoint)
-        {
-            Vector2 d = b - a;
-            Vector2 f = a - center;
-            float rSqr = radius * radius;
-
-            if (f.sqrMagnitude <= rSqr)
-            {
-                hitT = 0f;
-                hitPoint = a;
-                return true;
-            }
-
-            float aCoeff = Vector2.Dot(d, d);
-            if (aCoeff <= SegmentEpsilon)
-            {
-                hitT = 0f;
-                hitPoint = b;
-                return false;
-            }
-
-            float bCoeff = 2f * Vector2.Dot(f, d);
-            float cCoeff = Vector2.Dot(f, f) - rSqr;
-            float disc = (bCoeff * bCoeff) - (4f * aCoeff * cCoeff);
-            if (disc < 0f)
-            {
-                hitT = 0f;
-                hitPoint = b;
-                return false;
-            }
-
-            float t = (-bCoeff - Mathf.Sqrt(disc)) / (2f * aCoeff);
-            if (t >= 0f && t <= 1f)
-            {
-                hitT = t;
-                hitPoint = a + (d * t);
-                return true;
-            }
-
-            hitT = 0f;
-            hitPoint = b;
-            return false;
-        }
-
         private void EnsureVisualsInitialized()
         {
             if (_isVisualInitialized)
@@ -304,10 +255,17 @@ namespace StarForger.Celestial.Gimmicks
 
             _portalACore = CreateCoreSprite("PortalA_Core", new Color(0.04f, 0.14f, 0.24f, 0.92f));
             _portalBCore = CreateCoreSprite("PortalB_Core", new Color(0.22f, 0.10f, 0.04f, 0.92f));
+            _portalACoreTransform = _portalACore != null ? _portalACore.transform : null;
+            _portalBCoreTransform = _portalBCore != null ? _portalBCore.transform : null;
             _portalARing = GimmickVisualUtility.CreateLineRenderer("PortalA_Ring", transform, sortingOrder: 5, loop: true);
             _portalBRing = GimmickVisualUtility.CreateLineRenderer("PortalB_Ring", transform, sortingOrder: 5, loop: true);
             _portalAArrow = GimmickVisualUtility.CreateLineRenderer("PortalA_ExitChevron", transform, sortingOrder: 6, loop: false);
             _portalBArrow = GimmickVisualUtility.CreateLineRenderer("PortalB_ExitChevron", transform, sortingOrder: 6, loop: false);
+
+            if (_portalARing != null) _portalARing.positionCount = PortalRingSegments;
+            if (_portalBRing != null) _portalBRing.positionCount = PortalRingSegments;
+            if (_portalAArrow != null) _portalAArrow.positionCount = 3;
+            if (_portalBArrow != null) _portalBArrow.positionCount = 3;
 
             _isVisualInitialized = true;
         }
@@ -349,12 +307,12 @@ namespace StarForger.Celestial.Gimmicks
             float pulseA = _portalAPulseRemaining > 0f ? Mathf.Clamp01(_portalAPulseRemaining / 0.28f) : 0f;
             float pulseB = _portalBPulseRemaining > 0f ? Mathf.Clamp01(_portalBPulseRemaining / 0.28f) : 0f;
 
-            RenderSinglePortal(_portalACore, _portalARing, _portalAArrow, _portalAPosition, _portalAExitDir, _portalAColor, pulseA, _spinAngle);
-            RenderSinglePortal(_portalBCore, _portalBRing, _portalBArrow, _portalBPosition, _portalBExitDir, _portalBColor, pulseB, -_spinAngle);
+            RenderSinglePortal(_portalACoreTransform, _portalARing, _portalAArrow, _portalAPosition, _portalAExitDir, _portalAColor, pulseA, _spinAngle);
+            RenderSinglePortal(_portalBCoreTransform, _portalBRing, _portalBArrow, _portalBPosition, _portalBExitDir, _portalBColor, pulseB, -_spinAngle);
         }
 
         private void RenderSinglePortal(
-            SpriteRenderer core,
+            Transform coreTransform,
             LineRenderer ring,
             LineRenderer chevron,
             Vector2 center,
@@ -364,10 +322,10 @@ namespace StarForger.Celestial.Gimmicks
             float spinDeg)
         {
             float diameter = (_portalRadius * 1.75f) * (1f + (pulseT * 0.22f));
-            if (core != null)
+            if (coreTransform != null)
             {
-                core.transform.position = new Vector3(center.x, center.y, -0.02f);
-                core.transform.localScale = new Vector3(diameter, diameter, 1f);
+                coreTransform.position = new Vector3(center.x, center.y, -0.02f);
+                coreTransform.localScale = new Vector3(diameter, diameter, 1f);
             }
 
             if (ring != null)
@@ -376,13 +334,14 @@ namespace StarForger.Celestial.Gimmicks
                 float cosSpin = Mathf.Cos(spinRad);
                 float sinSpin = Mathf.Sin(spinRad);
                 float r = _portalRadius * (1f + (pulseT * 0.14f));
+                float timePhase = Time.unscaledTime * 5f;
 
                 for (int i = 0; i < PortalRingSegments; i++)
                 {
                     Vector3 unit = _unitRingPoints[i];
                     float rx = (unit.x * cosSpin) - (unit.y * sinSpin);
                     float ry = (unit.x * sinSpin) + (unit.y * cosSpin);
-                    float wobble = 1f + (0.045f * Mathf.Sin((i * 0.6f) + (Time.unscaledTime * 5f)));
+                    float wobble = 1f + (0.045f * Mathf.Sin((i * 0.6f) + timePhase));
                     _ringWorkBuffer[i] = new Vector3(
                         center.x + (rx * r * wobble),
                         center.y + (ry * r * wobble),
@@ -390,7 +349,7 @@ namespace StarForger.Celestial.Gimmicks
                 }
 
                 Color c = Color.Lerp(portalColor, Color.white, pulseT * 0.65f);
-                ring.positionCount = PortalRingSegments;
+                if (ring.positionCount != PortalRingSegments) ring.positionCount = PortalRingSegments;
                 ring.SetPositions(_ringWorkBuffer);
                 ring.widthMultiplier = Mathf.Lerp(0.055f, 0.095f, pulseT);
                 ring.startColor = c;
@@ -411,7 +370,7 @@ namespace StarForger.Celestial.Gimmicks
 
                 Color arrowColor = portalColor;
                 arrowColor.a = Mathf.Lerp(0.65f, 1f, pulseT);
-                chevron.positionCount = 3;
+                if (chevron.positionCount != 3) chevron.positionCount = 3;
                 chevron.SetPositions(_chevronBuffer);
                 chevron.widthMultiplier = 0.042f;
                 chevron.startColor = arrowColor;

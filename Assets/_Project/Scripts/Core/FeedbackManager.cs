@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using StarForger.Celestial;
 using StarForger.Celestial.Gimmicks;
@@ -108,7 +107,6 @@ namespace StarForger.Core
 
         private readonly HashSet<OrbitingPlanet> _subscribedPlanets = new HashSet<OrbitingPlanet>();
         private readonly List<OrbitingPlanet> _subscribedPlanetList = new List<OrbitingPlanet>(16);
-        private readonly WaitForSecondsRealtime _cachedHitstopWait = new WaitForSecondsRealtime(0.025f);
 
         private Transform _cameraTransform;
         private bool _isUnderCameraRig;
@@ -120,7 +118,7 @@ namespace StarForger.Core
         private float _shakeRemainingTime;
         private bool _isCameraShaking;
 
-        private Coroutine _hitstopCoroutine;
+        private bool _isHitstopActive;
         private float _hitstopEndRealtime;
         private float _activeHitstopScale = 1f;
 
@@ -241,11 +239,28 @@ namespace StarForger.Core
 
             UnsubscribeAllPlanets();
             ResetFeedbackImmediate();
+            DisposePlatformHaptics();
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && _isHitstopActive)
+            {
+                RestoreTimeScaleImmediate();
+            }
         }
 
         private void OnApplicationQuit()
         {
-            Time.timeScale = 1f;
+            RestoreTimeScaleImmediate();
+        }
+
+        private void Update()
+        {
+            if (_isHitstopActive && Time.realtimeSinceStartup >= _hitstopEndRealtime)
+            {
+                RestoreTimeScaleImmediate();
+            }
         }
 
         private void LateUpdate()
@@ -330,12 +345,12 @@ namespace StarForger.Core
             float clampedScale = Mathf.Clamp(targetTimeScale, 0.01f, 1f);
             float targetEndTime = Time.realtimeSinceStartup + durationRealtime;
 
-            if (_hitstopCoroutine == null)
+            if (!_isHitstopActive)
             {
+                _isHitstopActive = true;
                 _activeHitstopScale = clampedScale;
                 _hitstopEndRealtime = targetEndTime;
                 Time.timeScale = _activeHitstopScale;
-                _hitstopCoroutine = StartCoroutine(HitstopRoutine());
             }
             else
             {
@@ -501,20 +516,23 @@ namespace StarForger.Core
         }
 #endif
 
-        private IEnumerator HitstopRoutine()
+        private void DisposePlatformHaptics()
         {
-            while (Time.realtimeSinceStartup < _hitstopEndRealtime)
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_androidVibrator != null)
             {
-                float remaining = _hitstopEndRealtime - Time.realtimeSinceStartup;
-                _cachedHitstopWait.waitTime = Mathf.Max(0.005f, remaining);
-                _cachedHitstopWait.Reset();
-                yield return _cachedHitstopWait;
+                _androidVibrator.Dispose();
+                _androidVibrator = null;
             }
 
-            _hitstopCoroutine = null;
-            _hitstopEndRealtime = 0f;
-            _activeHitstopScale = 1f;
-            Time.timeScale = 1f;
+            if (_androidVibrationEffectClass != null)
+            {
+                _androidVibrationEffectClass.Dispose();
+                _androidVibrationEffectClass = null;
+            }
+
+            _androidHapticInitialized = false;
+#endif
         }
 
         private void StopShakeImmediate()
@@ -532,15 +550,13 @@ namespace StarForger.Core
 
         private void RestoreTimeScaleImmediate()
         {
-            if (_hitstopCoroutine != null)
-            {
-                StopCoroutine(_hitstopCoroutine);
-                _hitstopCoroutine = null;
-            }
-
+            _isHitstopActive = false;
             _hitstopEndRealtime = 0f;
             _activeHitstopScale = 1f;
-            Time.timeScale = 1f;
+            if (Time.timeScale != 1f)
+            {
+                Time.timeScale = 1f;
+            }
         }
 
         private void ResolveReferences()
@@ -659,6 +675,7 @@ namespace StarForger.Core
         private void HandleStageLoaded(StarStageData _, int __)
         {
             ResetFeedbackImmediate();
+            UnsubscribeAllPlanets();
             SyncPlanetSubscriptions();
         }
 

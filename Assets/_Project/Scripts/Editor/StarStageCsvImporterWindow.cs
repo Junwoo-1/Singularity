@@ -253,7 +253,7 @@ namespace StarForger.Editor
         private int _lastWarningCount;
         private string _lastSummaryBanner = "기본 모드(Import All Chapter CSVs)에서 [1. CSV 데이터 검증 (Dry Run)]을 실행해 10개 챕터(100개 별)를 확인해 주세요.";
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 10)]
         public static void ShowWindow()
         {
             StarStageCsvImporterWindow window = GetWindow<StarStageCsvImporterWindow>("Stage CSV Pipeline");

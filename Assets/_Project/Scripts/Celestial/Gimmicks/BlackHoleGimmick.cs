@@ -60,6 +60,7 @@ namespace StarForger.Celestial.Gimmicks
         private readonly Vector3[] _accretionArcBuffer = new Vector3[AccretionArcSegments + 1];
 
         private Transform _cachedTransform;
+        private Transform _coreTransform;
         private GravitySource _gravitySource;
         private SpriteRenderer _coreRenderer;
         private LineRenderer _photonRingLine;
@@ -291,11 +292,16 @@ namespace StarForger.Celestial.Gimmicks
             _coreRenderer.sprite = GimmickVisualUtility.GetSharedDiscSprite();
             _coreRenderer.color = _coreColor;
             _coreRenderer.sortingOrder = 5;
+            _coreTransform = coreChild;
             coreChild.localScale = Vector3.one * (_eventHorizonRadius * 2f);
 
             _photonRingLine = GimmickVisualUtility.CreateLineRenderer("BlackHole_PhotonRing", _cachedTransform, sortingOrder: 4, loop: true);
             _accretionArcLine = GimmickVisualUtility.CreateLineRenderer("BlackHole_AccretionArc", _cachedTransform, sortingOrder: 6, loop: false);
             _swingByRingLine = GimmickVisualUtility.CreateLineRenderer("BlackHole_SwingByRing", _cachedTransform, sortingOrder: 2, loop: true);
+
+            if (_photonRingLine != null) _photonRingLine.positionCount = RingSegments;
+            if (_accretionArcLine != null) _accretionArcLine.positionCount = AccretionArcSegments + 1;
+            if (_swingByRingLine != null) _swingByRingLine.positionCount = RingSegments;
 
             _isVisualInitialized = true;
         }
@@ -334,10 +340,10 @@ namespace StarForger.Celestial.Gimmicks
             float swallowT = _swallowPulseRemaining > 0f ? Mathf.Clamp01(_swallowPulseRemaining / 0.25f) : 0f;
             float pulseT = _pulseRemaining > 0f ? Mathf.Clamp01(_pulseRemaining / 0.38f) : 0f;
 
-            if (_coreRenderer != null)
+            if (_coreTransform != null)
             {
                 float coreDiameter = (_eventHorizonRadius * 2f) * (1f + (swallowT * 0.22f));
-                _coreRenderer.transform.localScale = new Vector3(coreDiameter, coreDiameter, 1f);
+                _coreTransform.localScale = new Vector3(coreDiameter, coreDiameter, 1f);
             }
 
             // 1. 광자 고리 (사건의 지평선 외곽에 빛나는 링)
@@ -346,7 +352,7 @@ namespace StarForger.Celestial.Gimmicks
                 float photonR = _eventHorizonRadius + 0.055f + (swallowT * 0.04f);
                 FillRingBuffer(center, photonR, -0.01f);
                 Color photonColor = Color.Lerp(_accretionColor, Color.white, swallowT * 0.65f);
-                _photonRingLine.positionCount = RingSegments;
+                if (_photonRingLine.positionCount != RingSegments) _photonRingLine.positionCount = RingSegments;
                 _photonRingLine.SetPositions(_ringWorkBuffer);
                 _photonRingLine.widthMultiplier = 0.055f + (swallowT * 0.03f);
                 _photonRingLine.startColor = photonColor;
@@ -370,7 +376,7 @@ namespace StarForger.Celestial.Gimmicks
 
                 Color headCol = new Color(1.00f, 0.82f, 0.38f, 0.92f);
                 Color tailCol = new Color(0.68f, 0.26f, 0.96f, 0.08f);
-                _accretionArcLine.positionCount = AccretionArcSegments + 1;
+                if (_accretionArcLine.positionCount != AccretionArcSegments + 1) _accretionArcLine.positionCount = AccretionArcSegments + 1;
                 _accretionArcLine.SetPositions(_accretionArcBuffer);
                 _accretionArcLine.widthMultiplier = 0.068f;
                 _accretionArcLine.startColor = headCol;
@@ -383,7 +389,7 @@ namespace StarForger.Celestial.Gimmicks
                 float activeSwingByR = SwingByRadius;
                 FillRingBuffer(center, activeSwingByR, 0.02f);
                 Color ringColor = Color.Lerp(_swingByRingColor, _swingByPulseColor, pulseT);
-                _swingByRingLine.positionCount = RingSegments;
+                if (_swingByRingLine.positionCount != RingSegments) _swingByRingLine.positionCount = RingSegments;
                 _swingByRingLine.SetPositions(_ringWorkBuffer);
                 _swingByRingLine.widthMultiplier = Mathf.Lerp(0.028f, 0.068f, pulseT);
                 _swingByRingLine.startColor = ringColor;

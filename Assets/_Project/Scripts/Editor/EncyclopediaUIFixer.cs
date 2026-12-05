@@ -20,11 +20,11 @@ namespace StarForger.Editor
     /// </summary>
     public static class EncyclopediaUIFixer
     {
-        private const string MenuPath = "StarForger/Fix & Wire Encyclopedia UI";
+        private const string MenuPath = "StarForger/Legacy/Fix & Wire Encyclopedia UI";
         private const string PrefabsSearchFolder = "Assets/_Project/Prefabs";
         private const string BuiltinCircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b";
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 501)]
         public static void FixAndWireEncyclopediaUI()
         {
             List<string> completedItems = new List<string>(32);

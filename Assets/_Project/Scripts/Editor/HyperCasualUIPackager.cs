@@ -22,7 +22,7 @@ namespace StarForger.Editor
     /// </summary>
     public static class HyperCasualUIPackager
     {
-        private const string MenuPath = "StarForger/Package Hyper-Casual UI";
+        private const string MenuPath = "StarForger/Legacy/Package Hyper-Casual UI";
         private const string BuiltinCircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b";
         private const string ProjectAssetsRoot = "Assets/_Project";
         private const int PrebuiltAmmoIconCount = 15;
@@ -78,7 +78,7 @@ namespace StarForger.Editor
             public UpgradePanelUI LobbyUpgradePanel;
         }
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 502)]
         public static void PackageHyperCasualUI()
         {
             Scene activeScene = SceneManager.GetActiveScene();

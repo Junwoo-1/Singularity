@@ -74,6 +74,10 @@ namespace StarForger.Data
                 return _cachedTrailGradient;
             }
         }
+        internal void ResetCachedGradient()
+        {
+            _cachedTrailGradient = null;
+        }
     }
 
     /// <summary>
@@ -83,6 +87,15 @@ namespace StarForger.Data
     {
         public const string DefaultSkinId = "classic_rock";
         public const string GoldenNovaSkinId = "golden_nova";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCaches()
+        {
+            for (int i = 0; i < s_presets.Length; i++)
+            {
+                s_presets[i].ResetCachedGradient();
+            }
+        }
 
         private static readonly AsteroidSkinPreset[] s_presets =
         {

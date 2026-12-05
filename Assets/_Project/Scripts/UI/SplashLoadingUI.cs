@@ -11,6 +11,8 @@ namespace StarForger.UI
     /// </summary>
     public class SplashLoadingUI : MonoBehaviour
     {
+        private const string InputLockKey = "SplashLoading";
+
         private enum BootPhase : byte
         {
             Idle,
@@ -52,8 +54,10 @@ namespace StarForger.UI
         [Tooltip("중앙 별 엠블럼 회전 속도 (도/초)")]
         [SerializeField] private float _emblemRotateSpeed = 36f;
 
+#pragma warning disable 0414
         [Tooltip("체크 시 Unity 에디터에서 반복 테스트할 때 스플래시 로딩을 즉시 건너뜁니다.")]
         [SerializeField] private bool _skipInEditor = false;
+#pragma warning restore 0414
 
         [Header("로딩 단계별 상태 문구")]
         [Tooltip("초기화 1단계(0% ~ 40%) 문구")]
@@ -195,7 +199,7 @@ namespace StarForger.UI
 
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(true);
+                _gameManager.SetGameplayInputLocked(InputLockKey, true);
                 _hasLockedInput = true;
             }
 
@@ -290,7 +294,7 @@ namespace StarForger.UI
             _hasLockedInput = false;
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(false);
+                _gameManager.SetGameplayInputLocked(InputLockKey, false);
             }
         }
 

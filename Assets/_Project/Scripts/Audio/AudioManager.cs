@@ -101,6 +101,7 @@ namespace StarForger.Audio
         private int _nextSfxChannelIndex;
         private bool _isMuted;
         private bool _channelsInitialized;
+        private bool _hasStarted;
 
         /// <summary>현재 활성화된 AudioManager 인스턴스</summary>
         public static AudioManager Instance { get; private set; }
@@ -167,6 +168,11 @@ namespace StarForger.Audio
             BlackHoleGimmick.OnBlackHoleSwallowed += HandlePlanetImpact;
             WormholeGimmick.OnWormholeTeleported += HandleWormholeTeleported;
             SyncPlanetSubscriptions();
+
+            if (_hasStarted && _autoBindSceneButtons)
+            {
+                BindAllSceneButtons();
+            }
         }
 
         private void OnDisable()
@@ -198,10 +204,12 @@ namespace StarForger.Audio
             }
 
             UnsubscribeAllPlanets();
+            UnsubscribeAllButtons();
         }
 
         private void Start()
         {
+            _hasStarted = true;
             SyncPlanetSubscriptions();
 
             if (_autoBindSceneButtons)
@@ -285,7 +293,7 @@ namespace StarForger.Audio
         /// </summary>
         public void PlaySFX(AudioClip clip, float volumeScale = 1f, float basePitch = 1f, bool applyRandomPitch = true)
         {
-            if (clip == null || _isMuted || _sfxSources == null || _sfxSources.Length == 0)
+            if (!isActiveAndEnabled || clip == null || _isMuted || _sfxSources == null || _sfxSources.Length == 0)
             {
                 return;
             }
@@ -484,6 +492,7 @@ namespace StarForger.Audio
 
         private void HandleStageLoaded(StarStageData _, int __)
         {
+            UnsubscribeAllPlanets();
             SyncPlanetSubscriptions();
         }
 

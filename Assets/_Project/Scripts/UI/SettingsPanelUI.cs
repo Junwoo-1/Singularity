@@ -13,6 +13,8 @@ namespace StarForger.UI
     /// </summary>
     public class SettingsPanelUI : MonoBehaviour
     {
+        private const string InputLockKey = "Settings";
+
         [Header("시스템 참조 (비워 두면 Awake에서 자동 탐색)")]
         [Tooltip("모달 오픈 시 입력 잠금 및 데이터 초기화 후 Stage 1 복귀를 처리할 GameManager")]
         [SerializeField] private GameManager _gameManager = null;
@@ -122,6 +124,10 @@ namespace StarForger.UI
             _isOpen = false;
             DisarmResetConfirmation();
             UnsubscribeManagerEvents();
+            if (_gameManager != null)
+            {
+                _gameManager.SetGameplayInputLocked(InputLockKey, false);
+            }
         }
 
         private void OnDestroy()
@@ -185,7 +191,7 @@ namespace StarForger.UI
 
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(true);
+                _gameManager.SetGameplayInputLocked(InputLockKey, true);
             }
         }
 
@@ -210,7 +216,7 @@ namespace StarForger.UI
 
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(false);
+                _gameManager.SetGameplayInputLocked(InputLockKey, false);
             }
 
             OnClosed?.Invoke();

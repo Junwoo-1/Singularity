@@ -40,14 +40,14 @@ Assets/
     │   └── MainGame.unity   # 단일 씬 기반 상태 전환 구조
     └── Scripts/
         ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
-        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, OrbitalCameraController, VFXManager, FeedbackManager, AppLifecycleManager
-        ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
+        ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, OrbitalCameraController, VFXManager, FeedbackManager, AppLifecycleManager, StarForgerLogger
+        ├── Gameplay/        # SlingshotController (+ .Ballistics / .Orbit / .Visuals partial), TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
         ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing, OrbitalTrailEffect
         │   └── Gimmicks/    # ArcShieldGimmick, BinaryStarGimmick, BlackHoleGimmick, WormholeGimmick, GimmickVisualUtility
         ├── Visuals/         # StarfieldBackground (3단 깊이 도트 패럴랙스 우주 배경)
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarChapterData, StarStageData, StageDatabase, AsteroidSkinData, PlayerSaveData, SaveSystem
-        ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager, Patch2UIPackager, Patch3SetupTool, Patch3PolishTool, CsvParser, StageBalanceGenerator, StarStageCsvImporterWindow (#if UNITY_EDITOR)
-        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, SkinShopPanelUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter, SplashLoadingUI, ExitConfirmPanelUI
+        ├── Editor/          # StarStageCsvImporterWindow, CsvParser, StageBalanceGenerator, TMPFontBatchApplier, SaveDataEditorTool, Legacy(AlphaStageGenerator, EncyclopediaUIFixer, HyperCasualUIPackager, Patch2UIPackager, Patch3SetupTool, Patch3PolishTool) (#if UNITY_EDITOR)
+        └── UI/              # HUDController (+ .LobbyTransition / .ModalsAndResults partial), UpgradePanelUI, EncyclopediaPanelUI (+ .Virtualization / .Filters / .DetailView partial), EncyclopediaSlotUI, SkinShopPanelUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter, SplashLoadingUI, ExitConfirmPanelUI
 ```
 
 ---
@@ -67,7 +67,7 @@ Assets/
 5. **`StageLoader` (`StarForger.Core`):** `LoadStage(int stageIndex)` 시 `TryGetValidStageIndex`로 안전 인덱스를 확정하고, `OrbitingPlanet` 풀 비활성화/재사용(`GravitySource.OnDisable`/`OnEnable` 연동), `TargetStar` + `GravitySource` 설정 적용, `SlingshotController.ConfigureLaunchOrigin(...)` 동적 발사대 구성 및 `GameManager.InitializeStageGameplay` 호출로 씬을 동적으로 재구성한다.
 6. **단일 진실 공급원 중력·접선 에너지 감쇠 및 궤적 동기화 (`GravitySimulator`, `OrbitingPlanet`, `AsteroidProjectile`, `TrajectoryPredictor`):**
    * `OrbitingPlanet`에 `[DefaultExecutionOrder(-50)]`, `AsteroidProjectile`에 `[DefaultExecutionOrder(10)]`을 적용해 매 `FixedUpdate`마다 행성이 먼저 `dt`만큼 공전한 뒤 발사체가 통합 적분을 수행하도록 순서를 고정한다.
-   * **통합 속도 적분 (`GravitySimulator.IntegrateVelocity`):** `AsteroidProjectile.FixedUpdate()`와 `TrajectoryPredictor`(`SimulateTrajectoryClipped`)가 완전히 동일한 정적 적분 메서드를 호출한다. 중력 가속 후 `TargetStar` 기준 방사 성분($v_{\parallel}$)은 보존하고 접선 성분($v_{\perp}$)에만 감쇠율 `0.68/s` × 코로나 항력(근접 시 최대 `1.8배`) × 고속 보존 계수(`7.5~14 u/s` 구간 `1.0 → 0.36`)를 지수 감쇠(`Mathf.Exp`)로 적용한다.
+   * **통합 속도 적분 및 스윙바이 선분 판정 SSOT (`GravitySimulator`):** `IntegrateVelocity`와 `TryEvaluateSwingByZone(segA, segB, bodyPosition, innerHazardRadius, swingByRadius)`를 `AsteroidProjectile.FixedUpdate()`와 `TrajectoryPredictor`(`SimulateTrajectoryClipped`)가 완전히 동일하게 호출한다. 중력 가속 후 `TargetStar` 기준 방사 성분($v_{\parallel}$)은 보존하고 접선 성분($v_{\perp}$)에만 감쇠율 `0.68/s` × 코로나 항력(근접 시 최대 `1.8배`) × 고속 보존 계수(`7.5~14 u/s` 구간 `1.0 → 0.36`)를 지수 감쇠(`Mathf.Exp`)로 적용하며, 웜홀·슬링샷의 선분-원 교차 및 2D 벡터 회전 역시 `TryIntersectSegmentCircle`/`RotateVector2` 단일 구현을 공유한다.
    * `AsteroidProjectile`은 `Rigidbody2D.linearDamping = 0f`와 `RigidbodySleepMode2D.NeverSleep`을 강제해 Unity 내부 감쇠와의 오차 및 저속 수면을 차단한다.
    * `TrajectoryPredictor`와 `AsteroidSpawner`는 동일한 `GravitySimulator.RotateVector2` 확산 각도 공식과 `LaunchOrigin.position` 실시간 좌표를 공유한다.
 
@@ -109,9 +109,10 @@ Assets/
    * 해금 별 선택 시 확대 이미지, 별 이름, `catalogId`, `spectralType`, `distanceLightYears`(광년), `tierDisplayName`, `최소 발사: N회`, `encyclopediaDescription` 및 **[이 별 도전하기]** 버튼을 활성화한다.
    * **[이 별 도전하기]** 클릭 시 도감 창을 닫고 입력 잠금을 해제한 뒤 `GameManager.StartStage(selectedStageIndex)`로 해당 스테이지를 즉시 시작한다.
    * 미해금 별 선택 시 실루엣 이미지와 미발견 안내 문구만 표시하고 도전 버튼을 숨긴다.
-3. **모달 입력 잠금 (`GameManager.SetGameplayInputLocked`):**
-   * `HUDController`의 `[도감]` 버튼으로 `EncyclopediaPanelUI.Open()`을 호출할 때 `GameManager.SetGameplayInputLocked(true)`로 배경 `SlingshotController`의 조준·발사 입력을 차단한다. (`_encyclopediaPanel` 미연결 시 영구 잠금이 발생하지 않도록 방어)
-   * 창 닫기 시 `SetGameplayInputLocked(false)`를 호출하되, `GameState.Playing` 및 `CurrentAmmo > 0`인 경우에만 실제 슬링샷 입력이 복구된다.
+3. **키 기반 다중 팝업 입력 잠금 (`GameManager.SetGameplayInputLocked(string lockKey, bool isLocked)`):**
+   * `GameManager`는 내부 `HashSet<string> _inputLockKeys`로 모달별 독립 토큰(`"SplashLoading"`, `"Encyclopedia"`, `"Settings"`, `"SkinShop"`, `"ExitConfirm"`)을 관리한다(기존 `bool` 오버로드는 `"Default"` 키로 하위 호환 유지).
+   * 2개 이상의 오버레이/모달이 겹쳐도 하나의 창이 닫힐 때 다른 창의 입력 잠금을 해제하지 않으며, 모든 모달은 `Close()`와 `OnDisable()` 양쪽에서 자신의 키를 해제해 외부 비활성화 시에도 입력 먹통(Soft-Lock)이 발생하지 않는다.
+   * 잠금 획득·스테이지 전환·`OnDisable()` 시 `SlingshotController.CancelAimIfActive()` 및 `RestoreTimeScaleSafely()`를 자동 호출해 잔여 드래그와 비정상 `Time.timeScale`을 차단한다.
 
 ---
 
@@ -125,15 +126,15 @@ Assets/
 2. **중력장 시각화 & 월드 스페이스 플로팅 텍스트 (`GravityWellVisualizer`, `FloatingTextManager`):**
    * `GravityWellVisualizer` (`StarForger.Celestial`): `OrbitingPlanet`에 부착되어 `Awake()`에서 48세그먼트 로컬 원형 링을 1회만 생성하고(`Update` 위치 재계산 없음), 확장된 스윙바이 반경에 일치하는 슬림한 반투명 링(`alpha = 0.21`, 선 두께 `0.022`) 표시 및 스윙바이 발동 시 밝기·두께 펄스(`2.2x`) 연출을 수행한다.
    * `OrbitalTrailEffect` (`StarForger.Celestial`): 공전 행성·쌍성계 등 임의의 공전 천체에 독립적으로 부착할 수 있는 범용 `TrailRenderer` 궤도 잔상 컴포넌트. `Configure(bodyColor, bodyScale, angularSpeedDeg)`로 각속도에 반비례하는 유지 시간(`Clamp(110° / |ω|, 0.45s, 3.2s)`)과 천체 스케일 `25%` 시작 폭, 은은한 알파(`0.28 → 0.0`)를 자동 세팅하며, 스테이지 전환·리셋 직후 `ClearTrail()` 호출로 화면 횡단 직선 잔상을 차단한다.
-   * `FloatingTextManager` (`StarForger.UI`): `ObjectPool<TMP_Text>`와 단일 구조체 리스트 루프로 GC 없이 월드 스페이스 `SWING-BY x2!`(황금빛), `+10`, `x2! +20` 플로팅 팝업을 위로 띄우며 페이드아웃한다.
+   * `FloatingTextManager` (`StarForger.UI`): `ObjectPool<TMP_Text>`와 `_rentedTexts` 이중 반환 방지 가드, 단일 구조체 리스트 루프로 GC 없이 월드 스페이스 `SWING-BY x2!`(황금빛), `+10`, `x2! +20` 플로팅 팝업을 위로 띄우며 페이드아웃한다.
 3. **오브젝트 풀 기반 파티클 (`PooledVFX`, `VFXManager`):**
    * `PooledVFX`: `ParticleSystemStopAction.Callback` 및 `OnParticleSystemStopped()`로 자동 풀 반환(`_isReleased` 이중 반환 차단, 안전 수명 폴백 포함)하며, `Play(position, tintColor, scaleMultiplier)`로 천체 색상을 즉시 입힌다.
-   * `VFXManager`: `ObjectPool<PooledVFX>` 3종 채널(`_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab`)을 운용하며, `multiplier >= 2` 명중 시 파티클 스케일을 증폭하고 스윙바이 순간 황금빛 보조 스파크를 재생한다. 프리팹 미할당 시 에러 없이 생략된다.
-4. **카메라 쉐이크 & 히트스톱 (`FeedbackManager`):**
+   * `VFXManager`: `ObjectPool<PooledVFX>` 3종 채널(`_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab`)을 운용하며, `HandleStageLoaded` 및 `OnDisable`에서 `ClearAllActiveVFX()`와 행성 구독 재동기화를 수행해 스테이지 전환 시 잔여 파티클과 파괴된 참조 누적을 차단한다. 프리팹 미할당 시 에러 없이 생략된다.
+4. **카메라 쉐이크 & Zero-GC 히트스톱 (`FeedbackManager`):**
    * `LateUpdate`(`[DefaultExecutionOrder(100)]`)에서 `Camera.orthographicSize`를 건드리지 않고 초기 `_basePosition` 기준 로컬 오프셋 진동만 감쇠 적용한 뒤 원위치로 복귀한다(발사/스윙바이 약함 / 행성 중간 / 별 흡수 묵직함 / 콤보 배수 가중 / 진화 성공 강함).
-   * 히트스톱은 사전 캐싱된 `WaitForSecondsRealtime` 단일 코루틴으로 동작하며(별 흡수 `0.025초` + 배수당 연장, 진화 성공 `0.06초`, `timeScale = 0.05`), `OnStageLoaded`·`OnDisable`·`OnDestroy`·`OnApplicationQuit`에서 `Time.timeScale = 1f`를 강제 복구한다.
+   * 히트스톱은 코루틴 할당 없이 `Update()` 실시간 타임스탬프(`Time.realtimeSinceStartup >= _hitstopEndRealtime`) 비교로 Zero-GC 동작하며(별 흡수 `0.025초` + 배수당 연장, 진화 성공 `0.06초`, `timeScale = 0.05`), `OnStageLoaded`·`OnDisable`·`OnDestroy`·`OnApplicationPause(true)`·`OnApplicationQuit`에서 `Time.timeScale = 1f`를 강제 복구한다. Android JNI `Vibrator`/`VibrationEffect` 객체는 `OnDestroy()`에서 `DisposePlatformHaptics()`로 명시적 해제한다.
 5. **다중 채널 사운드 매니저 (`AudioManager` - `StarForger.Audio`):**
-   * BGM 루프 `AudioSource` 1개와 4~12채널 순환 SFX `AudioSource` 풀(유휴 채널 우선 탐색)을 자동 구성해 멀티 샷 동시 타격음 끊김을 방지한다.
+   * BGM 루프 `AudioSource` 1개와 4~12채널 순환 SFX `AudioSource` 풀(유휴 채널 우선 탐색)을 자동 구성해 멀티 샷 동시 타격음 끊김을 방지하며, 씬 버튼 클릭 리스너의 `OnEnable`/`OnDisable` 대칭 바인딩과 `isActiveAndEnabled` 가드를 보장한다.
    * 모든 `AudioClip`(`_bgmClip`, `_launchClip`, `_starAbsorbClip`, `_planetHitClip`, `_swingByClip`, `_stageClearClip`, `_stageFailClip`, `_buttonClickClip`)이 비어 있어도 무경고·무에러로 동작한다.
    * SFX 재생 시 랜덤 피치(`0.94 ~ 1.06`), 별 진화 진행률 비례 피치 상승 및 스윙바이 콤보 배수 피치 상승을 지원하며, `ToggleMute()` / `SetMuted(bool)` 상태를 `PlayerPrefs`(`StarForger_AudioMuted`)에 영구 저장한다.
 
@@ -208,4 +209,19 @@ Assets/
 3. **3성 마스터리, 챕터 영구 패시브 & 운석 스킨 격납고 (`PlayerSaveData`, `UpgradeManager`, `GameManager`, `AsteroidSkinData`, `SkinShopPanelUI`, `Patch3SetupTool`):**
    * `StageProgressRecord.bestStars`(`0~3`, 구 세이브 클리어 기록 `0 → 1` 자동 마이그레이션)와 `unlockedSkinIds`/`equippedSkinId`를 로컬 JSON에 저장한다.
    * `UpgradeManager`는 10/10 완성 챕터의 영구 패시브(`TotalPassiveMassMultiplier`, `TotalPassiveSwingByBonus`, `TotalPassiveDustMultiplier`, `TotalPassiveSwingByRadiusMultiplier`, `TotalPassiveBonusAmmo`)를 합산해 `EffectiveMassPerProjectile`, `BonusAmmoCount`, `GravitySimulator.GlobalSwingByRadiusMultiplier`/`GlobalSwingByScoreBonus`, `GameManager` 보상에 실시간 반영한다.
-   * `AsteroidSkinCatalog` 6종(`classic_rock` ~ `golden_nova`, 150성 무료 해금 포함)은 `AsteroidSpawner`가 발사 직전 Zero-GC 캐시 `Gradient`로 `AsteroidProjectile.ApplyVisualSkin`에 적용한다. 에디터 메뉴 `StarForger > Apply Patch 3 Setup & Wire Scene`(`Patch3SetupTool.cs`)으로 씬·기믹·스킨을 구축하고, `StarForger > Apply Patch 3.5 UI Fixes & Orbit Polish`(`Patch3PolishTool.cs`)로 결과 창 7단 비겹침·도감 슬롯 배지/중앙 3성 분리·상세 패널 6행 메타/22px 설명 여백·챕터 드롭다운 184px 비잘림 진행률·측면 발사각 및 타원 카메라 기본값을 원클릭 적용한다.
+   * `AsteroidSkinCatalog` 6종(`classic_rock` ~ `golden_nova`, 150성 무료 해금 포함)은 `AsteroidSpawner`가 발사 직전 Zero-GC 캐시 `Gradient`로 `AsteroidProjectile.ApplyVisualSkin`에 적용한다. 에디터 메뉴 `StarForger > Legacy > Patch 3 > Apply Patch 3 Setup & Wire Scene`(`Patch3SetupTool.cs`)으로 씬·기믹·스킨을 구축하고, `StarForger > Legacy > Patch 3 > Apply Patch 3.5 UI Fixes & Orbit Polish`(`Patch3PolishTool.cs`)로 결과 창 7단 비겹침·도감 슬롯 배지/중앙 3성 분리·상세 패널 6행 메타/22px 설명 여백·챕터 드롭다운 184px 비잘림 진행률·측면 발사각 및 타원 카메라 기본값을 원클릭 적용한다.
+
+---
+
+## 10. 코드베이스 리팩토링, Zero-GC 품질 보증 & 에디터 메뉴 체계
+1. **Inspector 직렬화 보존 `partial class` 모듈화:** 씬·프리팹 컴포넌트 참조와 `[SerializeField]` 557개 전량을 100% 보존하기 위해 새 `MonoBehaviour`로 분리하지 않고 `partial class`로 책임을 분리했다.
+   * **`SlingshotController` (4파일):** `SlingshotController.cs`(필드·입력·상태) / `.Ballistics.cs`(속도 곡선·측면 발사각 제한 SSOT) / `.Orbit.cs`(동적 발사대 5모드·타원 케플러 공전) / `.Visuals.cs`(장력 링·레일·부채꼴 가이드·장전 연출).
+   * **`HUDController` (3파일):** `HUDController.cs`(필드·이벤트 바인딩·상단 헤더) / `.LobbyTransition.cs`(로비 크로스 페이드·드래그 가이드 동적 배치) / `.ModalsAndResults.cs`(승패 결과 패널·모달 상호 배타 오픈).
+   * **`EncyclopediaPanelUI` (4파일):** `EncyclopediaPanelUI.cs`(필드·라이프사이클·수집 헤더) / `.Virtualization.cs`(21슬롯 고정 풀링·스크롤 재배치) / `.Filters.cs`(6종 탭·발견 필터·챕터 드롭다운) / `.DetailView.cs`(상세 메타·만/억 광년 포맷).
+2. **도메인 리로드 대응 & 조건부 로깅 (`StarForgerLogger`):**
+   * `AsteroidSkinCatalog` 캐시 `Gradient`와 `EncyclopediaSlotUI` 정적 `StringBuilder`에 `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` 초기화를 추가해 Unity 6 Enter Play Mode(Domain Reload Off) 환경에서 정적 캐시 오염을 차단한다.
+   * 런타임 정보 로그는 `StarForgerLogger.Log`(`#if UNITY_EDITOR` + `[Conditional("UNITY_EDITOR")]`)로 일원화해 릴리즈 빌드(Android/iOS)에서 로그 호출과 문자열 포맷 비용을 컴파일 타임에 완전 제거한다.
+3. **에디터 메뉴 체계 정돈 (`Assets/_Project/Scripts/Editor/`):**
+   * **주력 파이프라인:** `StarForger > Stage CSV Pipeline Window` (`StarStageCsvImporterWindow.cs`)
+   * **상시 유틸리티 (`StarForger > Tools > ...`):** `Apply Korean TMP Font`, `Save Data > Reset Save Data / Add 1000 Test StarDust / Unlock All Encyclopedia Stars`
+   * **일회성 마이그레이션·패치 도구 (`StarForger > Legacy > ...`):** `Generate Alpha 5 Stages`, `Fix & Wire Encyclopedia UI`, `Package Hyper-Casual UI`, `Patch 2 > ...`, `Patch 3 > ...`

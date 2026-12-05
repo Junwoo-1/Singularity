@@ -113,6 +113,7 @@ namespace StarForger.UI
         [SerializeField] private int _fallbackSortingOrder = 25;
 
         private readonly List<ActiveFloatingText> _activeEntries = new List<ActiveFloatingText>(24);
+        private readonly HashSet<TMP_Text> _rentedTexts = new HashSet<TMP_Text>(24);
 
         private Transform _mainCameraTransform;
         private ObjectPool<TMP_Text> _pool;
@@ -176,6 +177,7 @@ namespace StarForger.UI
         {
             _isDisposed = true;
             ClearActiveTexts();
+            _rentedTexts.Clear();
             _pool?.Dispose();
             _pool = null;
         }
@@ -381,11 +383,26 @@ namespace StarForger.UI
 
         private void ReleaseText(TMP_Text text)
         {
+            if (text == null)
+            {
+                return;
+            }
+
+            if (!_rentedTexts.Remove(text))
+            {
+                if (text.gameObject.activeSelf)
+                {
+                    text.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
             if (_pool != null && !_isDisposed)
             {
                 _pool.Release(text);
             }
-            else if (text != null)
+            else if (text.gameObject.activeSelf)
             {
                 text.gameObject.SetActive(false);
             }
@@ -459,26 +476,35 @@ namespace StarForger.UI
             return worldTmp;
         }
 
-        private static void OnGetFromPool(TMP_Text text)
-        {
-            if (text != null && !text.gameObject.activeSelf)
-            {
-                text.gameObject.SetActive(true);
-            }
-        }
-
-        private static void OnReleaseToPool(TMP_Text text)
-        {
-            if (text != null && text.gameObject.activeSelf)
-            {
-                text.gameObject.SetActive(false);
-            }
-        }
-
-        private static void OnDestroyPoolObject(TMP_Text text)
+        private void OnGetFromPool(TMP_Text text)
         {
             if (text != null)
             {
+                _rentedTexts.Add(text);
+                if (!text.gameObject.activeSelf)
+                {
+                    text.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        private void OnReleaseToPool(TMP_Text text)
+        {
+            if (text != null)
+            {
+                _rentedTexts.Remove(text);
+                if (text.gameObject.activeSelf)
+                {
+                    text.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void OnDestroyPoolObject(TMP_Text text)
+        {
+            if (text != null)
+            {
+                _rentedTexts.Remove(text);
                 Destroy(text.gameObject);
             }
         }

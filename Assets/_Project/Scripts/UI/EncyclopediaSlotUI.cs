@@ -51,6 +51,12 @@ namespace StarForger.UI
         private static readonly StringBuilder s_numberBuilder = new StringBuilder(32);
         private static readonly string[] s_starLabels = { string.Empty, "★ ☆ ☆", "★ ★ ☆", "★ ★ ★" };
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticBuffers()
+        {
+            s_numberBuilder.Clear();
+        }
+
         private StarStageData _stageData;
         private StageProgressRecord _record;
         private Action<StarStageData, StageProgressRecord> _onClicked;

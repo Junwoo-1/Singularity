@@ -15,6 +15,9 @@ namespace StarForger.UI
         [Tooltip("활성/비활성 전환할 종료 확인 모달 루트 오브젝트 (비워 두면 현재 오브젝트 사용)")]
         [SerializeField] private GameObject _panelRoot = null;
 
+#if UNITY_IOS
+#pragma warning disable 0414, 0067
+#endif
         [Tooltip("종료 안내 문구를 표시할 텍스트 (예: 게임을 종료하시겠습니까?)")]
         [SerializeField] private TMP_Text _messageText = null;
 
@@ -39,6 +42,9 @@ namespace StarForger.UI
 
         /// <summary>[종료] 버튼 클릭 시 호출됩니다.</summary>
         public event Action OnExitConfirmed;
+#if UNITY_IOS
+#pragma warning restore 0414, 0067
+#endif
 
         private void Awake()
         {

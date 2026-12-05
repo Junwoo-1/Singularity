@@ -19,9 +19,9 @@ namespace StarForger.Editor
     /// </summary>
     public static class Patch2UIPackager
     {
-        private const string ApplyPatch2MenuPath = "StarForger/Apply Patch 2 UI (Thumb Zone, Virtual Encyclopedia, Splash, Exit)";
-        private const string FixOverlapMenuPath = "StarForger/Fix Patch 2 UI Overlap & Margins";
-        private const string SetupChapterDropdownMenuPath = "StarForger/Setup Chapter Dropdown UI";
+        private const string ApplyPatch2MenuPath = "StarForger/Legacy/Patch 2/Apply Patch 2 UI (Thumb Zone, Virtual Encyclopedia, Splash, Exit)";
+        private const string FixOverlapMenuPath = "StarForger/Legacy/Patch 2/Fix Patch 2 UI Overlap & Margins";
+        private const string SetupChapterDropdownMenuPath = "StarForger/Legacy/Patch 2/Setup Chapter Dropdown UI";
         private const string BuiltinCircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b";
         private const string ProjectAssetsRoot = "Assets/_Project";
 
@@ -119,19 +119,19 @@ namespace StarForger.Editor
             public GameObject RedDot;
         }
 
-        [MenuItem(ApplyPatch2MenuPath)]
+        [MenuItem(ApplyPatch2MenuPath, false, 510)]
         public static void ApplyPatch2UI()
         {
             RunPatch2Pipeline(includeFullModalBuild: true, logHeader: "패치 2 UI 자동 구축 및 여백/비겹침 보정이 완료되었습니다.");
         }
 
-        [MenuItem(FixOverlapMenuPath)]
+        [MenuItem(FixOverlapMenuPath, false, 511)]
         public static void FixPatch2UIOverlapAndMargins()
         {
             RunPatch2Pipeline(includeFullModalBuild: true, logHeader: "실기기 UI 겹침 · 여백 · 하단 바 · 도감 레이아웃 일괄 교정이 완료되었습니다.");
         }
 
-        [MenuItem(SetupChapterDropdownMenuPath)]
+        [MenuItem(SetupChapterDropdownMenuPath, false, 512)]
         public static void SetupChapterDropdownUI()
         {
             Scene activeScene = SceneManager.GetActiveScene();

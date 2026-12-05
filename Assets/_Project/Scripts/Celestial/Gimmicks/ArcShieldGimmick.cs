@@ -301,6 +301,8 @@ namespace StarForger.Celestial.Gimmicks
 
             _glowLine = GimmickVisualUtility.CreateLineRenderer("ArcShield_Glow", transform, sortingOrder: 3, loop: false);
             _shieldLine = GimmickVisualUtility.CreateLineRenderer("ArcShield_Core", transform, sortingOrder: 4, loop: false);
+            if (_shieldLine != null) _shieldLine.positionCount = ArcSegmentCount + 1;
+            if (_glowLine != null) _glowLine.positionCount = ArcSegmentCount + 1;
             _isVisualInitialized = true;
         }
 
@@ -342,7 +344,7 @@ namespace StarForger.Celestial.Gimmicks
             Color coreColor = Color.Lerp(_shieldColor, _hitFlashColor, flashT);
             float coreWidth = _lineWidth * Mathf.Lerp(1f, 1.45f, flashT);
 
-            _shieldLine.positionCount = ArcSegmentCount + 1;
+            if (_shieldLine.positionCount != ArcSegmentCount + 1) _shieldLine.positionCount = ArcSegmentCount + 1;
             _shieldLine.SetPositions(_arcPoints);
             _shieldLine.widthMultiplier = coreWidth;
             _shieldLine.startColor = coreColor;
@@ -356,7 +358,7 @@ namespace StarForger.Celestial.Gimmicks
             {
                 Color glowColor = coreColor;
                 glowColor.a = Mathf.Lerp(0.22f, 0.38f, pulse) + (0.35f * flashT);
-                _glowLine.positionCount = ArcSegmentCount + 1;
+                if (_glowLine.positionCount != ArcSegmentCount + 1) _glowLine.positionCount = ArcSegmentCount + 1;
                 _glowLine.SetPositions(_arcPoints);
                 _glowLine.widthMultiplier = coreWidth * 2.4f;
                 _glowLine.startColor = glowColor;

@@ -11,6 +11,8 @@ namespace StarForger.Core
     /// </summary>
     public class AppLifecycleManager : MonoBehaviour
     {
+        private const string ExitInputLockKey = "ExitConfirm";
+
         [Header("시스템 및 모달 UI 참조 (비워 두면 Awake에서 자동 탐색)")]
         [Tooltip("현재 게임 상태 조회 및 모달 입력 잠금을 제어할 GameManager")]
         [SerializeField] private GameManager _gameManager = null;
@@ -49,6 +51,7 @@ namespace StarForger.Core
         private void OnDisable()
         {
             UnsubscribeExitPanel();
+            UnlockGameplayInput();
         }
 
         private void OnApplicationPause(bool pauseStatus)
@@ -133,7 +136,7 @@ namespace StarForger.Core
             {
                 if (_exitConfirmPanel != null)
                 {
-                    _gameManager.SetGameplayInputLocked(true);
+                    _gameManager.SetGameplayInputLocked(ExitInputLockKey, true);
                     _exitConfirmPanel.Open();
                 }
             }
@@ -150,7 +153,7 @@ namespace StarForger.Core
             SaveProgressSafely();
 
 #if UNITY_EDITOR
-            Debug.Log("[AppLifecycleManager] 사용자 종료 확인: 데이터 저장 후 에디터 Play 모드를 종료합니다.");
+            StarForgerLogger.Log("[AppLifecycleManager] 사용자 종료 확인: 데이터 저장 후 에디터 Play 모드를 종료합니다.");
             UnityEditor.EditorApplication.isPlaying = false;
 #elif !UNITY_IOS
             Application.Quit();
@@ -169,7 +172,7 @@ namespace StarForger.Core
         {
             if (_gameManager != null)
             {
-                _gameManager.SetGameplayInputLocked(false);
+                _gameManager.SetGameplayInputLocked(ExitInputLockKey, false);
             }
         }
 

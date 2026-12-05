@@ -14,7 +14,7 @@ namespace StarForger.Editor
         private const int TestStarDustGrantAmount = 1000;
         private const string DefaultStageDatabasePath = "Assets/_Project/Data/StageDatabase.asset";
 
-        [MenuItem("StarForger/Reset Save Data")]
+        [MenuItem("StarForger/Tools/Save Data/Reset Save Data", false, 110)]
         public static void ResetSaveData()
         {
             if (Application.isPlaying)
@@ -32,7 +32,7 @@ namespace StarForger.Editor
             Debug.Log($"[SaveDataEditorTool] 로컬 세이브 파일 삭제 완료: {SaveSystem.SaveFilePath}");
         }
 
-        [MenuItem("StarForger/Add 1000 Test StarDust")]
+        [MenuItem("StarForger/Tools/Save Data/Add 1000 Test StarDust", false, 111)]
         public static void AddTestStarDust()
         {
             if (Application.isPlaying)
@@ -53,7 +53,7 @@ namespace StarForger.Editor
             Debug.Log($"[SaveDataEditorTool] 테스트 재화 +{TestStarDustGrantAmount} StarDust 저장 완료 (현재 보유: {data.starDust})");
         }
 
-        [MenuItem("StarForger/Unlock All Encyclopedia Stars")]
+        [MenuItem("StarForger/Tools/Save Data/Unlock All Encyclopedia Stars", false, 112)]
         public static void UnlockAllEncyclopediaStars()
         {
             StageDatabase database = FindStageDatabase();

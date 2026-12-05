@@ -24,7 +24,7 @@ namespace StarForger.Editor
     /// </summary>
     public static class Patch3SetupTool
     {
-        private const string MenuPath = "StarForger/Apply Patch 3 Setup & Wire Scene";
+        private const string MenuPath = "StarForger/Legacy/Patch 3/Apply Patch 3 Setup & Wire Scene";
         private const string BuiltinCircleSpriteGuid = "a86470a33a6bf42c4b3595704624658b";
         private const string EncyclopediaSlotPrefabPath = "Assets/_Project/Prefabs/UI/EncyclopediaSlotUI.prefab";
         private const float DefaultMinBottomSafePaddingPx = 48f;
@@ -39,7 +39,7 @@ namespace StarForger.Editor
         private static readonly Color MutedCyanColor = new Color(0.72f, 0.85f, 0.98f, 0.92f);
         private static readonly Color CloseButtonColor = new Color(0.24f, 0.30f, 0.42f, 1.00f);
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 520)]
         public static void ApplyPatch3Setup()
         {
             Scene activeScene = SceneManager.GetActiveScene();

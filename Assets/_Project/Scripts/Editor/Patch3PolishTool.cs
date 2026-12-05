@@ -21,7 +21,7 @@ namespace StarForger.Editor
     /// </summary>
     public static class Patch3PolishTool
     {
-        private const string MenuPath = "StarForger/Apply Patch 3.5 UI Fixes & Orbit Polish";
+        private const string MenuPath = "StarForger/Legacy/Patch 3/Apply Patch 3.5 UI Fixes & Orbit Polish";
         private const string EncyclopediaSlotPrefabPath = "Assets/_Project/Prefabs/UI/EncyclopediaSlotUI.prefab";
 
         private static readonly Color GoldColor = new Color(1.00f, 0.85f, 0.24f, 1.00f);
@@ -29,7 +29,7 @@ namespace StarForger.Editor
         private static readonly Color CyanStageColor = new Color(0.45f, 0.86f, 1.00f, 1.00f);
         private static readonly Color DividerColor = new Color(0.62f, 0.78f, 0.98f, 0.18f);
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 521)]
         public static void ApplyPatch35Polish()
         {
             Scene activeScene = SceneManager.GetActiveScene();

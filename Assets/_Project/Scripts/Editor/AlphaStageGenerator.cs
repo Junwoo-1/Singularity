@@ -17,7 +17,7 @@ namespace StarForger.Editor
         private const string StagesFolderPath = DataRootPath + "/Stages";
         private const string DatabaseAssetPath = DataRootPath + "/StageDatabase.asset";
 
-        [MenuItem("StarForger/Generate Alpha 5 Stages")]
+        [MenuItem("StarForger/Legacy/Generate Alpha 5 Stages", false, 500)]
         public static void GenerateAlphaStages()
         {
             EnsureFolderExists(DataRootPath);
