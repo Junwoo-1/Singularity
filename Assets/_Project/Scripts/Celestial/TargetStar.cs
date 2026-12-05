@@ -86,8 +86,11 @@ namespace StarForger.Celestial
         /// <summary>Hit Flash가 적용되지 않은 중심 별의 고유 색상</summary>
         public Color StarColor => _baseStarColor;
 
-        /// <summary>운석 흡수 순간 (충돌 월드 좌표, 중심 별 고유 색상)을 전달합니다.</summary>
-        public event Action<Vector2, Color> OnStarImpact;
+        /// <summary>운석 흡수 순간 (충돌 월드 좌표, 중심 별 고유 색상, 스윙바이 배수)를 전달합니다.</summary>
+        public event Action<Vector2, Color, int> OnStarImpact;
+
+        /// <summary>운석 흡수 순간 (충돌 월드 좌표, 배수가 반영된 최종 획득 점수, 스윙바이 배수)를 전달합니다.</summary>
+        public event Action<Vector2, float, int> OnStarScoreAbsorbed;
 
         /// <summary>질량 점수가 변경될 때 (현재 점수, 목표 점수)를 전달합니다.</summary>
         public event Action<float, float> OnMassChanged;
@@ -148,26 +151,29 @@ namespace StarForger.Celestial
         }
 
         /// <summary>
-        /// 운석을 흡수하여 질량을 누적하고 성장 및 탄성 팽창 연출을 적용합니다.
+        /// 운석을 흡수하여 배수가 반영된 질량(baseMassScore * multiplier)을 누적하고 성장 및 탄성 팽창 연출을 적용합니다.
         /// </summary>
-        public void AbsorbAsteroid(float massScore)
+        public void AbsorbAsteroid(float baseMassScore, int multiplier = 1)
         {
-            AbsorbAsteroid(massScore, Position);
+            AbsorbAsteroid(baseMassScore, Position, multiplier);
         }
 
         /// <summary>
-        /// 지정된 충돌 좌표에서 운석을 흡수하여 질량을 누적하고,
-        /// 탄성 팽창·Hit Flash 연출 및 OnStarImpact / OnMassChanged / OnTargetMassReached 이벤트를 발행합니다.
+        /// 지정된 충돌 좌표에서 운석을 흡수하여 배수가 반영된 질량(baseMassScore * multiplier)을 누적하고,
+        /// 탄성 팽창·Hit Flash 연출 및 OnStarImpact / OnStarScoreAbsorbed / OnMassChanged / OnTargetMassReached 이벤트를 발행합니다.
         /// 목표 질량에 이미 도달했거나 흡수가 잠겨 있으면 중복 누적 없이 무시합니다.
         /// </summary>
-        public void AbsorbAsteroid(float massScore, Vector2 hitPosition)
+        public void AbsorbAsteroid(float baseMassScore, Vector2 hitPosition, int multiplier = 1)
         {
-            if (massScore <= 0f || _hasReachedTarget || !_isAbsorptionEnabled)
+            if (baseMassScore <= 0f || _hasReachedTarget || !_isAbsorptionEnabled)
             {
                 return;
             }
 
-            _currentMassScore = Mathf.Min(_currentMassScore + massScore, _targetMassScore);
+            int safeMultiplier = Mathf.Max(1, multiplier);
+            float finalMassScore = baseMassScore * safeMultiplier;
+
+            _currentMassScore = Mathf.Min(_currentMassScore + finalMassScore, _targetMassScore);
             bool reachedTargetNow = _currentMassScore >= _targetMassScore;
             if (reachedTargetNow)
             {
@@ -178,14 +184,16 @@ namespace StarForger.Celestial
 
             if (_punchScaleAmount > 0f)
             {
-                float maxAllowedPunchScale = _targetScale + (_punchScaleAmount * MaxPunchStackMultiplier);
-                _currentScale = Mathf.Min(Mathf.Max(_currentScale, _targetScale) + _punchScaleAmount, maxAllowedPunchScale);
+                float comboPunchScale = _punchScaleAmount * (1f + Mathf.Min(safeMultiplier - 1, 4) * 0.15f);
+                float maxAllowedPunchScale = _targetScale + (comboPunchScale * MaxPunchStackMultiplier);
+                _currentScale = Mathf.Min(Mathf.Max(_currentScale, _targetScale) + comboPunchScale, maxAllowedPunchScale);
                 ApplyScale(_currentScale);
             }
 
             TriggerHitFlash();
 
-            OnStarImpact?.Invoke(hitPosition, _baseStarColor);
+            OnStarImpact?.Invoke(hitPosition, _baseStarColor, safeMultiplier);
+            OnStarScoreAbsorbed?.Invoke(hitPosition, finalMassScore, safeMultiplier);
             OnMassChanged?.Invoke(_currentMassScore, _targetMassScore);
 
             if (reachedTargetNow)

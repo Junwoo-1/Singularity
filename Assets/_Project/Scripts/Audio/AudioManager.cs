@@ -60,6 +60,9 @@ namespace StarForger.Audio
         [Tooltip("공전 행성 충돌 효과음 클립")]
         [SerializeField] private AudioClip _planetHitClip = null;
 
+        [Tooltip("스윙바이 발동 효과음 클립 (선택 사항, 미할당 시 무음)")]
+        [SerializeField] private AudioClip _swingByClip = null;
+
         [Tooltip("별 진화 성공(StageClear) 팡파레 효과음 클립")]
         [SerializeField] private AudioClip _stageClearClip = null;
 
@@ -81,6 +84,9 @@ namespace StarForger.Audio
 
         [Tooltip("별 진화 진행률 100% 도달 시 추가되는 최대 피치 상승 폭")]
         [SerializeField, Range(0f, 1f)] private float _maxAbsorbPitchBoost = 0.25f;
+
+        [Tooltip("스윙바이 콤보 배수(+1당) 별 흡수 효과음에 더해지는 피치 상승 폭")]
+        [SerializeField, Range(0f, 0.5f)] private float _comboPitchBoostPerStack = 0.12f;
 
         [Tooltip("체크 시 씬 내 UI Button들에 클릭 효과음을 자동으로 연결합니다.")]
         [SerializeField] private bool _autoBindSceneButtons = true;
@@ -155,11 +161,14 @@ namespace StarForger.Audio
                 _muteToggleButton.onClick.AddListener(ToggleMute);
             }
 
+            AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
+            AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+
             if (_slingshotController != null)
             {
                 _slingshotController.OnLaunched -= HandleLaunched;
@@ -420,7 +429,7 @@ namespace StarForger.Audio
             PlaySFX(_launchClip);
         }
 
-        private void HandleStarImpact(Vector2 _, Color __)
+        private void HandleStarImpact(Vector2 _, Color __, int multiplier)
         {
             float basePitch = 1f;
             if (_scaleAbsorbPitchByProgress && _targetStar != null)
@@ -428,7 +437,17 @@ namespace StarForger.Audio
                 basePitch += _targetStar.Progress * _maxAbsorbPitchBoost;
             }
 
-            PlaySFX(_starAbsorbClip, volumeScale: 1f, basePitch: basePitch, applyRandomPitch: true);
+            int bonusStacks = Mathf.Clamp(multiplier - 1, 0, 4);
+            basePitch += bonusStacks * _comboPitchBoostPerStack;
+            float volumeScale = 1f + (bonusStacks * 0.06f);
+
+            PlaySFX(_starAbsorbClip, volumeScale: volumeScale, basePitch: basePitch, applyRandomPitch: true);
+        }
+
+        private void HandleSwingByTriggered(Vector2 _, int multiplier)
+        {
+            float pitch = 1f + (Mathf.Clamp(multiplier - 2, 0, 3) * 0.1f);
+            PlaySFX(_swingByClip, volumeScale: 0.9f, basePitch: pitch, applyRandomPitch: true);
         }
 
         private void HandlePlanetImpact(Vector2 _, Color __)

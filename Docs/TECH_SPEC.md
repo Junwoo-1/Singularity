@@ -39,10 +39,10 @@ Assets/
         ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
         ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
-        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource
+        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
         ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier (#if UNITY_EDITOR)
-        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI
+        └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager
 ```
 
 ---
@@ -80,7 +80,7 @@ Assets/
    * `GameManager`는 `OnEnable` 시 `AsteroidSpawner.SetExternalLaunchControl(true)`로 발사 승인 순서를 단일 제어한다. 1회 발사(멀티 샷 N연발 포함) 시 잔여 탄약(`CurrentAmmo`)은 `1`만 차감되며 `AsteroidSpawner.FireFromSlingshot`으로 N발을 배치(`_isSpawningBatch` 보호) 생성해 모든 발사체가 소멸(`ActiveProjectileCount == 0`)했을 때만 실패를 판정한다.
    * `TargetStar`는 목표 질량 도달 즉시 `_hasReachedTarget = true`로 중복 흡수를 차단하며, `GameManager.HandleTargetMassReached()`는 상태를 `StageClear`로 즉시 전이하고 `TargetStar.SetAbsorptionEnabled(false)` 및 `AsteroidSpawner.ClearActiveProjectiles()`를 선행 호출해 뒤따르는 멀티 샷 운석의 오흡수·지연 실패 판정을 원천 차단한다.
    * `SlingshotController`는 `wasPressedThisFrame` 시 사전 할당된 `PointerEventData`와 `List<RaycastResult>`로 UI 위 터치를 GC 없이 차단하며, 앱 포커스 상실/일시정지(`OnApplicationFocus`, `OnApplicationPause`) 시 진행 중인 조준을 자동 취소한다.
-   * `TrajectoryPredictor`: `Awake()`에서 최대 5개(`UpgradeManager.MaxSupportedMultiShot`)의 `LineRenderer` 및 `Vector3[]` 버퍼를 사전 할당하여 드래그 중 GC 할당 없이 다중 부채꼴 궤적을 렌더링한다.
+   * `TrajectoryPredictor`: `Awake()`에서 최대 5개(`UpgradeManager.MaxSupportedMultiShot`)의 `LineRenderer` 및 `Vector3[]` 버퍼를 사전 할당하여 드래그 중 GC 할당 없이 다중 부채꼴 궤적을 렌더링하며, 시작점(`0%`, Alpha `0.9`) → `55%` → `75%` 이후 완전 투명해지는 페이드아웃 `Gradient`를 적용해 공전 타이밍 예측의 재미를 유지한다.
 4. **보상 루프 (`GameManager` + `UpgradePanelUI`):**
    * `GameManager`는 판당 실제 발사 횟수(`_usedShotCount`)를 `SlingshotController.OnLaunched`마다 누적하며, 스테이지 전환/재시작 시 `0`으로 초기화한다. 스테이지 전환(`StartStage`) 시에는 행성·별 재구성 전에 입력 잠금 및 활성 운석 회수를 선행한다.
    * `StageClear`: `50 + (stageIndex + 1) * 25 + CurrentAmmo * 10` StarDust 지급 및 `RecordStageClear(CurrentStageIndex, stageNumber, _usedShotCount, totalReward)` 원자 호출(최초 해금 및 `bestUsedAmmo` 최소 기록 갱신).
@@ -109,17 +109,20 @@ Assets/
 ## 6. 타격감·파티클 VFX·사운드 폴리싱 아키텍처 (Feedback, VFX & Audio)
 코어 게임플레이 스크립트와 연출 코드를 분리하기 위해 **이벤트 구독 기반 매니저 패턴**을 사용한다.
 
-1. **충돌 좌표 이벤트 및 Hit Flash (`AsteroidProjectile`, `TargetStar`, `OrbitingPlanet`):**
-   * `AsteroidProjectile`: `TrailRenderer` 부착 시 풀 대여(`Launch`) 및 반환(`ReleaseToPool`) 시점에 `emitting` 제어와 `Clear()`를 수행해 재사용 잔상을 원천 방지하며, 별 충돌 시 `Collider2D.ClosestPoint`로 표면 충돌 좌표를 전달한다.
-   * `TargetStar`: 흡수 순간 고유 색상(`_baseStarColor`)과 충돌 좌표를 `OnStarImpact(Vector2, Color)`로 발행하고, `Time.unscaledDeltaTime` 기반 무할당 타이머로 `0.08초` 동안 흰색 Hit Flash 후 고유 색상으로 복원한다.
-   * `OrbitingPlanet`: 운석 차단 시 표면 충돌 좌표와 행성 색상을 `OnPlanetImpact(Vector2, Color)`로 발행한다.
-2. **오브젝트 풀 기반 파티클 (`PooledVFX`, `VFXManager`):**
+1. **충돌 좌표 이벤트, Hit Flash 및 스윙바이(Swing-by) 배수 시스템 (`AsteroidProjectile`, `TargetStar`, `OrbitingPlanet`):**
+   * `OrbitingPlanet`: 물리 충돌 반경보다 넓은 스윙바이 감지 반경(`_swingByRadius`, 자동 계산 시 물리 반경의 `2.6배`와 중력 영향 반경 `70%` 중 작은 값)과 캐싱된 `PlanetId`, `OnPlanetImpact(Vector2, Color)`, `OnSwingByPulse(Vector2, int)`, `OnVisualConfigChanged(OrbitingPlanet)` 이벤트를 제공한다.
+   * `AsteroidProjectile`: `TrailRenderer` 부착 시 풀 대여(`Launch`) 및 반환(`ReleaseToPool`) 시점에 `emitting` 제어와 `Clear()`를 수행해 재사용 잔상을 방지한다. 비행 중 `FixedUpdate`에서 사전 할당된 `List<int> _grazedPlanetIds`(용량 8)로 중복 없이 행성 근접을 감지(Zero-GC)하여 배수(`CurrentMultiplier`, `1` → 최대 `5`), 속도 부스트(`_swingBySpeedBoost = 1.08x`), 고에너지 황금/청백색 트레일 전환 및 `OnSwingByTriggered(Vector2, int)` 이벤트를 발행한다.
+   * `TargetStar`: `AbsorbAsteroid(baseMassScore, hitPosition, multiplier = 1)`로 최종 점수(`baseMassScore * multiplier`)를 반영하고, `OnStarImpact(Vector2, Color, int)`와 `OnStarScoreAbsorbed(Vector2, float, int)`를 발행하며 `Time.unscaledDeltaTime` 기반 `0.08초` 무할당 흰색 Hit Flash를 수행한다.
+2. **중력장 시각화 & 월드 스페이스 플로팅 텍스트 (`GravityWellVisualizer`, `FloatingTextManager`):**
+   * `GravityWellVisualizer` (`StarForger.Celestial`): `OrbitingPlanet`에 부착되어 `Awake()`에서 48세그먼트 로컬 원형 링을 1회만 생성하고(`Update` 위치 재계산 없음), 행성 색상 반투명 링(`alpha = 0.25`) 표시 및 스윙바이 발동 시 밝기·두께 펄스 연출을 수행한다.
+   * `FloatingTextManager` (`StarForger.UI`): `ObjectPool<TMP_Text>`와 단일 구조체 리스트 루프로 GC 없이 월드 스페이스 `SWING-BY x2!`(황금빛), `+10`, `x2! +20` 플로팅 팝업을 위로 띄우며 페이드아웃한다.
+3. **오브젝트 풀 기반 파티클 (`PooledVFX`, `VFXManager`):**
    * `PooledVFX`: `ParticleSystemStopAction.Callback` 및 `OnParticleSystemStopped()`로 자동 풀 반환(`_isReleased` 이중 반환 차단, 안전 수명 폴백 포함)하며, `Play(position, tintColor, scaleMultiplier)`로 천체 색상을 즉시 입힌다.
-   * `VFXManager`: `ObjectPool<PooledVFX>` 3종 채널(`_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab`)을 운용하며, `StageLoader.ActivePlanets` 동적 구독을 통해 스테이지가 바뀌어도 모든 행성/별 이펙트를 자동 재생한다. 프리팹 미할당 시 에러 없이 생략된다.
-3. **카메라 쉐이크 & 히트스톱 (`FeedbackManager`):**
-   * `LateUpdate`(`[DefaultExecutionOrder(100)]`)에서 `Camera.orthographicSize`를 건드리지 않고 초기 `_basePosition` 기준 로컬 오프셋 진동만 감쇠 적용한 뒤 원위치로 복귀한다(발사 약함 / 행성 중간 / 별 흡수 묵직함 / 진화 성공 강함, 강한 진동 우선 유지).
-   * 히트스톱은 사전 캐싱된 `WaitForSecondsRealtime` 단일 코루틴으로 동작하며(별 흡수 `0.025초`, 진화 성공 `0.06초`, `timeScale = 0.05`), `OnStageLoaded`·`OnDisable`·`OnDestroy`·`OnApplicationQuit`에서 `Time.timeScale = 1f`를 강제 복구한다.
-4. **다중 채널 사운드 매니저 (`AudioManager` - `StarForger.Audio`):**
+   * `VFXManager`: `ObjectPool<PooledVFX>` 3종 채널(`_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab`)을 운용하며, `multiplier >= 2` 명중 시 파티클 스케일을 증폭하고 스윙바이 순간 황금빛 보조 스파크를 재생한다. 프리팹 미할당 시 에러 없이 생략된다.
+4. **카메라 쉐이크 & 히트스톱 (`FeedbackManager`):**
+   * `LateUpdate`(`[DefaultExecutionOrder(100)]`)에서 `Camera.orthographicSize`를 건드리지 않고 초기 `_basePosition` 기준 로컬 오프셋 진동만 감쇠 적용한 뒤 원위치로 복귀한다(발사/스윙바이 약함 / 행성 중간 / 별 흡수 묵직함 / 콤보 배수 가중 / 진화 성공 강함).
+   * 히트스톱은 사전 캐싱된 `WaitForSecondsRealtime` 단일 코루틴으로 동작하며(별 흡수 `0.025초` + 배수당 연장, 진화 성공 `0.06초`, `timeScale = 0.05`), `OnStageLoaded`·`OnDisable`·`OnDestroy`·`OnApplicationQuit`에서 `Time.timeScale = 1f`를 강제 복구한다.
+5. **다중 채널 사운드 매니저 (`AudioManager` - `StarForger.Audio`):**
    * BGM 루프 `AudioSource` 1개와 4~12채널 순환 SFX `AudioSource` 풀(유휴 채널 우선 탐색)을 자동 구성해 멀티 샷 동시 타격음 끊김을 방지한다.
-   * 모든 `AudioClip`(`_bgmClip`, `_launchClip`, `_starAbsorbClip`, `_planetHitClip`, `_stageClearClip`, `_stageFailClip`, `_buttonClickClip`)이 비어 있어도 무경고·무에러로 동작한다.
-   * SFX 재생 시 랜덤 피치(`0.94 ~ 1.06`) 및 별 진화 진행률 비례 피치 상승 옵션을 지원하며, `ToggleMute()` / `SetMuted(bool)` 상태를 `PlayerPrefs`(`StarForger_AudioMuted`)에 영구 저장한다.
+   * 모든 `AudioClip`(`_bgmClip`, `_launchClip`, `_starAbsorbClip`, `_planetHitClip`, `_swingByClip`, `_stageClearClip`, `_stageFailClip`, `_buttonClickClip`)이 비어 있어도 무경고·무에러로 동작한다.
+   * SFX 재생 시 랜덤 피치(`0.94 ~ 1.06`), 별 진화 진행률 비례 피치 상승 및 스윙바이 콤보 배수 피치 상승을 지원하며, `ToggleMute()` / `SetMuted(bool)` 상태를 `PlayerPrefs`(`StarForger_AudioMuted`)에 영구 저장한다.

@@ -28,9 +28,23 @@ namespace StarForger.Gameplay
         [Tooltip("2D 씬에서 예측선이 렌더링될 Z 좌표")]
         [SerializeField] private float _lineZPosition = 0f;
 
+        [Header("궤적 페이드아웃 설정")]
+        [Tooltip("체크 시 궤적 예측선 끝단에 투명 페이드아웃 그라데이션을 자동 적용합니다.")]
+        [SerializeField] private bool _applyFadeGradient = true;
+
+        [Tooltip("궤적 시작점(0%)의 알파 값 (선명도)")]
+        [SerializeField, Range(0f, 1f)] private float _startAlpha = 0.9f;
+
+        [Tooltip("예측선이 서서히 투명해지기 시작하는 경로 비율 (0 ~ 1, 기본 0.55)")]
+        [SerializeField, Range(0f, 1f)] private float _fadeStartRatio = 0.55f;
+
+        [Tooltip("예측선이 완전히 투명해지는 경로 비율 (0 ~ 1, 기본 0.75)")]
+        [SerializeField, Range(0f, 1f)] private float _fadeEndRatio = 0.75f;
+
         private AsteroidSpawner _asteroidSpawner;
         private LineRenderer[] _lineRenderers;
         private Vector3[][] _trajectoryBuffers;
+        private GradientColorKey[] _baseColorKeys;
 
         private void Awake()
         {
@@ -105,6 +119,10 @@ namespace StarForger.Gameplay
             templateLine.useWorldSpace = true;
             templateLine.enabled = false;
 
+            LineRenderer colorSourceLine = _linePrefab != null ? _linePrefab : templateLine;
+            CacheBaseColorKeys(colorSourceLine);
+            Gradient fadeGradient = _applyFadeGradient ? BuildFadeGradient() : null;
+
             int pointCapacity = _stepCount + 1;
 
             for (int i = 0; i < maxLines; i++)
@@ -130,9 +148,68 @@ namespace StarForger.Gameplay
                     CopyLineRendererSettings(templateLine, line);
                 }
 
+                if (fadeGradient != null)
+                {
+                    line.colorGradient = fadeGradient;
+                }
+
                 line.positionCount = pointCapacity;
                 line.enabled = false;
                 _lineRenderers[i] = line;
+            }
+        }
+
+        private void CacheBaseColorKeys(LineRenderer sourceLine)
+        {
+            if (sourceLine != null && sourceLine.colorGradient != null && sourceLine.colorGradient.colorKeys.Length > 0)
+            {
+                _baseColorKeys = sourceLine.colorGradient.colorKeys;
+                return;
+            }
+
+            _baseColorKeys = new[]
+            {
+                new GradientColorKey(Color.white, 0f),
+                new GradientColorKey(Color.white, 1f)
+            };
+        }
+
+        private Gradient BuildFadeGradient()
+        {
+            float fadeStart = Mathf.Clamp(_fadeStartRatio, 0.01f, 0.98f);
+            float fadeEnd = Mathf.Clamp(_fadeEndRatio, fadeStart + 0.01f, 0.99f);
+
+            Gradient gradient = new Gradient();
+            gradient.SetKeys(
+                _baseColorKeys ?? new[]
+                {
+                    new GradientColorKey(Color.white, 0f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(_startAlpha, 0f),
+                    new GradientAlphaKey(_startAlpha, fadeStart),
+                    new GradientAlphaKey(0f, fadeEnd),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            return gradient;
+        }
+
+        private void ApplyFadeGradientToAllLines()
+        {
+            if (!_applyFadeGradient || _lineRenderers == null)
+            {
+                return;
+            }
+
+            Gradient fadeGradient = BuildFadeGradient();
+            for (int i = 0; i < _lineRenderers.Length; i++)
+            {
+                if (_lineRenderers[i] != null)
+                {
+                    _lineRenderers[i].colorGradient = fadeGradient;
+                }
             }
         }
 
@@ -255,6 +332,9 @@ namespace StarForger.Gameplay
         private void OnValidate()
         {
             _stepCount = Mathf.Max(1, _stepCount);
+            _startAlpha = Mathf.Clamp01(_startAlpha);
+            _fadeStartRatio = Mathf.Clamp(_fadeStartRatio, 0.01f, 0.98f);
+            _fadeEndRatio = Mathf.Clamp(_fadeEndRatio, _fadeStartRatio + 0.01f, 0.99f);
 
             if (Application.isPlaying && _trajectoryBuffers != null)
             {
@@ -270,6 +350,8 @@ namespace StarForger.Gameplay
                         }
                     }
                 }
+
+                ApplyFadeGradientToAllLines();
             }
         }
 #endif

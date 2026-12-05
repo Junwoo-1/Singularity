@@ -55,16 +55,24 @@
 * **다중 중력 & 궤적 예측 100% 동기화:** `OrbitingPlanet`(`[DefaultExecutionOrder(-50)]`) ↔ `AsteroidProjectile`(`[DefaultExecutionOrder(10)]`) 실행 순서 고정, `GravitySimulator.RotateVector2` 단일화 및 `TrajectoryPredictor` ↔ `AsteroidSpawner.LaunchPosition` 기준점 동기화, `AsteroidProjectile` `NeverSleep` 및 `TrailRenderer` 풀 초기화 대비, `GravitySimulator` 파괴된 중력원 지연 정리.
 * **모바일 GC 최적화 & 300+ 스테이지 확장성:** 핫 패스 `Transform` 캐싱(`GravitySource`, `OrbitingPlanet`, `TargetStar`, `AsteroidProjectile`, `SlingshotController`), `CameraViewportFitter` 런타임 해상도 변화 대응, `SaveSystem` `.tmp`/`.bak` 크래시 안전 저장 및 자동 복구, `PlayerSaveData` `saveVersion` 및 중복 레코드 병합, `StageDatabase`/`UpgradeManager`/`EncyclopediaPanelUI` O(1) 조회·O(1) 선택 하이라이트·슬롯 Dirty-Check 적용.
 
-### Phase 3 — Step 3: 타격감(Shake·Hitstop·Hit Flash), 풀링 파티클 VFX 및 사운드 시스템 *(방금 완료)*
+### Phase 3 — Step 3: 타격감(Shake·Hitstop·Hit Flash), 풀링 파티클 VFX 및 사운드 시스템 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Gameplay/PooledVFX.cs` | `StarForger.Gameplay` | `ParticleSystemStopAction.Callback` 기반 자동 풀 반환(`_isReleased` 이중 반환 방지), 천체 색상·스케일 즉시 반영 파티클 컴포넌트 |
-| `Assets/_Project/Scripts/Core/VFXManager.cs` | `StarForger.Core` | `ObjectPool<PooledVFX>` 기반 별 흡수·행성 파편·별 진화 초신성 3종 VFX 풀링 및 `TargetStar`/`OrbitingPlanet`/`GameManager` 이벤트 연동 |
-| `Assets/_Project/Scripts/Core/FeedbackManager.cs` | `StarForger.Core` | 카메라 `orthographicSize` 비간섭 로컬 오프셋 쉐이크(4단계 강도) 및 `WaitForSecondsRealtime` 캐싱 히트스톱(`Time.timeScale = 1f` 복구 안전장치 포함) 전담 제어 |
-| `Assets/_Project/Scripts/Audio/AudioManager.cs` | `StarForger.Audio` | BGM 단일 채널 + 다중 SFX 순환 채널 풀, 랜덤 피치 및 별 진행률 비례 피치 상승, 무클립 안전 처리, `ToggleMute` + `PlayerPrefs` 저장 지원 |
-| `Assets/_Project/Scripts/Celestial/TargetStar.cs` *(확장)* | `StarForger.Celestial` | 충돌 지점·별 고유 색상 이벤트 `OnStarImpact(Vector2, Color)` 및 `0.08초` 무할당 흰색 Hit Flash 추가 |
-| `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | 운석 차단 지점·행성 색상 이벤트 `OnPlanetImpact(Vector2, Color)` 추가 |
-| `Assets/_Project/Scripts/Gameplay/AsteroidProjectile.cs` *(확장)* | `StarForger.Gameplay` | 별 표면 충돌 좌표(`ClosestPoint`) 전달 및 `TrailRenderer` 풀 재사용 시 `emitting`/`Clear()` 완벽 초기화 |
+| `Assets/_Project/Scripts/Core/VFXManager.cs` | `StarForger.Core` | `ObjectPool<PooledVFX>` 기반 별 흡수(배수 스케일 증폭)·스윙바이 스파크·행성 파편·별 진화 초신성 VFX 풀링 및 이벤트 연동 |
+| `Assets/_Project/Scripts/Core/FeedbackManager.cs` | `StarForger.Core` | 카메라 `orthographicSize` 비간섭 로컬 오프셋 쉐이크(발사·스윙바이·행성·별 흡수·콤보 가중·클리어) 및 `WaitForSecondsRealtime` 캐싱 히트스톱 전담 제어 |
+| `Assets/_Project/Scripts/Audio/AudioManager.cs` | `StarForger.Audio` | BGM 단일 채널 + 다중 SFX 순환 채널 풀, 랜덤 피치·진행률/콤보 피치 상승, 스윙바이 클립 지원, 무클립 안전 처리, `ToggleMute` + `PlayerPrefs` 저장 지원 |
+| `Assets/_Project/Scripts/Celestial/TargetStar.cs` *(확장)* | `StarForger.Celestial` | 배수 흡수 `AbsorbAsteroid(baseMass, hitPos, multiplier=1)`, `OnStarImpact(Vector2, Color, int)` / `OnStarScoreAbsorbed(Vector2, float, int)` 및 `0.08초` 무할당 흰색 Hit Flash |
+| `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | 스윙바이 감지 반경(`_swingByRadius`, 자동 `2.6x`), `OnPlanetImpact(Vector2, Color)`, `OnSwingByPulse(Vector2, int)`, `OnVisualConfigChanged` 제공 |
+| `Assets/_Project/Scripts/Gameplay/AsteroidProjectile.cs` *(확장)* | `StarForger.Gameplay` | Zero-GC `List<int> _grazedPlanetIds` 스윙바이 감지·속도 부스트(`1.08x`)·황금/청백색 고에너지 트레일 전환·`OnSwingByTriggered` 발행 및 배수 점수 전달 |
+
+### Phase 3 — Step 4: 스윙바이(Swing-by) UX 고도화, 중력장 시각화, 궤적 페이드아웃 및 플로팅 텍스트 *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Celestial/GravityWellVisualizer.cs` | `StarForger.Celestial` | `OrbitingPlanet` 부착용 48세그먼트 로컬 `LineRenderer` 원형 중력장 링(`Awake` 1회 생성, 반투명 `alpha=0.25`), 스윙바이 발동 시 밝기·두께 펄스 피드백 |
+| `Assets/_Project/Scripts/UI/FloatingTextManager.cs` | `StarForger.UI` | `ObjectPool<TMP_Text>` 기반 월드 스페이스 플로팅 텍스트 (`SWING-BY x2!`, `+10`, `x2! +20`) 무할당 팝인·상승·페이드아웃 연출 |
+| `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` *(확장)* | `StarForger.Gameplay` | 다중 예측선에 시작 `0.9` → `55%` → `75%` 이후 완전 투명 페이드아웃 `Gradient` 자동 적용 |
+| `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` *(리밸런싱)* | `StarForger.Editor` | Stage 1~5 공전 행성을 저궤도(`1.45f ~ 2.10f`)로 좁히고 행성 중력(`7.5f ~ 12.5f`)을 상향해 커브 샷 및 스윙바이 적극 유도 |
 
 ---
 
@@ -111,10 +119,13 @@
 | **`EventSystem`** | `EventSystem`, `InputSystemUIInputModule` | New Input System 기반 UI 입력 처리 |
 | **`VFXManager`** *(Phase 3-3 추가)* | `VFXManager` | `_starAbsorbVfxPrefab`, `_planetHitVfxPrefab`, `_starEvolutionVfxPrefab` 연결 (시스템 참조 자동 탐색 지원) |
 | **`FeedbackManager`** *(Phase 3-3 추가)* | `FeedbackManager` | 발사/행성 충돌/별 흡수/진화 클리어 카메라 쉐이크 및 히트스톱 수치 제어 (참조 자동 탐색 지원) |
-| **`AudioManager`** *(Phase 3-3 추가)* | `AudioManager` | `_bgmClip` 및 6종 SFX `AudioClip` 슬롯, `_muteToggleButton`(선택), 6채널 SFX 풀 자동 생성 |
+| **`AudioManager`** *(Phase 3-3 추가)* | `AudioManager` | `_bgmClip` 및 7종 SFX `AudioClip` 슬롯(`_swingByClip` 포함), `_muteToggleButton`(선택), 6채널 SFX 풀 자동 생성 |
+| **`FloatingTextManager`** *(Phase 3-4 추가)* | `FloatingTextManager` | `_floatingTextPrefab`(선택, 미할당 시 기본 월드 `TextMeshPro` 자동 생성), 스윙바이·점수 플로팅 텍스트 풀링 |
 
-### 프로젝트 프리팹 추가 항목 (Phase 3-2 ~ 3-3)
+### 프로젝트 프리팹 추가 항목 (Phase 3-2 ~ 3-4)
+* `Assets/_Project/Prefabs/Core/OrbitingPlanet.prefab`: `LineRenderer` + `GravityWellVisualizer` 부착으로 스윙바이 중력장 링 시각화
 * `Assets/_Project/Prefabs/UI/EncyclopediaSlotUI.prefab` (`Button`, `Image`, `EncyclopediaSlotUI`: `_button`, `_starIcon`, `_numberText`, `_nameText`, `_bestRecordText`, `_bestRecordBadge`(선택))
+* `Assets/_Project/Prefabs/UI/FloatingScoreText.prefab` *(선택)*: 월드 스페이스 `TextMeshPro` 프리팹 (`FloatingTextManager._floatingTextPrefab` 연결)
 * `Assets/_Project/Art/VFX/` (선택 생성): `VFX_StarAbsorb.prefab`, `VFX_PlanetHit.prefab`, `VFX_StarEvolution.prefab` (`ParticleSystem` + `PooledVFX`)
 
 ---

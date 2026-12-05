@@ -167,6 +167,15 @@ namespace StarForger.Core
         [Tooltip("별 흡수 파티클 재생 크기 배율")]
         [SerializeField, Min(0.1f)] private float _starAbsorbScale = 1f;
 
+        [Tooltip("스윙바이 콤보 배수(+1당) 별 흡수 파티클 크기 추가 증가 비율")]
+        [SerializeField, Min(0f)] private float _comboVfxScaleStep = 0.25f;
+
+        [Tooltip("스윙바이 발동 시 행성 근접 지점에 터질 보조 스파크 크기 배율")]
+        [SerializeField, Min(0.1f)] private float _swingBySparkScale = 0.65f;
+
+        [Tooltip("스윙바이 발동 시 보조 스파크에 적용할 황금빛 색상")]
+        [SerializeField] private Color _swingBySparkColor = new Color(1f, 0.88f, 0.35f, 1f);
+
         [Tooltip("행성 충돌 파티클 재생 크기 배율")]
         [SerializeField, Min(0.1f)] private float _planetHitScale = 1f;
 
@@ -230,11 +239,14 @@ namespace StarForger.Core
                 _gameManager.OnGameStateChanged += HandleGameStateChanged;
             }
 
+            AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
+            AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+
             if (_targetStar != null)
             {
                 _targetStar.OnStarImpact -= HandleStarImpact;
@@ -263,11 +275,13 @@ namespace StarForger.Core
         }
 
         /// <summary>
-        /// 지정된 위치와 색상으로 별 흡수 파티클을 재생합니다.
+        /// 지정된 위치, 색상 및 스윙바이 배수로 별 흡수 파티클을 재생합니다.
         /// </summary>
-        public void PlayStarAbsorbVFX(Vector2 position, Color starColor)
+        public void PlayStarAbsorbVFX(Vector2 position, Color starColor, int multiplier = 1)
         {
-            _starAbsorbPool?.Spawn(position, starColor, _starAbsorbScale);
+            int bonusStacks = Mathf.Clamp(multiplier - 1, 0, 4);
+            float scaled = _starAbsorbScale * (1f + (bonusStacks * _comboVfxScaleStep));
+            _starAbsorbPool?.Spawn(position, starColor, scaled);
         }
 
         /// <summary>
@@ -324,9 +338,15 @@ namespace StarForger.Core
             SyncPlanetSubscriptions();
         }
 
-        private void HandleStarImpact(Vector2 hitPosition, Color starColor)
+        private void HandleStarImpact(Vector2 hitPosition, Color starColor, int multiplier)
         {
-            PlayStarAbsorbVFX(hitPosition, starColor);
+            PlayStarAbsorbVFX(hitPosition, starColor, multiplier);
+        }
+
+        private void HandleSwingByTriggered(Vector2 grazePosition, int multiplier)
+        {
+            float sparkScale = _swingBySparkScale * (1f + Mathf.Clamp(multiplier - 2, 0, 3) * 0.12f);
+            _starAbsorbPool?.Spawn(grazePosition, _swingBySparkColor, sparkScale);
         }
 
         private void HandlePlanetImpact(Vector2 hitPosition, Color planetColor)
@@ -396,6 +416,8 @@ namespace StarForger.Core
         private void OnValidate()
         {
             _starAbsorbScale = Mathf.Max(0.1f, _starAbsorbScale);
+            _comboVfxScaleStep = Mathf.Max(0f, _comboVfxScaleStep);
+            _swingBySparkScale = Mathf.Max(0.1f, _swingBySparkScale);
             _planetHitScale = Mathf.Max(0.1f, _planetHitScale);
             _starEvolutionScale = Mathf.Max(0.1f, _starEvolutionScale);
             _defaultPoolCapacity = Mathf.Max(1, _defaultPoolCapacity);

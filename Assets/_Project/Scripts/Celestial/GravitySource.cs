@@ -35,6 +35,9 @@ namespace StarForger.Celestial
         /// <summary>무한 가속 방지용 최소 거리</summary>
         public float MinDistance => _minDistance;
 
+        /// <summary>동일 오브젝트에 부착된 OrbitingPlanet 참조 (별인 경우 null)</summary>
+        public OrbitingPlanet OrbitingPlanet => _orbitingPlanet;
+
         /// <summary>현재 천체의 2D 월드 좌표</summary>
         public Vector2 Position
         {

@@ -28,17 +28,17 @@ MonoBehaviour:
   starGravityStrength: 25
   starInfluenceRadius: 6.2
   planets:
-  - orbitRadius: 1.7
-    angularSpeed: 45
-    initialAngle: 0
-    gravityStrength: 4.5
-    influenceRadius: 2.2
+  - orbitRadius: 1.48
+    angularSpeed: 48
+    initialAngle: 240
+    gravityStrength: 8
+    influenceRadius: 2.4
     planetScale: 0.5
     planetColor: {r: 0.42, g: 0.72, b: 0.98, a: 1}
-  - orbitRadius: 2.5
-    angularSpeed: 30
-    initialAngle: 180
-    gravityStrength: 5
-    influenceRadius: 2.4
-    planetScale: 0.6
+  - orbitRadius: 2.05
+    angularSpeed: -34
+    initialAngle: 60
+    gravityStrength: 9
+    influenceRadius: 2.6
+    planetScale: 0.58
     planetColor: {r: 0.65, g: 0.62, b: 0.95, a: 1}

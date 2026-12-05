@@ -169,6 +169,10 @@ MonoBehaviour:
   _linePrefab: {fileID: 0}
   _stepCount: 30
   _lineZPosition: 0
+  _applyFadeGradient: 1
+  _startAlpha: 0.9
+  _fadeStartRatio: 0.55
+  _fadeEndRatio: 0.75
 --- !u!120 &14537735
 LineRenderer:
   serializedVersion: 3
@@ -1663,11 +1667,15 @@ MonoBehaviour:
   _planetHitShakeDuration: 0.14
   _starAbsorbShakeIntensity: 0.14
   _starAbsorbShakeDuration: 0.18
+  _swingByShakeIntensity: 0.055
+  _swingByShakeDuration: 0.09
+  _comboShakeBonusPerStack: 0.22
   _stageClearShakeIntensity: 0.28
   _stageClearShakeDuration: 0.38
   _enableHitstop: 1
   _absorbHitstopTimeScale: 0.05
   _absorbHitstopDuration: 0.025
+  _comboHitstopBonusPerStack: 0.01
   _stageClearHitstopTimeScale: 0.05
   _stageClearHitstopDuration: 0.06
 --- !u!1 &376532976
@@ -4568,6 +4576,71 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1297671358}
   m_CullTransparentMesh: 1
+--- !u!1 &1307362858
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1307362859}
+  - component: {fileID: 1307362860}
+  m_Layer: 0
+  m_Name: FloatingTextManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1307362859
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1307362858}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -5.0222, y: 2.27912, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1307362860
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1307362858}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63c6a8c058d74fe47960f2f0858004ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StarForger.UI.FloatingTextManager
+  _gameManager: {fileID: 0}
+  _targetStar: {fileID: 0}
+  _floatingTextPrefab: {fileID: 0}
+  _textContainer: {fileID: 0}
+  _defaultPoolCapacity: 12
+  _maxPoolSize: 32
+  _collectionCheck: 1
+  _textZPosition: -1
+  _spawnYOffset: 0.35
+  _floatDuration: 0.85
+  _riseDistance: 0.75
+  _fadeStartNormalized: 0.55
+  _popScaleMultiplier: 1.25
+  _normalScoreColor: {r: 1, g: 1, b: 1, a: 1}
+  _swingByGoldColor: {r: 1, g: 0.86, b: 0.25, a: 1}
+  _swingByOverdriveColor: {r: 0.55, g: 0.96, b: 1, a: 1}
+  _normalScaleMultiplier: 1
+  _swingByLabelScaleMultiplier: 1.15
+  _comboScoreScaleMultiplier: 1.32
+  _fallbackFontSize: 3.8
+  _fallbackSortingOrder: 25
 --- !u!1 &1323811776
 GameObject:
   m_ObjectHideFlags: 0
@@ -5036,6 +5109,7 @@ MonoBehaviour:
   _launchClip: {fileID: 0}
   _starAbsorbClip: {fileID: 0}
   _planetHitClip: {fileID: 0}
+  _swingByClip: {fileID: 0}
   _stageClearClip: {fileID: 0}
   _stageFailClip: {fileID: 0}
   _buttonClickClip: {fileID: 0}
@@ -5043,6 +5117,7 @@ MonoBehaviour:
   _maxRandomPitch: 1.06
   _scaleAbsorbPitchByProgress: 1
   _maxAbsorbPitchBoost: 0.25
+  _comboPitchBoostPerStack: 0.12
   _autoBindSceneButtons: 1
 --- !u!1 &1339018896
 GameObject:
@@ -5395,6 +5470,9 @@ MonoBehaviour:
   _planetHitVfxPrefab: {fileID: 3017689524662552758, guid: c8b5fd75dbe962d4abd0a900bde17779, type: 3}
   _starEvolutionVfxPrefab: {fileID: 1030592171471765854, guid: fa06d4606a4b3204aa01d58826e7247d, type: 3}
   _starAbsorbScale: 1
+  _comboVfxScaleStep: 0.25
+  _swingBySparkScale: 0.65
+  _swingBySparkColor: {r: 1, g: 0.88, b: 0.35, a: 1}
   _planetHitScale: 1
   _starEvolutionScale: 1.6
   _defaultPoolCapacity: 8
@@ -8261,5 +8339,6 @@ SceneRoots:
   - {fileID: 1792762353}
   - {fileID: 1747846739}
   - {fileID: 1044571037}
-  - {fileID: 376532979}
   - {fileID: 991785905}
+  - {fileID: 1307362859}
+  - {fileID: 376532979}

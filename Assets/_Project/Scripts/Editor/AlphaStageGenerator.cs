@@ -135,11 +135,11 @@ namespace StarForger.Editor
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.0f,
-                    angularSpeed = 35f,
-                    initialAngle = 180f,
-                    gravityStrength = 4.0f,
-                    influenceRadius = 2.2f,
+                    orbitRadius = 1.55f,
+                    angularSpeed = 38f,
+                    initialAngle = 255f,
+                    gravityStrength = 7.5f,
+                    influenceRadius = 2.4f,
                     planetScale = 0.5f,
                     planetColor = new Color(0.52f, 0.78f, 0.96f, 1f)
                 }
@@ -170,22 +170,22 @@ namespace StarForger.Editor
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.7f,
-                    angularSpeed = 45f,
-                    initialAngle = 0f,
-                    gravityStrength = 4.5f,
-                    influenceRadius = 2.2f,
+                    orbitRadius = 1.48f,
+                    angularSpeed = 48f,
+                    initialAngle = 240f,
+                    gravityStrength = 8.0f,
+                    influenceRadius = 2.4f,
                     planetScale = 0.5f,
                     planetColor = new Color(0.42f, 0.72f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.5f,
-                    angularSpeed = 30f,
-                    initialAngle = 180f,
-                    gravityStrength = 5.0f,
-                    influenceRadius = 2.4f,
-                    planetScale = 0.6f,
+                    orbitRadius = 2.05f,
+                    angularSpeed = -34f,
+                    initialAngle = 60f,
+                    gravityStrength = 9.0f,
+                    influenceRadius = 2.6f,
+                    planetScale = 0.58f,
                     planetColor = new Color(0.65f, 0.62f, 0.95f, 1f)
                 }
             };
@@ -215,21 +215,21 @@ namespace StarForger.Editor
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.6f,
-                    angularSpeed = 60f,
+                    orbitRadius = 1.45f,
+                    angularSpeed = 62f,
                     initialAngle = 45f,
-                    gravityStrength = 6.0f,
-                    influenceRadius = 2.3f,
+                    gravityStrength = 9.5f,
+                    influenceRadius = 2.5f,
                     planetScale = 0.5f,
                     planetColor = new Color(0.45f, 0.88f, 0.92f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.4f,
-                    angularSpeed = -50f,
+                    orbitRadius = 2.0f,
+                    angularSpeed = -52f,
                     initialAngle = 225f,
-                    gravityStrength = 6.0f,
-                    influenceRadius = 2.5f,
+                    gravityStrength = 10.5f,
+                    influenceRadius = 2.7f,
                     planetScale = 0.55f,
                     planetColor = new Color(0.92f, 0.64f, 0.42f, 1f)
                 }
@@ -260,32 +260,32 @@ namespace StarForger.Editor
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.65f,
+                    orbitRadius = 1.55f,
                     angularSpeed = 55f,
                     initialAngle = 0f,
-                    gravityStrength = 5.0f,
-                    influenceRadius = 2.0f,
+                    gravityStrength = 8.5f,
+                    influenceRadius = 2.3f,
                     planetScale = 0.45f,
                     planetColor = new Color(0.52f, 0.82f, 0.96f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.25f,
-                    angularSpeed = -45f,
+                    orbitRadius = 1.85f,
+                    angularSpeed = -46f,
                     initialAngle = 120f,
-                    gravityStrength = 6.0f,
-                    influenceRadius = 2.3f,
-                    planetScale = 0.55f,
+                    gravityStrength = 9.5f,
+                    influenceRadius = 2.5f,
+                    planetScale = 0.52f,
                     planetColor = new Color(0.75f, 0.65f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.85f,
-                    angularSpeed = 35f,
+                    orbitRadius = 2.10f,
+                    angularSpeed = 38f,
                     initialAngle = 240f,
-                    gravityStrength = 7.0f,
-                    influenceRadius = 2.5f,
-                    planetScale = 0.6f,
+                    gravityStrength = 10.5f,
+                    influenceRadius = 2.6f,
+                    planetScale = 0.56f,
                     planetColor = new Color(0.96f, 0.58f, 0.42f, 1f)
                 }
             };
@@ -315,22 +315,22 @@ namespace StarForger.Editor
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.5f,
+                    orbitRadius = 1.45f,
                     angularSpeed = 75f,
                     initialAngle = 90f,
-                    gravityStrength = 7.5f,
-                    influenceRadius = 2.2f,
-                    planetScale = 0.45f,
+                    gravityStrength = 11.5f,
+                    influenceRadius = 2.5f,
+                    planetScale = 0.48f,
                     planetColor = new Color(0.45f, 0.92f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.35f,
-                    angularSpeed = -60f,
+                    orbitRadius = 1.98f,
+                    angularSpeed = -62f,
                     initialAngle = 270f,
-                    gravityStrength = 8.0f,
-                    influenceRadius = 2.4f,
-                    planetScale = 0.5f,
+                    gravityStrength = 12.5f,
+                    influenceRadius = 2.7f,
+                    planetScale = 0.52f,
                     planetColor = new Color(0.86f, 0.68f, 1f, 1f)
                 }
             };

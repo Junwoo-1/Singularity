@@ -52,6 +52,15 @@ namespace StarForger.Core
         [Tooltip("중심 별 흡수 진동 지속 시간(초)")]
         [SerializeField, Min(0f)] private float _starAbsorbShakeDuration = 0.18f;
 
+        [Tooltip("스윙바이 발동 순간의 짧은 가속 반동 진동 세기 (월드 단위)")]
+        [SerializeField, Min(0f)] private float _swingByShakeIntensity = 0.055f;
+
+        [Tooltip("스윙바이 발동 반동 진동 지속 시간(초)")]
+        [SerializeField, Min(0f)] private float _swingByShakeDuration = 0.09f;
+
+        [Tooltip("스윙바이 콤보 배수(+1당) 별 흡수 카메라 쉐이크 세기 추가 증폭 비율")]
+        [SerializeField, Min(0f)] private float _comboShakeBonusPerStack = 0.22f;
+
         [Tooltip("스테이지 클리어(별 진화 성공) 시 강한 진동 세기 (월드 단위)")]
         [SerializeField, Min(0f)] private float _stageClearShakeIntensity = 0.28f;
 
@@ -67,6 +76,9 @@ namespace StarForger.Core
 
         [Tooltip("별 흡수 히트스톱 유지 시간(실제 시간 초)")]
         [SerializeField, Min(0f)] private float _absorbHitstopDuration = 0.025f;
+
+        [Tooltip("스윙바이 콤보 배수(+1당) 별 흡수 히트스톱 추가 연장 시간(실제 시간 초)")]
+        [SerializeField, Min(0f)] private float _comboHitstopBonusPerStack = 0.01f;
 
         [Tooltip("별 진화 성공(StageClear) 순간 적용할 Time.timeScale 값")]
         [SerializeField, Range(0.01f, 1f)] private float _stageClearHitstopTimeScale = 0.05f;
@@ -118,11 +130,14 @@ namespace StarForger.Core
                 _gameManager.OnGameStateChanged += HandleGameStateChanged;
             }
 
+            AsteroidProjectile.OnSwingByTriggered += HandleSwingByTriggered;
             SyncPlanetSubscriptions();
         }
 
         private void OnDisable()
         {
+            AsteroidProjectile.OnSwingByTriggered -= HandleSwingByTriggered;
+
             if (_slingshotController != null)
             {
                 _slingshotController.OnLaunched -= HandleLaunched;
@@ -364,10 +379,20 @@ namespace StarForger.Core
             ShakeCamera(_planetHitShakeIntensity, _planetHitShakeDuration);
         }
 
-        private void HandleStarImpact(Vector2 _, Color __)
+        private void HandleStarImpact(Vector2 _, Color __, int multiplier)
         {
-            ShakeCamera(_starAbsorbShakeIntensity, _starAbsorbShakeDuration);
-            TriggerHitstop(_absorbHitstopTimeScale, _absorbHitstopDuration);
+            int bonusStacks = Mathf.Clamp(multiplier - 1, 0, 4);
+            float shakeScale = 1f + (bonusStacks * _comboShakeBonusPerStack);
+            float hitstopDuration = _absorbHitstopDuration + (bonusStacks * _comboHitstopBonusPerStack);
+
+            ShakeCamera(_starAbsorbShakeIntensity * shakeScale, _starAbsorbShakeDuration * (1f + bonusStacks * 0.08f));
+            TriggerHitstop(_absorbHitstopTimeScale, hitstopDuration);
+        }
+
+        private void HandleSwingByTriggered(Vector2 _, int multiplier)
+        {
+            float intensityScale = 1f + Mathf.Clamp(multiplier - 2, 0, 3) * 0.15f;
+            ShakeCamera(_swingByShakeIntensity * intensityScale, _swingByShakeDuration);
         }
 
         private void HandleGameStateChanged(GameState state)
@@ -444,9 +469,13 @@ namespace StarForger.Core
             _planetHitShakeDuration = Mathf.Max(0f, _planetHitShakeDuration);
             _starAbsorbShakeIntensity = Mathf.Max(0f, _starAbsorbShakeIntensity);
             _starAbsorbShakeDuration = Mathf.Max(0f, _starAbsorbShakeDuration);
+            _swingByShakeIntensity = Mathf.Max(0f, _swingByShakeIntensity);
+            _swingByShakeDuration = Mathf.Max(0f, _swingByShakeDuration);
+            _comboShakeBonusPerStack = Mathf.Max(0f, _comboShakeBonusPerStack);
             _stageClearShakeIntensity = Mathf.Max(0f, _stageClearShakeIntensity);
             _stageClearShakeDuration = Mathf.Max(0f, _stageClearShakeDuration);
             _absorbHitstopDuration = Mathf.Max(0f, _absorbHitstopDuration);
+            _comboHitstopBonusPerStack = Mathf.Max(0f, _comboHitstopBonusPerStack);
             _stageClearHitstopDuration = Mathf.Max(0f, _stageClearHitstopDuration);
         }
 #endif

@@ -18,6 +18,7 @@ namespace StarForger.Celestial
         private const int OrbitGizmoSegments = 48;
 
         private static readonly Color OrbitGizmoColor = new Color(0.55f, 0.85f, 1f, 0.55f);
+        private static readonly Color SwingByGizmoColor = new Color(1f, 0.85f, 0.32f, 0.7f);
 
         [Header("공전 궤도 설정")]
         [Tooltip("공전 기준점 Transform (미지정 시 월드 원점 (0, 0) 기준으로 공전)")]
@@ -39,6 +40,16 @@ namespace StarForger.Celestial
         [Tooltip("팽창된 스케일이 원래 크기로 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
 
+        [Header("스윙바이(Swing-by) 감지 설정")]
+        [Tooltip("스윙바이 감지 반경 직접 지정 값 (0 이하이면 행성 물리 반경 배율 및 중력 영향 반경 기준으로 자동 계산)")]
+        [SerializeField, Min(0f)] private float _swingByRadius = 0f;
+
+        [Tooltip("_swingByRadius가 0일 때 행성 물리 충돌 반경에 곱할 자동 스윙바이 반경 배수")]
+        [SerializeField, Min(1.2f)] private float _swingByRadiusMultiplier = 2.6f;
+
+        [Tooltip("_swingByRadius가 0일 때 중력 영향 반경 대비 스윙바이 반경 상한 비율")]
+        [SerializeField, Range(0.2f, 1f)] private float _swingByInfluenceRatio = 0.7f;
+
         private Transform _cachedTransform;
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
@@ -46,6 +57,9 @@ namespace StarForger.Celestial
         private Color _defaultColor = Color.white;
         private Color _planetColor = Color.white;
         private Vector3 _baseLocalScale;
+        private int _planetId;
+        private float _cachedCollisionWorldRadius = 0.25f;
+        private float _cachedSwingByWorldRadius = 0.65f;
         private float _currentAngle;
         private float _currentScaleMultiplier = 1f;
         private bool _isConfigured;
@@ -53,14 +67,47 @@ namespace StarForger.Celestial
         /// <summary>연결된 중력원 컴포넌트</summary>
         public GravitySource GravitySource => _gravitySource;
 
+        /// <summary>중복 스윙바이 판별에 사용하는 캐싱된 고유 행성 ID</summary>
+        public int PlanetId => _planetId;
+
         /// <summary>현재 공전 각도 (도 단위, 0~360)</summary>
         public float CurrentAngle => _currentAngle;
+
+        /// <summary>현재 행성의 기본 스케일 크기</summary>
+        public float BaseScale => Mathf.Max(0.1f, Mathf.Max(_baseLocalScale.x, _baseLocalScale.y));
+
+        /// <summary>현재 행성의 물리 충돌 월드 반경</summary>
+        public float CollisionWorldRadius => _cachedCollisionWorldRadius;
+
+        /// <summary>현재 행성의 스윙바이 감지 월드 반경</summary>
+        public float SwingByRadius => _cachedSwingByWorldRadius;
 
         /// <summary>현재 행성에 적용된 색상</summary>
         public Color PlanetColor => _planetColor;
 
+        /// <summary>현재 행성의 2D 월드 좌표</summary>
+        public Vector2 Position
+        {
+            get
+            {
+                if (_cachedTransform == null)
+                {
+                    _cachedTransform = transform;
+                }
+
+                Vector3 pos = _cachedTransform.position;
+                return new Vector2(pos.x, pos.y);
+            }
+        }
+
         /// <summary>운석을 차단해 충돌했을 때 (충돌 월드 좌표, 행성 색상)을 전달합니다.</summary>
         public event Action<Vector2, Color> OnPlanetImpact;
+
+        /// <summary>운석이 이 행성의 스윙바이 반경을 스쳐 지나갔을 때 (발동 월드 좌표, 현재 배수)를 전달합니다.</summary>
+        public event Action<Vector2, int> OnSwingByPulse;
+
+        /// <summary>행성의 색상·크기·스윙바이 반경 등 시각 설정이 갱신되었을 때 호출됩니다.</summary>
+        public event Action<OrbitingPlanet> OnVisualConfigChanged;
 
         private void Awake()
         {
@@ -69,7 +116,9 @@ namespace StarForger.Celestial
             if (!_isConfigured)
             {
                 _baseLocalScale = _cachedTransform.localScale;
+                RecalculateRadii();
                 ResetOrbit();
+                OnVisualConfigChanged?.Invoke(this);
             }
         }
 
@@ -154,7 +203,17 @@ namespace StarForger.Celestial
                 _gravitySource.Configure(config.gravityStrength, config.influenceRadius, minDistance);
             }
 
+            RecalculateRadii();
             ResetOrbit();
+            OnVisualConfigChanged?.Invoke(this);
+        }
+
+        /// <summary>
+        /// 운석이 이 행성의 스윙바이 반경에 진입했을 때 중력장 시각화 펄스 이벤트를 발행합니다.
+        /// </summary>
+        internal void NotifySwingByTriggered(Vector2 grazePosition, int multiplier)
+        {
+            OnSwingByPulse?.Invoke(grazePosition, multiplier);
         }
 
         /// <summary>
@@ -182,6 +241,11 @@ namespace StarForger.Celestial
 
         private void EnsureComponentsCached()
         {
+            if (_planetId == 0)
+            {
+                _planetId = GetInstanceID();
+            }
+
             if (_cachedTransform == null)
             {
                 _cachedTransform = transform;
@@ -212,6 +276,28 @@ namespace StarForger.Celestial
                 _defaultColor = _spriteRenderer.color;
                 _planetColor = _defaultColor;
             }
+        }
+
+        private void RecalculateRadii()
+        {
+            float baseScale = Mathf.Max(0.1f, Mathf.Max(_baseLocalScale.x, _baseLocalScale.y));
+            float colliderLocalRadius = _circleCollider != null ? _circleCollider.radius : 0.5f;
+            _cachedCollisionWorldRadius = Mathf.Max(0.05f, colliderLocalRadius * baseScale);
+
+            if (_swingByRadius > 0f)
+            {
+                _cachedSwingByWorldRadius = Mathf.Max(_cachedCollisionWorldRadius + 0.1f, _swingByRadius);
+                return;
+            }
+
+            float byPhysicalRadius = _cachedCollisionWorldRadius * _swingByRadiusMultiplier;
+            float maxByInfluence = _gravitySource != null
+                ? _gravitySource.InfluenceRadius * _swingByInfluenceRatio
+                : byPhysicalRadius;
+
+            _cachedSwingByWorldRadius = Mathf.Max(
+                _cachedCollisionWorldRadius + 0.15f,
+                Mathf.Min(byPhysicalRadius, maxByInfluence));
         }
 
         private void ApplyOrbitPosition()
@@ -262,7 +348,14 @@ namespace StarForger.Celestial
             Vector2 previewPos = Application.isPlaying
                 ? (Vector2)transform.position
                 : CalculatePositionAtAngle(_initialAngle);
-            Gizmos.DrawLine(center, new Vector3(previewPos.x, previewPos.y, center.z));
+            Vector3 previewWorld = new Vector3(previewPos.x, previewPos.y, center.z);
+            Gizmos.DrawLine(center, previewWorld);
+
+            Gizmos.color = SwingByGizmoColor;
+            float gizmoSwingByRadius = Application.isPlaying
+                ? _cachedSwingByWorldRadius
+                : (_swingByRadius > 0f ? _swingByRadius : 0.5f * Mathf.Max(transform.localScale.x, transform.localScale.y) * _swingByRadiusMultiplier);
+            Gizmos.DrawWireSphere(previewWorld, gizmoSwingByRadius);
         }
 
 #if UNITY_EDITOR
@@ -271,6 +364,15 @@ namespace StarForger.Celestial
             _orbitRadius = Mathf.Max(0.1f, _orbitRadius);
             _punchScaleAmount = Mathf.Max(0f, _punchScaleAmount);
             _scaleLerpSpeed = Mathf.Max(0.1f, _scaleLerpSpeed);
+            _swingByRadius = Mathf.Max(0f, _swingByRadius);
+            _swingByRadiusMultiplier = Mathf.Max(1.2f, _swingByRadiusMultiplier);
+            _swingByInfluenceRatio = Mathf.Clamp(_swingByInfluenceRatio, 0.2f, 1f);
+
+            if (Application.isPlaying)
+            {
+                RecalculateRadii();
+                OnVisualConfigChanged?.Invoke(this);
+            }
         }
 #endif
     }
