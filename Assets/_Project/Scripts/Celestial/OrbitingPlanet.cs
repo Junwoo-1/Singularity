@@ -53,6 +53,13 @@ namespace StarForger.Celestial
         [Tooltip("시각적 행성 스프라이트 반지름 대비 실제 파괴 충돌체(CircleCollider2D) 반경 비율 (0.85 = 85% 관대한 피격 판정)")]
         [SerializeField, Range(0.5f, 1f)] private float _hitboxRadiusRatio = 0.85f;
 
+        [Header("공전 궤도 잔상 트레일 설정")]
+        [Tooltip("체크 시 행성이 공전한 궤도 뒤에 은은한 OrbitalTrailEffect 꼬리를 표시합니다.")]
+        [SerializeField] private bool _enableOrbitalTrail = true;
+
+        [Tooltip("연결된 범용 OrbitalTrailEffect (비워 두면 자식에서 탐색하거나 런타임 1회 자동 생성)")]
+        [SerializeField] private OrbitalTrailEffect _orbitalTrail = null;
+
         private Transform _cachedTransform;
         private GravitySource _gravitySource;
         private CircleCollider2D _circleCollider;
@@ -121,7 +128,16 @@ namespace StarForger.Celestial
                 _baseLocalScale = _cachedTransform.localScale;
                 RecalculateRadii();
                 ResetOrbit();
+                SyncOrbitalTrail();
                 OnVisualConfigChanged?.Invoke(this);
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (_orbitalTrail != null)
+            {
+                _orbitalTrail.ClearTrail();
             }
         }
 
@@ -208,6 +224,7 @@ namespace StarForger.Celestial
 
             RecalculateRadii();
             ResetOrbit();
+            SyncOrbitalTrail();
             OnVisualConfigChanged?.Invoke(this);
         }
 
@@ -235,11 +252,41 @@ namespace StarForger.Celestial
         {
             EnsureComponentsCached();
 
+            if (_orbitalTrail != null)
+            {
+                _orbitalTrail.SetEmitting(false);
+            }
+
             _currentAngle = Mathf.Repeat(_initialAngle, 360f);
             _currentScaleMultiplier = 1f;
             _cachedTransform.localScale = _baseLocalScale;
 
             ApplyOrbitPosition();
+
+            if (_orbitalTrail != null)
+            {
+                _orbitalTrail.ClearTrail();
+            }
+        }
+
+        private void SyncOrbitalTrail()
+        {
+            if (!_enableOrbitalTrail)
+            {
+                if (_orbitalTrail != null)
+                {
+                    _orbitalTrail.SetEmitting(false);
+                    _orbitalTrail.ClearTrail();
+                }
+
+                return;
+            }
+
+            if (_orbitalTrail != null)
+            {
+                _orbitalTrail.Configure(_planetColor, BaseScale, _angularSpeed);
+                _orbitalTrail.ClearTrail();
+            }
         }
 
         private void EnsureComponentsCached()
@@ -278,6 +325,20 @@ namespace StarForger.Celestial
             {
                 _defaultColor = _spriteRenderer.color;
                 _planetColor = _defaultColor;
+            }
+
+            if (_enableOrbitalTrail && _orbitalTrail == null)
+            {
+                _orbitalTrail = GetComponentInChildren<OrbitalTrailEffect>(true);
+                if (_orbitalTrail == null)
+                {
+                    GameObject trailObj = new GameObject("OrbitalTrail");
+                    trailObj.transform.SetParent(_cachedTransform, false);
+                    trailObj.transform.localPosition = new Vector3(0f, 0f, 0.06f);
+                    trailObj.transform.localRotation = Quaternion.identity;
+                    trailObj.transform.localScale = Vector3.one;
+                    _orbitalTrail = trailObj.AddComponent<OrbitalTrailEffect>();
+                }
             }
         }
 

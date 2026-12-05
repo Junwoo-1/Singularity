@@ -39,7 +39,7 @@ Assets/
         ├── Audio/           # AudioManager (BGM 루프 + 다중 채널 SFX 풀 + 음소거 저장)
         ├── Core/            # GameManager, StageLoader, UpgradeManager, GravitySimulator, CameraViewportFitter, VFXManager, FeedbackManager
         ├── Gameplay/        # SlingshotController, TrajectoryPredictor, AsteroidProjectile, AsteroidSpawner, PooledVFX
-        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing
+        ├── Celestial/       # TargetStar, OrbitingPlanet, GravitySource, GravityWellVisualizer, StarProgressRing, OrbitalTrailEffect
         ├── Data/            # StarEvolutionTier, StarArchetypeData, StarStageData, StageDatabase, PlayerSaveData, SaveSystem
         ├── Editor/          # AlphaStageGenerator, SaveDataEditorTool, EncyclopediaUIFixer, TMPFontBatchApplier, HyperCasualUIPackager (#if UNITY_EDITOR)
         └── UI/              # HUDController, UpgradePanelUI, EncyclopediaPanelUI, EncyclopediaSlotUI, FloatingTextManager, AmmoIconBarUI, ResultPanelUI, SettingsPanelUI, SafeAreaFitter
@@ -61,7 +61,7 @@ Assets/
 5. **`StageLoader` (`StarForger.Core`):** `LoadStage(int stageIndex)` 시 `TryGetValidStageIndex`로 안전 인덱스를 확정하고, `OrbitingPlanet` 풀 비활성화/재사용(`GravitySource.OnDisable`/`OnEnable` 연동), `TargetStar` + `GravitySource` 설정 적용, `SlingshotController.ConfigureLaunchOrigin(...)` 동적 발사대 구성 및 `GameManager.InitializeStageGameplay` 호출로 씬을 동적으로 재구성한다.
 6. **단일 진실 공급원 중력·접선 에너지 감쇠 및 궤적 동기화 (`GravitySimulator`, `OrbitingPlanet`, `AsteroidProjectile`, `TrajectoryPredictor`):**
    * `OrbitingPlanet`에 `[DefaultExecutionOrder(-50)]`, `AsteroidProjectile`에 `[DefaultExecutionOrder(10)]`을 적용해 매 `FixedUpdate`마다 행성이 먼저 `dt`만큼 공전한 뒤 발사체가 통합 적분을 수행하도록 순서를 고정한다.
-   * **통합 속도 적분 (`GravitySimulator.IntegrateVelocity`):** `AsteroidProjectile.FixedUpdate()`와 `TrajectoryPredictor`(`SimulateTrajectoryClipped`)가 완전히 동일한 정적 적분 메서드를 호출한다. 중력 가속 후 `TargetStar` 기준 방사 성분($v_{\parallel}$)은 보존하고 접선 성분($v_{\perp}$)에만 감쇠율 `0.68/s` × 코로나 항력(근접 시 최대 `1.8배`) × 고속 보존 계수(`9~19 u/s` 구간 `1.0 → 0.36`)를 지수 감쇠(`Mathf.Exp`)로 적용한다.
+   * **통합 속도 적분 (`GravitySimulator.IntegrateVelocity`):** `AsteroidProjectile.FixedUpdate()`와 `TrajectoryPredictor`(`SimulateTrajectoryClipped`)가 완전히 동일한 정적 적분 메서드를 호출한다. 중력 가속 후 `TargetStar` 기준 방사 성분($v_{\parallel}$)은 보존하고 접선 성분($v_{\perp}$)에만 감쇠율 `0.68/s` × 코로나 항력(근접 시 최대 `1.8배`) × 고속 보존 계수(`7.5~14 u/s` 구간 `1.0 → 0.36`)를 지수 감쇠(`Mathf.Exp`)로 적용한다.
    * `AsteroidProjectile`은 `Rigidbody2D.linearDamping = 0f`와 `RigidbodySleepMode2D.NeverSleep`을 강제해 Unity 내부 감쇠와의 오차 및 저속 수면을 차단한다.
    * `TrajectoryPredictor`와 `AsteroidSpawner`는 동일한 `GravitySimulator.RotateVector2` 확산 각도 공식과 `LaunchOrigin.position` 실시간 좌표를 공유한다.
 
@@ -81,7 +81,7 @@ Assets/
 3. **발사 제어 및 멀티 샷 상태 머신 정합성 (`GameManager`, `AsteroidSpawner`, `TargetStar`, `SlingshotController`):**
    * `GameManager`는 `OnEnable` 시 `AsteroidSpawner.SetExternalLaunchControl(true)`로 발사 승인 순서를 단일 제어한다. 1회 발사(멀티 샷 N연발 포함) 시 잔여 탄약(`CurrentAmmo`)은 `1`만 차감되며 `AsteroidSpawner.FireFromSlingshot`으로 N발을 배치(`_isSpawningBatch` 보호) 생성해 모든 발사체가 소멸(`ActiveProjectileCount == 0`)했을 때만 실패를 판정한다.
    * `TargetStar`는 목표 질량 도달 즉시 `_hasReachedTarget = true`로 중복 흡수를 차단하며, `GameManager.HandleTargetMassReached()`는 상태를 `StageClear`로 즉시 전이하고 `TargetStar.SetAbsorptionEnabled(false)` 및 `AsteroidSpawner.ClearActiveProjectiles()`를 선행 호출해 뒤따르는 멀티 샷 운석의 오흡수·지연 실패 판정을 원천 차단한다.
-   * `SlingshotController`는 `wasPressedThisFrame` 시 사전 할당된 `PointerEventData`와 `List<RaycastResult>`로 UI 위 터치를 GC 없이 차단하며, 비선형 발사력 곡선(`_minLaunchSpeed = 2.6`, `_dragPowerExponent = 1.35`), 연타 방지 장전 쿨타임(`_shotCooldown = 0.65s`, `LaunchOrigin` `0→1` 스케일+플래시 연출), 동적 발사대(`FixedCenter` / `ShiftOnShot` / `PendulumOrbit`) 및 포커스 상실 시 자동 조준 취소를 처리한다.
+   * `SlingshotController`는 `wasPressedThisFrame` 시 사전 할당된 `PointerEventData`와 `List<RaycastResult>`로 UI 위 터치를 GC 없이 차단하며, 단일 진실 공급원 `CalculateLaunchVelocity` 기반 비선형 발사력 곡선(`_maxDragDistance = 4.6f`, `_launchForceMultiplier = 2.95f` → 최대 속도 `13.57 u/s`, `_minLaunchSpeed = 2.4f`, `_dragPowerExponent = 1.35f`), 당김 세기 색상 피드백(장력 링 + 발사대 `하늘 → 노랑 → 주황/빨강`), 연타 방지 장전 쿨타임(`_shotCooldown = 0.65s`, `LaunchOrigin` `0→1` 스케일+플래시), 동적 발사대 시선 유도 UX(하단 궤도 레일 `alpha 0.15`, `ShiftOnShot` SmoothStep `0.62s` 슬라이드 + 도착 예고 마커 + 이동 트레일 + 도착 핑, `PendulumOrbit` `0.48 rad/s` 완화·조준 중 일시 정지) 및 포커스 상실 시 자동 조준 취소를 처리한다.
    * `TrajectoryPredictor`: `Awake()`에서 최대 5개(`UpgradeManager.MaxSupportedMultiShot`)의 `LineRenderer`, `Vector3[]` 버퍼 및 일반/스윙바이 황금 예고 `Gradient`를 사전 할당해 Zero-GC로 동작한다. `GravitySimulator.SimulateTrajectoryClipped`로 천체(`TargetStar`·예측 `OrbitingPlanet`) 표면 충돌 시 즉시 절단, 최대 호 길이(`_maxTrajectoryLength = 8.0f`) 절단, 끝단 `30%`(`0.70 → 1.00`) 페이드아웃, 행성 비충돌 스윙바이 통과 시 황금빛 예고 컬러링을 수행한다.
 4. **보상 루프 (`GameManager` + `UpgradePanelUI`):**
    * `GameManager`는 판당 실제 발사 횟수(`_usedShotCount`)를 `SlingshotController.OnLaunched`마다 누적하며, 스테이지 전환/재시작 시 `0`으로 초기화한다. 스테이지 전환(`StartStage`) 시에는 행성·별 재구성 전에 입력 잠금 및 활성 운석 회수를 선행한다.
@@ -117,6 +117,7 @@ Assets/
    * `TargetStar`: `AbsorbAsteroid(baseMassScore, hitPosition, multiplier = 1)`로 최종 점수(`baseMassScore * multiplier`)를 반영하고, `OnStarImpact(Vector2, Color, int)`와 `OnStarScoreAbsorbed(Vector2, float, int)`를 발행하며 `Time.unscaledDeltaTime` 기반 `0.08초` 무할당 흰색 Hit Flash를 수행한다.
 2. **중력장 시각화 & 월드 스페이스 플로팅 텍스트 (`GravityWellVisualizer`, `FloatingTextManager`):**
    * `GravityWellVisualizer` (`StarForger.Celestial`): `OrbitingPlanet`에 부착되어 `Awake()`에서 48세그먼트 로컬 원형 링을 1회만 생성하고(`Update` 위치 재계산 없음), 확장된 스윙바이 반경에 일치하는 슬림한 반투명 링(`alpha = 0.21`, 선 두께 `0.022`) 표시 및 스윙바이 발동 시 밝기·두께 펄스(`2.2x`) 연출을 수행한다.
+   * `OrbitalTrailEffect` (`StarForger.Celestial`): 공전 행성·쌍성계 등 임의의 공전 천체에 독립적으로 부착할 수 있는 범용 `TrailRenderer` 궤도 잔상 컴포넌트. `Configure(bodyColor, bodyScale, angularSpeedDeg)`로 각속도에 반비례하는 유지 시간(`Clamp(110° / |ω|, 0.45s, 3.2s)`)과 천체 스케일 `25%` 시작 폭, 은은한 알파(`0.28 → 0.0`)를 자동 세팅하며, 스테이지 전환·리셋 직후 `ClearTrail()` 호출로 화면 횡단 직선 잔상을 차단한다.
    * `FloatingTextManager` (`StarForger.UI`): `ObjectPool<TMP_Text>`와 단일 구조체 리스트 루프로 GC 없이 월드 스페이스 `SWING-BY x2!`(황금빛), `+10`, `x2! +20` 플로팅 팝업을 위로 띄우며 페이드아웃한다.
 3. **오브젝트 풀 기반 파티클 (`PooledVFX`, `VFXManager`):**
    * `PooledVFX`: `ParticleSystemStopAction.Callback` 및 `OnParticleSystemStopped()`로 자동 풀 반환(`_isReleased` 이중 반환 차단, 안전 수명 폴백 포함)하며, `Play(position, tintColor, scaleMultiplier)`로 천체 색상을 즉시 입힌다.
@@ -151,4 +152,4 @@ Assets/
 6. **줌아웃 공간 스케일 및 비겹침 공전 궤도 규격 (`CameraViewportFitter`, `AlphaStageGenerator`, `SlingshotController`):**
    * `CameraViewportFitter._targetWorldWidth = 10.0f` (`x ∈ [-5.0, +5.0]`, 9:16 `y ∈ [-8.89, +8.89]`, 20:9 `y ∈ [-11.11, +11.11]`), 중심 별 `(0, +1.6)`, 발사대 `(0, -5.2)`(비행 활주로 `6.8` 단위)를 표준 좌표계로 사용한다.
    * 별 기본 스케일 `0.38 ~ 0.96`(`_maxScaleMultiplier = 1.35`), 행성 스케일 `0.30 ~ 0.36`(파괴 히트박스 `85%`, 스윙바이 반경 `3.3x` = `0.50 ~ 0.59`), 운석 스케일 `0.22`(트레일 폭 `0.13`)로 비율을 정리하고, 다중 행성 간 궤도 반지름 간격을 `1.25f ~ 1.35f`(예: 2궤도 `2.00 / 3.35`, 3궤도 `1.75 / 3.00 / 4.28`)와 고속 교차 공전(`64 ~ 135°/s`)으로 설계해 확장된 스윙바이 링도 절대 겹치지 않도록 보장한다.
-   * `SlingshotController`(`_minDragDistance = 0.35f`, `_maxDragDistance = 3.4f`, `_launchForceMultiplier = 5.5f`, `_minLaunchSpeed = 2.6f`, `_dragPowerExponent = 1.35f`, `_shotCooldown = 0.65f`, 최대 속도 `18.7 u/s`) 및 확장된 중력(별 `GM 48 ~ 115` / `influenceRadius 10.5 ~ 12.5`, 행성 `GM 14 ~ 24` / `influenceRadius 3.2 ~ 3.8`)으로 줌아웃된 우주에서도 탄력적인 중력 커브와 스윙바이를 제공한다.
+   * `SlingshotController`(`_minDragDistance = 0.35f`, `_maxDragDistance = 4.6f`, `_launchForceMultiplier = 2.95f`, `_minLaunchSpeed = 2.4f`, `_dragPowerExponent = 1.35f`, `_shotCooldown = 0.65f`, 최대 속도 `13.57 u/s`) 및 확장된 중력(별 `GM 48 ~ 115` / `influenceRadius 10.5 ~ 12.5`, 행성 `GM 14 ~ 24` / `influenceRadius 3.2 ~ 3.8`)으로 중력 커브와 스윙바이의 정밀한 손맛을 제공한다.

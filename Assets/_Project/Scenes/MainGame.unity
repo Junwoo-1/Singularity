@@ -169,10 +169,12 @@ MonoBehaviour:
   _linePrefab: {fileID: 0}
   _stepCount: 55
   _lineZPosition: 0
+  _maxTrajectoryLength: 8
   _applyFadeGradient: 1
   _startAlpha: 0.92
   _fadeStartRatio: 0.7
   _fadeEndRatio: 1
+  _swingByPreviewColor: {r: 1, g: 0.86, b: 0.25, a: 1}
 --- !u!120 &14537735
 LineRenderer:
   serializedVersion: 3
@@ -1793,7 +1795,7 @@ SpriteRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 192281625}
-  m_Enabled: 0
+  m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
   m_DynamicOccludee: 1
@@ -17149,6 +17151,18 @@ MonoBehaviour:
   _projectilesPerLevel: 1
   _multiShotMaxLevel: 5
   _spreadAngleStep: 8
+  _multiShotDamageMultipliers:
+  - 1
+  - 0.65
+  - 0.52
+  - 0.44
+  - 0.38
+  _multiShotSpreadAngles:
+  - 0
+  - 8
+  - 9
+  - 10
+  - 11
   _multiShotBaseCost: 100
   _multiShotCostMultiplier: 1.8
 --- !u!4 &1747846739
@@ -17487,6 +17501,7 @@ MonoBehaviour:
   _planetContainer: {fileID: 0}
   _targetStar: {fileID: 971618468}
   _gameManager: {fileID: 1054415799}
+  _slingshotController: {fileID: 0}
 --- !u!4 &1792762353
 Transform:
   m_ObjectHideFlags: 0
@@ -21327,8 +21342,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Gameplay.SlingshotController
   _launchOrigin: {fileID: 192281626}
   _minDragDistance: 0.35
-  _maxDragDistance: 3.4
-  _launchForceMultiplier: 5.5
+  _maxDragDistance: 4.6
+  _launchForceMultiplier: 2.95
+  _minLaunchSpeed: 2.4
+  _dragPowerExponent: 1.35
+  _shotCooldown: 0.65
+  _reloadVisualTransform: {fileID: 0}
+  _reloadCompletePunchScale: 1.32
+  _reloadFlashDuration: 0.18
+  _reloadFlashColor: {r: 0.65, g: 0.96, b: 1, a: 1}
+  _launchArcHalfAngle: 32
+  _launchSlideSpeed: 7.5
+  _pendulumSpeed: 0.48
+  _pendulumAimSpeedMultiplier: 0
   _mainCamera: {fileID: 407283871}
 --- !u!114 &2099820347
 MonoBehaviour:

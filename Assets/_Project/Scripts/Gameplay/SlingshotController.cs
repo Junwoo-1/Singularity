@@ -4,16 +4,23 @@ using StarForger.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace StarForger.Gameplay
 {
     /// <summary>
     /// 화면 어디든 터치/클릭 후 드래그하는 상대 좌표 가상 슬링샷 입력을 처리하며,
-    /// 비선형 발사력 곡선, 연타 방지 장전 쿨타임 연출, 스테이지별 동적 발사대(FixedCenter/ShiftOnShot/PendulumOrbit)를 통합 제어합니다.
+    /// 단일 진실 공급원(CalculateLaunchVelocity) 기반 비선형 발사력 커브·장력 색상 피드백,
+    /// 연타 방지 장전 쿨타임 연출, 동적 발사대 시선 유도 UX(궤도 레일·도착 예고 마커·이동 트레일·도착 핑)를 통합 제어합니다.
     /// </summary>
     public class SlingshotController : MonoBehaviour
     {
+        private const int RailSegmentCount = 32;
+        private const int RingSegmentCount = 32;
+        private const int BeaconSegmentCount = 24;
+
         private static readonly float[] ShiftArcNormalizedSteps = { 0.92f, 0.72f, 1.0f, 0.58f, 0.84f, 0.66f };
+        private static Material s_sharedVisualMaterial;
 
         [Header("발사 기준 및 조작 설정")]
         [Tooltip("발사체와 궤적 예측선이 시작될 기준 Transform")]
@@ -22,17 +29,33 @@ namespace StarForger.Gameplay
         [Tooltip("이 거리(월드 단위) 미만으로 드래그 후 손을 떼면 발사가 취소됩니다.")]
         [SerializeField, Min(0.01f)] private float _minDragDistance = 0.35f;
 
-        [Tooltip("최대 파워로 인정되는 드래그 거리 상한선 (월드 단위)")]
-        [SerializeField, Min(0.1f)] private float _maxDragDistance = 3.4f;
+        [Tooltip("최대 파워로 인정되는 물리적 드래그 거리 상한선 (월드 단위, 넉넉한 미세 조작 여유)")]
+        [SerializeField, Min(0.1f)] private float _maxDragDistance = 4.6f;
 
-        [Tooltip("드래그 거리(클램핑됨)에 곱해질 최대 발사 속도 계수 (최대 속도 = _maxDragDistance * _launchForceMultiplier)")]
-        [SerializeField, Min(0.1f)] private float _launchForceMultiplier = 5.5f;
+        [Tooltip("최대 드래그 거리와 곱해져 최대 발사 속도를 결정하는 계수 (4.6 * 2.95 ≈ 13.57 u/s)")]
+        [SerializeField, Min(0.1f)] private float _launchForceMultiplier = 2.95f;
 
         [Tooltip("최소 유효 드래그 직후 적용되는 저에너지 발사 속도 하한 (약한 샷이 항성으로 낙하하도록 튜닝)")]
-        [SerializeField, Min(0.5f)] private float _minLaunchSpeed = 2.6f;
+        [SerializeField, Min(0.5f)] private float _minLaunchSpeed = 2.4f;
 
-        [Tooltip("드래그 비율에 적용할 비선형 지수 (> 1이면 약한 당김 구간을 세밀하게 제어)")]
+        [Tooltip("정규화 당김 비율(0~1)에 적용할 비선형 거듭제곱 지수 (> 1이면 약~중간 힘 구간을 정밀하게 세분화)")]
         [SerializeField, Range(1f, 2.5f)] private float _dragPowerExponent = 1.35f;
+
+        [Header("당김 세기(장력) 시각 피드백")]
+        [Tooltip("약한 당김(t=0) 시 장력 링 및 발사대 인디케이터 색상 (하늘색)")]
+        [SerializeField] private Color _weakPowerColor = new Color(0.27f, 0.82f, 1.00f, 1f);
+
+        [Tooltip("중간 당김(t=0.5) 시 장력 링 및 발사대 인디케이터 색상 (노란색)")]
+        [SerializeField] private Color _midPowerColor = new Color(1.00f, 0.88f, 0.24f, 1f);
+
+        [Tooltip("최대 당김(t=1) 시 장력 링 및 발사대 인디케이터 색상 (주황/붉은색)")]
+        [SerializeField] private Color _maxPowerColor = new Color(1.00f, 0.34f, 0.18f, 1f);
+
+        [Tooltip("조준 중 발사 원점 주변 장력 링의 최소 반지름 (월드 단위)")]
+        [SerializeField, Min(0.05f)] private float _tensionRingMinRadius = 0.22f;
+
+        [Tooltip("최대 파워 조준 시 발사 원점 주변 장력 링의 최대 반지름 (월드 단위)")]
+        [SerializeField, Min(0.1f)] private float _tensionRingMaxRadius = 0.56f;
 
         [Header("연타 방지 발사 쿨타임 & 장전 연출")]
         [Tooltip("1회 발사 후 다음 발사를 허용하기까지 대기하는 장전 쿨타임(초)")]
@@ -50,24 +73,51 @@ namespace StarForger.Gameplay
         [Tooltip("장전 완료 순간 일시적으로 적용할 밝은 하이라이트 색상")]
         [SerializeField] private Color _reloadFlashColor = new Color(0.65f, 0.96f, 1f, 1f);
 
-        [Header("동적 발사대 (Dynamic Launch Origin) 설정")]
+        [Header("동적 발사대 (Dynamic Launch Origin) & 시선 유도 UX 설정")]
         [Tooltip("동적 발사대가 하단 중앙(0도) 기준으로 이동할 기본 최대 각도 범위 (도 단위)")]
         [SerializeField, Range(0f, 65f)] private float _launchArcHalfAngle = 32f;
 
-        [Tooltip("ShiftOnShot 모드에서 새 발사 각도로 슬라이드 이동하는 보간 속도")]
+        [Tooltip("레거시/폴백용 슬라이드 속도 파라미터 (기존 Inspector 호환 유지)")]
         [SerializeField, Min(0.5f)] private float _launchSlideSpeed = 7.5f;
 
-        [Tooltip("PendulumOrbit 모드에서 하단 호를 왕복하는 기본 각속도 (라디안/초)")]
-        [SerializeField, Min(0.1f)] private float _pendulumSpeed = 0.85f;
+        [Tooltip("ShiftOnShot 모드에서 SmoothStep으로 다음 지점까지 미끄러지는 이동 시간 (초, 쿨타임과 유사한 0.55~0.65 권장)")]
+        [SerializeField, Min(0.15f)] private float _shiftSlideDuration = 0.62f;
 
-        [Tooltip("PendulumOrbit 모드에서 플레이어가 조준 드래그 중일 때의 이동 속도 배율 (0 = 완전 일시정지, 0.15 = 슬로우)")]
-        [SerializeField, Range(0f, 1f)] private float _pendulumAimSpeedMultiplier = 0.15f;
+        [Tooltip("PendulumOrbit 모드에서 하단 호를 왕복하는 편안한 각속도 (라디안/초)")]
+        [SerializeField, Min(0.1f)] private float _pendulumSpeed = 0.48f;
+
+        [Tooltip("PendulumOrbit 모드에서 플레이어가 조준 드래그 중일 때의 이동 속도 배율 (0 = 안정적 일시정지)")]
+        [SerializeField, Range(0f, 1f)] private float _pendulumAimSpeedMultiplier = 0f;
+
+        [Tooltip("동적 발사대 모드에서 화면 하단에 표시할 은은한 발사 궤도 레일 색상 (alpha ≈ 0.15)")]
+        [SerializeField] private Color _launchRailColor = new Color(0.75f, 0.92f, 1f, 0.15f);
+
+        [Tooltip("발사 궤도 레일의 선 두께 (월드 단위)")]
+        [SerializeField, Min(0.005f)] private float _launchRailWidth = 0.03f;
+
+        [Tooltip("ShiftOnShot 이동 시 다음 도착 지점을 먼저 안내하는 예고 링(Target Beacon) 색상")]
+        [SerializeField] private Color _destinationBeaconColor = new Color(0.55f, 0.92f, 1f, 0.65f);
+
+        [Tooltip("발사대 도착 및 장전 완료 순간 퍼지는 도착 핑(Arrival Ping) 링 색상")]
+        [SerializeField] private Color _arrivalPingColor = new Color(0.68f, 0.96f, 1f, 0.82f);
+
+        [Tooltip("도착 핑 링이 퍼지며 사라지는 지속 시간 (초)")]
+        [SerializeField, Min(0.1f)] private float _arrivalPingDuration = 0.34f;
+
+        [Tooltip("도착 핑 링의 최대 확장 반지름 (월드 단위)")]
+        [SerializeField, Min(0.2f)] private float _arrivalPingMaxRadius = 0.72f;
 
         [Header("카메라 참조 (선택)")]
         [Tooltip("비워 두면 Awake에서 Camera.main을 자동으로 캐싱합니다.")]
         [SerializeField] private Camera _mainCamera;
 
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
+        private readonly Vector3[] _railPoints = new Vector3[RailSegmentCount + 1];
+        private readonly Vector3[] _unitRingPoints = new Vector3[RingSegmentCount];
+        private readonly Vector3[] _unitBeaconPoints = new Vector3[BeaconSegmentCount];
+        private readonly Vector3[] _tensionRingPoints = new Vector3[RingSegmentCount];
+        private readonly Vector3[] _arrivalPingPoints = new Vector3[RingSegmentCount];
+        private readonly Vector3[] _beaconPoints = new Vector3[BeaconSegmentCount];
 
         private Transform _cachedTransform;
         private Transform _cameraTransform;
@@ -80,16 +130,29 @@ namespace StarForger.Gameplay
         private float _launchArcRadius = 6.8f;
         private bool _hasCachedBaseLaunchPosition;
 
+        private LineRenderer _launchRailLine;
+        private LineRenderer _destinationBeaconLine;
+        private LineRenderer _arrivalPingLine;
+        private LineRenderer _tensionRingLine;
+        private TrailRenderer _launchMoveTrail;
+        private bool _visualHelpersInitialized;
+
         private LaunchOriginMode _launchOriginMode = LaunchOriginMode.FixedCenter;
         private float _activeArcHalfAngle;
         private float _currentLaunchAngle;
+        private float _shiftStartAngle;
         private float _targetLaunchAngle;
+        private float _shiftSlideElapsed;
+        private bool _isSlidingToNextShot;
         private float _pendulumPhase;
         private int _shiftSideSign = 1;
         private int _shiftStepIndex;
 
         private float _cooldownRemaining;
         private float _reloadFlashRemaining;
+        private float _arrivalPingElapsed = -1f;
+        private Vector2 _arrivalPingOrigin;
+        private float _beaconPulseTime;
 
         private PointerEventData _pointerEventData;
         private EventSystem _cachedEventSystem;
@@ -99,6 +162,7 @@ namespace StarForger.Gameplay
         private bool _hasReachedMaxTension;
         private Vector2 _dragStartWorldPos;
         private Vector2 _currentLaunchVelocity;
+        private float _currentNormalizedPower;
 
         /// <summary>조준이 시작되었을 때 호출됩니다.</summary>
         public event Action OnAimStarted;
@@ -145,6 +209,12 @@ namespace StarForger.Gameplay
         /// <summary>현재 조준 드래그 중인지 여부</summary>
         public bool IsAiming => _isAiming;
 
+        /// <summary>현재 정규화된 당김 세기 (0 ~ 1)</summary>
+        public float CurrentNormalizedPower => _currentNormalizedPower;
+
+        /// <summary>현재 설정된 최대 발사 속도 (월드 단위/초)</summary>
+        public float MaxLaunchSpeed => Mathf.Max(_minLaunchSpeed, _maxDragDistance * _launchForceMultiplier);
+
         /// <summary>현재 발사 후 장전 쿨타임 대기 중인지 여부</summary>
         public bool IsOnCooldown => _cooldownRemaining > 0f;
 
@@ -175,10 +245,17 @@ namespace StarForger.Gameplay
             }
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticMaterials()
+        {
+            s_sharedVisualMaterial = null;
+        }
+
         private void Awake()
         {
             _cachedTransform = transform;
             CacheLaunchAndReloadVisuals();
+            EnsureVisualHelpersInitialized();
 
             if (_mainCamera == null)
             {
@@ -206,6 +283,8 @@ namespace StarForger.Gameplay
             {
                 CancelAim();
             }
+
+            HideTransientVisuals();
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -228,6 +307,8 @@ namespace StarForger.Gameplay
         {
             UpdateCooldownAndReloadVisuals();
             UpdateDynamicLaunchOrigin();
+            UpdateDestinationBeaconVisual();
+            UpdateArrivalPingVisual();
 
             if (!_inputEnabled || _mainCamera == null)
             {
@@ -284,11 +365,58 @@ namespace StarForger.Gameplay
         }
 
         /// <summary>
-        /// 스테이지 설정에 맞춰 동적 발사대 모드, 이동 각도 범위, 호 기준 중심(TargetStar)을 초기화합니다.
+        /// [단일 진실 공급원] 드래그 당김 벡터를 최종 발사 속도(Vector2)로 변환합니다.
+        /// 최대 힘 제한과 거듭제곱 세분화 커브(_dragPowerExponent)를 적용합니다.
+        /// </summary>
+        public Vector2 CalculateLaunchVelocity(Vector2 pullVector)
+        {
+            return CalculateLaunchVelocity(pullVector, out _);
+        }
+
+        /// <summary>
+        /// [단일 진실 공급원] 드래그 당김 벡터를 최종 발사 속도(Vector2)와 정규화 파워(0~1)로 변환합니다.
+        /// TrajectoryPredictor와 실제 발사체가 완전히 동일한 결과를 공유합니다.
+        /// </summary>
+        public Vector2 CalculateLaunchVelocity(Vector2 pullVector, out float normalizedPower)
+        {
+            float dragDistance = pullVector.magnitude;
+            if (dragDistance < _minDragDistance)
+            {
+                normalizedPower = 0f;
+                return Vector2.zero;
+            }
+
+            float clampedDistance = Mathf.Min(dragDistance, _maxDragDistance);
+            float dragRange = Mathf.Max(0.01f, _maxDragDistance - _minDragDistance);
+            normalizedPower = Mathf.Clamp01((clampedDistance - _minDragDistance) / dragRange);
+
+            float curvedT = Mathf.Pow(normalizedPower, _dragPowerExponent);
+            float launchSpeed = Mathf.Lerp(_minLaunchSpeed, MaxLaunchSpeed, curvedT);
+            Vector2 launchDirection = pullVector / dragDistance;
+            return launchDirection * launchSpeed;
+        }
+
+        /// <summary>
+        /// 정규화된 당김 세기(0~1)에 따라 하늘색(약) → 노란색(중) → 주황/붉은색(최대) 색상을 계산합니다.
+        /// </summary>
+        public Color EvaluatePowerColor(float normalizedPower)
+        {
+            float t = Mathf.Clamp01(normalizedPower);
+            if (t <= 0.5f)
+            {
+                return Color.Lerp(_weakPowerColor, _midPowerColor, t * 2f);
+            }
+
+            return Color.Lerp(_midPowerColor, _maxPowerColor, (t - 0.5f) * 2f);
+        }
+
+        /// <summary>
+        /// 스테이지 설정에 맞춰 동적 발사대 모드, 이동 각도 범위, 호 기준 중심(TargetStar) 및 하단 레일을 초기화합니다.
         /// </summary>
         public void ConfigureLaunchOrigin(LaunchOriginMode mode, float arcHalfAngle, Transform arcCenter = null)
         {
             CacheLaunchAndReloadVisuals();
+            EnsureVisualHelpersInitialized();
 
             _launchOriginMode = mode;
             _activeArcHalfAngle = Mathf.Clamp(arcHalfAngle > 0f ? arcHalfAngle : _launchArcHalfAngle, 0f, 65f);
@@ -303,12 +431,20 @@ namespace StarForger.Gameplay
             }
 
             _currentLaunchAngle = 0f;
+            _shiftStartAngle = 0f;
             _targetLaunchAngle = 0f;
+            _shiftSlideElapsed = 0f;
+            _isSlidingToNextShot = false;
             _pendulumPhase = 0f;
             _shiftSideSign = 1;
             _shiftStepIndex = 0;
 
+            SetMoveTrailEmitting(false, clearExisting: true);
             ApplyLaunchOriginAngle(0f);
+            SetMoveTrailEmitting(false, clearExisting: true);
+
+            RebuildLaunchRailVisual();
+            HideTransientVisuals();
             ResetCooldownImmediate();
         }
 
@@ -360,6 +496,153 @@ namespace StarForger.Gameplay
             }
         }
 
+        private void EnsureVisualHelpersInitialized()
+        {
+            if (_visualHelpersInitialized)
+            {
+                return;
+            }
+
+            float ringStep = (Mathf.PI * 2f) / RingSegmentCount;
+            for (int i = 0; i < RingSegmentCount; i++)
+            {
+                float rad = i * ringStep;
+                _unitRingPoints[i] = new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f);
+            }
+
+            float beaconStep = (Mathf.PI * 2f) / BeaconSegmentCount;
+            for (int i = 0; i < BeaconSegmentCount; i++)
+            {
+                float rad = i * beaconStep;
+                _unitBeaconPoints[i] = new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f);
+            }
+
+            Material mat = GetOrCreateSharedMaterial();
+
+            _launchRailLine = CreateHelperLine("LaunchOrbitRail", _cachedTransform, mat, sortingOrder: -2, loop: false);
+            _destinationBeaconLine = CreateHelperLine("LaunchDestinationBeacon", _cachedTransform, mat, sortingOrder: 1, loop: true);
+            _arrivalPingLine = CreateHelperLine("LaunchArrivalPing", _cachedTransform, mat, sortingOrder: 2, loop: true);
+            _tensionRingLine = CreateHelperLine("LaunchTensionRing", _cachedTransform, mat, sortingOrder: 3, loop: true);
+
+            if (_launchOrigin != null)
+            {
+                GameObject trailObj = new GameObject("LaunchMoveTrail");
+                trailObj.transform.SetParent(_launchOrigin, false);
+                trailObj.transform.localPosition = new Vector3(0f, 0f, 0.05f);
+                trailObj.transform.localRotation = Quaternion.identity;
+                trailObj.transform.localScale = Vector3.one;
+
+                _launchMoveTrail = trailObj.AddComponent<TrailRenderer>();
+                _launchMoveTrail.time = 0.26f;
+                _launchMoveTrail.minVertexDistance = 0.04f;
+                _launchMoveTrail.widthMultiplier = 0.10f;
+                _launchMoveTrail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
+                _launchMoveTrail.numCapVertices = 2;
+                _launchMoveTrail.alignment = LineAlignment.TransformZ;
+                _launchMoveTrail.shadowCastingMode = ShadowCastingMode.Off;
+                _launchMoveTrail.receiveShadows = false;
+                _launchMoveTrail.sortingOrder = -1;
+                _launchMoveTrail.sharedMaterial = mat;
+
+                Gradient trailGradient = new Gradient();
+                trailGradient.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(0.55f, 0.92f, 1f, 1f), 0f),
+                        new GradientColorKey(new Color(0.35f, 0.78f, 1f, 1f), 1f)
+                    },
+                    new[]
+                    {
+                        new GradientAlphaKey(0.42f, 0f),
+                        new GradientAlphaKey(0f, 1f)
+                    });
+                _launchMoveTrail.colorGradient = trailGradient;
+                _launchMoveTrail.emitting = false;
+                _launchMoveTrail.Clear();
+            }
+
+            _visualHelpersInitialized = true;
+        }
+
+        private static LineRenderer CreateHelperLine(
+            string objectName,
+            Transform parent,
+            Material material,
+            int sortingOrder,
+            bool loop)
+        {
+            GameObject obj = new GameObject(objectName);
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = Vector3.zero;
+            obj.transform.localRotation = Quaternion.identity;
+            obj.transform.localScale = Vector3.one;
+
+            LineRenderer line = obj.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.loop = loop;
+            line.alignment = LineAlignment.TransformZ;
+            line.numCapVertices = 4;
+            line.numCornerVertices = 2;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.sortingOrder = sortingOrder;
+            line.sharedMaterial = material;
+            line.enabled = false;
+            return line;
+        }
+
+        private static Material GetOrCreateSharedMaterial()
+        {
+            if (s_sharedVisualMaterial != null)
+            {
+                return s_sharedVisualMaterial;
+            }
+
+            Shader spriteShader = Shader.Find("Sprites/Default");
+            if (spriteShader != null)
+            {
+                s_sharedVisualMaterial = new Material(spriteShader)
+                {
+                    name = "StarForger_SlingshotUX_DefaultMat"
+                };
+            }
+
+            return s_sharedVisualMaterial;
+        }
+
+        private void RebuildLaunchRailVisual()
+        {
+            if (_launchRailLine == null)
+            {
+                return;
+            }
+
+            bool showRail = _launchOriginMode != LaunchOriginMode.FixedCenter && _activeArcHalfAngle > 0.01f;
+            if (!showRail)
+            {
+                _launchRailLine.enabled = false;
+                return;
+            }
+
+            float startAngle = -_activeArcHalfAngle;
+            float angleSpan = _activeArcHalfAngle * 2f;
+            float railZ = _baseLaunchWorldPosition.z + 0.08f;
+
+            for (int i = 0; i <= RailSegmentCount; i++)
+            {
+                float t = (float)i / RailSegmentCount;
+                Vector3 arcPos = CalculateLaunchWorldPosition(startAngle + (angleSpan * t));
+                _railPoints[i] = new Vector3(arcPos.x, arcPos.y, railZ);
+            }
+
+            _launchRailLine.positionCount = RailSegmentCount + 1;
+            _launchRailLine.SetPositions(_railPoints);
+            _launchRailLine.widthMultiplier = _launchRailWidth;
+            _launchRailLine.startColor = _launchRailColor;
+            _launchRailLine.endColor = _launchRailColor;
+            _launchRailLine.enabled = true;
+        }
+
         private void UpdateCooldownAndReloadVisuals()
         {
             float dt = Time.deltaTime;
@@ -383,6 +666,7 @@ namespace StarForger.Gameplay
                         _reloadSpriteRenderer.color = _reloadFlashColor;
                     }
 
+                    TriggerArrivalPing();
                     OnReloadCompleted?.Invoke();
                 }
                 else
@@ -420,7 +704,7 @@ namespace StarForger.Gameplay
                         _activeReloadVisual.localScale = _reloadBaseScale;
                     }
 
-                    if (_reloadSpriteRenderer != null)
+                    if (_reloadSpriteRenderer != null && !_isAiming)
                     {
                         _reloadSpriteRenderer.color = _reloadBaseColor;
                     }
@@ -435,7 +719,7 @@ namespace StarForger.Gameplay
                         _activeReloadVisual.localScale = _reloadBaseScale * scaleMult;
                     }
 
-                    if (_reloadSpriteRenderer != null)
+                    if (_reloadSpriteRenderer != null && !_isAiming)
                     {
                         _reloadSpriteRenderer.color = Color.Lerp(_reloadBaseColor, _reloadFlashColor, t);
                     }
@@ -447,6 +731,7 @@ namespace StarForger.Gameplay
         {
             if (_launchOrigin == null || _launchOriginMode == LaunchOriginMode.FixedCenter || _activeArcHalfAngle <= 0.01f)
             {
+                SetMoveTrailEmitting(false, clearExisting: false);
                 return;
             }
 
@@ -458,19 +743,30 @@ namespace StarForger.Gameplay
 
             if (_launchOriginMode == LaunchOriginMode.ShiftOnShot)
             {
-                if (!Mathf.Approximately(_currentLaunchAngle, _targetLaunchAngle))
+                if (!_isSlidingToNextShot)
                 {
-                    _currentLaunchAngle = Mathf.Lerp(
-                        _currentLaunchAngle,
-                        _targetLaunchAngle,
-                        1f - Mathf.Exp(-_launchSlideSpeed * dt));
+                    SetMoveTrailEmitting(false, clearExisting: false);
+                    return;
+                }
 
-                    if (Mathf.Abs(_currentLaunchAngle - _targetLaunchAngle) <= 0.05f)
-                    {
-                        _currentLaunchAngle = _targetLaunchAngle;
-                    }
+                SetMoveTrailEmitting(true, clearExisting: false);
+                _shiftSlideElapsed += dt;
+                float duration = Mathf.Max(0.15f, _shiftSlideDuration);
+                float rawT = Mathf.Clamp01(_shiftSlideElapsed / duration);
 
+                // SmoothStep (EaseInOut): 출발과 도착이 부드럽게 감속되어 시선이 자연스럽게 따라감
+                float smoothT = rawT * rawT * (3f - (2f * rawT));
+                _currentLaunchAngle = Mathf.Lerp(_shiftStartAngle, _targetLaunchAngle, smoothT);
+                ApplyLaunchOriginAngle(_currentLaunchAngle);
+
+                if (rawT >= 1f)
+                {
+                    _currentLaunchAngle = _targetLaunchAngle;
                     ApplyLaunchOriginAngle(_currentLaunchAngle);
+                    _isSlidingToNextShot = false;
+                    SetMoveTrailEmitting(false, clearExisting: false);
+                    HideDestinationBeacon();
+                    TriggerArrivalPing();
                 }
             }
             else if (_launchOriginMode == LaunchOriginMode.PendulumOrbit)
@@ -478,10 +774,215 @@ namespace StarForger.Gameplay
                 float speedScale = _isAiming ? _pendulumAimSpeedMultiplier : 1f;
                 if (speedScale > 0f)
                 {
+                    SetMoveTrailEmitting(true, clearExisting: false);
                     _pendulumPhase += _pendulumSpeed * speedScale * dt;
                     _currentLaunchAngle = Mathf.Sin(_pendulumPhase) * _activeArcHalfAngle;
                     ApplyLaunchOriginAngle(_currentLaunchAngle);
                 }
+                else
+                {
+                    SetMoveTrailEmitting(false, clearExisting: false);
+                }
+            }
+        }
+
+        private void UpdateDestinationBeaconVisual()
+        {
+            if (_destinationBeaconLine == null || !_destinationBeaconLine.enabled)
+            {
+                return;
+            }
+
+            _beaconPulseTime += Time.unscaledDeltaTime;
+            float pulse = 0.5f + (0.5f * Mathf.Sin(_beaconPulseTime * 8.5f));
+            float radius = Mathf.Lerp(0.20f, 0.28f, pulse);
+            Vector3 targetPos = CalculateLaunchWorldPosition(_targetLaunchAngle);
+            float z = targetPos.z + 0.02f;
+
+            for (int i = 0; i < BeaconSegmentCount; i++)
+            {
+                Vector3 unit = _unitBeaconPoints[i];
+                _beaconPoints[i] = new Vector3(
+                    targetPos.x + (unit.x * radius),
+                    targetPos.y + (unit.y * radius),
+                    z);
+            }
+
+            _destinationBeaconLine.positionCount = BeaconSegmentCount;
+            _destinationBeaconLine.SetPositions(_beaconPoints);
+            _destinationBeaconLine.widthMultiplier = Mathf.Lerp(0.025f, 0.042f, pulse);
+
+            Color c = _destinationBeaconColor;
+            c.a = Mathf.Lerp(_destinationBeaconColor.a * 0.52f, _destinationBeaconColor.a, pulse);
+            _destinationBeaconLine.startColor = c;
+            _destinationBeaconLine.endColor = c;
+        }
+
+        private void TriggerArrivalPing()
+        {
+            if (_arrivalPingLine == null || _launchOrigin == null)
+            {
+                return;
+            }
+
+            // 도착과 쿨타임 종료가 거의 동시에 겹칠 때 이중 재생 방지
+            if (_arrivalPingElapsed >= 0f && _arrivalPingElapsed < 0.14f)
+            {
+                return;
+            }
+
+            _arrivalPingOrigin = LaunchPosition;
+            _arrivalPingElapsed = 0f;
+            _arrivalPingLine.enabled = true;
+            RenderArrivalPingFrame(0f);
+        }
+
+        private void UpdateArrivalPingVisual()
+        {
+            if (_arrivalPingLine == null || _arrivalPingElapsed < 0f)
+            {
+                return;
+            }
+
+            _arrivalPingElapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(_arrivalPingElapsed / Mathf.Max(0.1f, _arrivalPingDuration));
+            if (t >= 1f)
+            {
+                _arrivalPingElapsed = -1f;
+                _arrivalPingLine.enabled = false;
+                return;
+            }
+
+            RenderArrivalPingFrame(t);
+        }
+
+        private void RenderArrivalPingFrame(float normalizedTime)
+        {
+            float inv = 1f - normalizedTime;
+            float easeOut = 1f - (inv * inv);
+            float radius = Mathf.Lerp(0.16f, _arrivalPingMaxRadius, easeOut);
+            float z = _baseLaunchWorldPosition.z - 0.01f;
+
+            for (int i = 0; i < RingSegmentCount; i++)
+            {
+                Vector3 unit = _unitRingPoints[i];
+                _arrivalPingPoints[i] = new Vector3(
+                    _arrivalPingOrigin.x + (unit.x * radius),
+                    _arrivalPingOrigin.y + (unit.y * radius),
+                    z);
+            }
+
+            _arrivalPingLine.positionCount = RingSegmentCount;
+            _arrivalPingLine.SetPositions(_arrivalPingPoints);
+            _arrivalPingLine.widthMultiplier = Mathf.Lerp(0.045f, 0.014f, easeOut);
+
+            Color c = _arrivalPingColor;
+            c.a = _arrivalPingColor.a * inv;
+            _arrivalPingLine.startColor = c;
+            _arrivalPingLine.endColor = c;
+        }
+
+        private void UpdateTensionRingVisual(bool isVisible, float normalizedPower)
+        {
+            if (_tensionRingLine == null)
+            {
+                return;
+            }
+
+            if (!isVisible)
+            {
+                if (_tensionRingLine.enabled)
+                {
+                    _tensionRingLine.enabled = false;
+                }
+
+                if (_reloadSpriteRenderer != null && _cooldownRemaining <= 0f && _reloadFlashRemaining <= 0f)
+                {
+                    _reloadSpriteRenderer.color = _reloadBaseColor;
+                }
+
+                return;
+            }
+
+            Vector2 origin = LaunchPosition;
+            float radius = Mathf.Lerp(_tensionRingMinRadius, _tensionRingMaxRadius, normalizedPower);
+            float width = Mathf.Lerp(0.028f, 0.055f, normalizedPower);
+            Color powerColor = EvaluatePowerColor(normalizedPower);
+            float z = _baseLaunchWorldPosition.z - 0.02f;
+
+            for (int i = 0; i < RingSegmentCount; i++)
+            {
+                Vector3 unit = _unitRingPoints[i];
+                _tensionRingPoints[i] = new Vector3(
+                    origin.x + (unit.x * radius),
+                    origin.y + (unit.y * radius),
+                    z);
+            }
+
+            _tensionRingLine.positionCount = RingSegmentCount;
+            _tensionRingLine.SetPositions(_tensionRingPoints);
+            _tensionRingLine.widthMultiplier = width;
+            _tensionRingLine.startColor = powerColor;
+            _tensionRingLine.endColor = powerColor;
+
+            if (!_tensionRingLine.enabled)
+            {
+                _tensionRingLine.enabled = true;
+            }
+
+            if (_reloadSpriteRenderer != null)
+            {
+                _reloadSpriteRenderer.color = powerColor;
+            }
+        }
+
+        private void ShowDestinationBeacon()
+        {
+            if (_destinationBeaconLine == null)
+            {
+                return;
+            }
+
+            _beaconPulseTime = 0f;
+            _destinationBeaconLine.enabled = true;
+            UpdateDestinationBeaconVisual();
+        }
+
+        private void HideDestinationBeacon()
+        {
+            if (_destinationBeaconLine != null && _destinationBeaconLine.enabled)
+            {
+                _destinationBeaconLine.enabled = false;
+            }
+        }
+
+        private void HideTransientVisuals()
+        {
+            HideDestinationBeacon();
+            UpdateTensionRingVisual(false, 0f);
+            _arrivalPingElapsed = -1f;
+            if (_arrivalPingLine != null)
+            {
+                _arrivalPingLine.enabled = false;
+            }
+        }
+
+        private void SetMoveTrailEmitting(bool isEmitting, bool clearExisting)
+        {
+            if (_launchMoveTrail == null)
+            {
+                return;
+            }
+
+            if (clearExisting)
+            {
+                _launchMoveTrail.emitting = false;
+                _launchMoveTrail.Clear();
+            }
+
+            if (_launchMoveTrail.emitting != isEmitting)
+            {
+                _launchMoveTrail.emitting = isEmitting;
             }
         }
 
@@ -494,8 +995,14 @@ namespace StarForger.Gameplay
 
             float normalizedMagnitude = ShiftArcNormalizedSteps[_shiftStepIndex % ShiftArcNormalizedSteps.Length];
             _shiftStepIndex++;
+
+            _shiftStartAngle = _currentLaunchAngle;
             _targetLaunchAngle = _shiftSideSign * normalizedMagnitude * _activeArcHalfAngle;
             _shiftSideSign = -_shiftSideSign;
+            _shiftSlideElapsed = 0f;
+            _isSlidingToNextShot = true;
+
+            ShowDestinationBeacon();
         }
 
         private void ApplyLaunchOriginAngle(float angleDegrees)
@@ -505,30 +1012,34 @@ namespace StarForger.Gameplay
                 return;
             }
 
+            _launchOrigin.position = CalculateLaunchWorldPosition(angleDegrees);
+        }
+
+        private Vector3 CalculateLaunchWorldPosition(float angleDegrees)
+        {
             if (_arcCenterTransform != null && !Mathf.Approximately(angleDegrees, 0f))
             {
                 Vector3 centerPos = _arcCenterTransform.position;
                 float rad = angleDegrees * Mathf.Deg2Rad;
                 float x = centerPos.x + (Mathf.Sin(rad) * _launchArcRadius);
                 float y = centerPos.y - (Mathf.Cos(rad) * _launchArcRadius);
-                _launchOrigin.position = new Vector3(x, y, _baseLaunchWorldPosition.z);
-                return;
+                return new Vector3(x, y, _baseLaunchWorldPosition.z);
             }
 
             if (_hasCachedBaseLaunchPosition)
             {
                 if (Mathf.Approximately(angleDegrees, 0f))
                 {
-                    _launchOrigin.position = _baseLaunchWorldPosition;
-                    return;
+                    return _baseLaunchWorldPosition;
                 }
 
-                // 기준 중심이 없을 때도 기본 하단 호를 따라 이동
                 float rad = angleDegrees * Mathf.Deg2Rad;
                 float x = _baseLaunchWorldPosition.x + (Mathf.Sin(rad) * _launchArcRadius);
                 float y = (_baseLaunchWorldPosition.y + _launchArcRadius) - (Mathf.Cos(rad) * _launchArcRadius);
-                _launchOrigin.position = new Vector3(x, y, _baseLaunchWorldPosition.z);
+                return new Vector3(x, y, _baseLaunchWorldPosition.z);
             }
+
+            return _launchOrigin != null ? _launchOrigin.position : Vector3.zero;
         }
 
         private void BeginAim(Vector2 screenPosition)
@@ -538,6 +1049,7 @@ namespace StarForger.Gameplay
             _hasReachedMaxTension = false;
             _dragStartWorldPos = ScreenToWorld2D(screenPosition);
             _currentLaunchVelocity = Vector2.zero;
+            _currentNormalizedPower = 0f;
 
             OnAimStarted?.Invoke();
         }
@@ -546,32 +1058,26 @@ namespace StarForger.Gameplay
         {
             Vector2 currentWorldPos = ScreenToWorld2D(screenPosition);
 
-            // 상대 좌표 가상 슬링샷: 드래그 벡터의 반대 방향으로 발사 벡터 계산
+            // 상대 좌표 가상 슬링샷: 단일 진실 공급원(CalculateLaunchVelocity)으로 속도·정규화 파워 동시 계산
             Vector2 pullVector = _dragStartWorldPos - currentWorldPos;
-            float dragDistance = pullVector.magnitude;
+            Vector2 computedVelocity = CalculateLaunchVelocity(pullVector, out float normalizedPower);
 
-            if (dragDistance < _minDragDistance)
+            if (computedVelocity.sqrMagnitude <= Mathf.Epsilon)
             {
                 _hasValidDrag = false;
                 _hasReachedMaxTension = false;
                 _currentLaunchVelocity = Vector2.zero;
+                _currentNormalizedPower = 0f;
+                UpdateTensionRingVisual(false, 0f);
             }
             else
             {
                 _hasValidDrag = true;
-                float clampedDistance = Mathf.Min(dragDistance, _maxDragDistance);
-                Vector2 launchDirection = pullVector / dragDistance;
+                _currentLaunchVelocity = computedVelocity;
+                _currentNormalizedPower = normalizedPower;
+                UpdateTensionRingVisual(true, normalizedPower);
 
-                // 비선형 발사력 곡선: 약한 당김 구간에서는 저에너지 정밀 낙하 샷, 강한 당김에서는 고속 스윙바이 샷 구현
-                float dragRange = Mathf.Max(0.01f, _maxDragDistance - _minDragDistance);
-                float normalizedPull = Mathf.Clamp01((clampedDistance - _minDragDistance) / dragRange);
-                float curvedPower = Mathf.Pow(normalizedPull, _dragPowerExponent);
-                float maxLaunchSpeed = Mathf.Max(_minLaunchSpeed, _maxDragDistance * _launchForceMultiplier);
-                float launchSpeed = Mathf.Lerp(_minLaunchSpeed, maxLaunchSpeed, curvedPower);
-
-                _currentLaunchVelocity = launchDirection * launchSpeed;
-
-                if (dragDistance >= _maxDragDistance)
+                if (normalizedPower >= 0.999f)
                 {
                     if (!_hasReachedMaxTension)
                     {
@@ -579,7 +1085,7 @@ namespace StarForger.Gameplay
                         OnMaxTensionReached?.Invoke();
                     }
                 }
-                else if (_hasReachedMaxTension && dragDistance < _maxDragDistance * 0.9f)
+                else if (_hasReachedMaxTension && normalizedPower < 0.9f)
                 {
                     _hasReachedMaxTension = false;
                 }
@@ -601,8 +1107,10 @@ namespace StarForger.Gameplay
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
             _currentLaunchVelocity = Vector2.zero;
+            _currentNormalizedPower = 0f;
+            UpdateTensionRingVisual(false, 0f);
 
-            // 발사 이벤트를 먼저 발행해 현재 발사대 좌표에서 운석을 생성한 뒤 쿨타임 및 다음 각도 이동 시작
+            // 발사 이벤트를 먼저 발행해 현재 발사대 좌표에서 운석을 생성한 뒤 쿨타임 및 부드러운 다음 각도 이동 시작
             OnLaunched?.Invoke(launchVelocity);
 
             if (_shotCooldown > 0f)
@@ -624,6 +1132,8 @@ namespace StarForger.Gameplay
             _hasValidDrag = false;
             _hasReachedMaxTension = false;
             _currentLaunchVelocity = Vector2.zero;
+            _currentNormalizedPower = 0f;
+            UpdateTensionRingVisual(false, 0f);
 
             OnAimCancelled?.Invoke();
         }
@@ -669,17 +1179,23 @@ namespace StarForger.Gameplay
         private void OnValidate()
         {
             _minDragDistance = Mathf.Max(0.01f, _minDragDistance);
-            _maxDragDistance = Mathf.Max(_minDragDistance, _maxDragDistance);
+            _maxDragDistance = Mathf.Max(_minDragDistance + 0.1f, _maxDragDistance);
             _launchForceMultiplier = Mathf.Max(0.1f, _launchForceMultiplier);
             _minLaunchSpeed = Mathf.Max(0.5f, _minLaunchSpeed);
             _dragPowerExponent = Mathf.Clamp(_dragPowerExponent, 1f, 2.5f);
+            _tensionRingMinRadius = Mathf.Max(0.05f, _tensionRingMinRadius);
+            _tensionRingMaxRadius = Mathf.Max(_tensionRingMinRadius, _tensionRingMaxRadius);
             _shotCooldown = Mathf.Max(0f, _shotCooldown);
             _reloadCompletePunchScale = Mathf.Max(1f, _reloadCompletePunchScale);
             _reloadFlashDuration = Mathf.Max(0.05f, _reloadFlashDuration);
             _launchArcHalfAngle = Mathf.Clamp(_launchArcHalfAngle, 0f, 65f);
             _launchSlideSpeed = Mathf.Max(0.5f, _launchSlideSpeed);
+            _shiftSlideDuration = Mathf.Max(0.15f, _shiftSlideDuration);
             _pendulumSpeed = Mathf.Max(0.1f, _pendulumSpeed);
             _pendulumAimSpeedMultiplier = Mathf.Clamp01(_pendulumAimSpeedMultiplier);
+            _launchRailWidth = Mathf.Max(0.005f, _launchRailWidth);
+            _arrivalPingDuration = Mathf.Max(0.1f, _arrivalPingDuration);
+            _arrivalPingMaxRadius = Mathf.Max(0.2f, _arrivalPingMaxRadius);
         }
 #endif
     }

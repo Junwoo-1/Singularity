@@ -94,7 +94,7 @@
 | `Assets/_Project/Scripts/Core/CameraViewportFitter.cs` *(리밸런싱)* | `StarForger.Core` | 기준 가로 월드 폭 `_targetWorldWidth`를 `6f → 10f`로 확장해 깊은 우주 시야 확보 |
 | `Assets/_Project/Scripts/UI/FloatingTextManager.cs` *(리밸런싱)* | `StarForger.UI` | 줌아웃 화각에 맞춰 월드 플로팅 텍스트 기본 크기(`3.8 → 5.2`) 및 상승 거리(`0.75 → 1.1`) 보정 |
 
-### 패치 1 — 코어 물리·손맛·밸런스 대수술 *(방금 완료)*
+### 패치 1 — 코어 물리·손맛·밸런스 대수술 (완료)
 | 파일 경로 | 네임스페이스 | 핵심 역할 |
 | :--- | :--- | :--- |
 | `Assets/_Project/Scripts/Core/GravitySimulator.cs` & `TargetStar.cs` | `StarForger.Core` / `Celestial` | 단일 진실 공급원 `IntegrateVelocity`(중력 + 접선 에너지 감쇠 `0.68/s`, 코로나 항력 최대 `1.8x`, 고속 보존 `0.36x`) 및 `SimulateTrajectoryClipped`(선분-원 천체 충돌 절단·호 길이 제한·비충돌 스윙바이 예고) 구현 |
@@ -102,8 +102,16 @@
 | `Assets/_Project/Scripts/Core/UpgradeManager.cs` / `AsteroidSpawner.cs` / `UpgradePanelUI.cs` | `StarForger.Core` / `Gameplay` / `UI` | 멀티샷 발당 질량 배율 감쇠(`1.00 / 0.65 / 0.52 / 0.44 / 0.38`, `EffectiveMassPerProjectile`), 점진적 확산 각도(`8° ~ 11°`) 및 UI 발당 배율(%) 표기 적용 |
 | `Assets/_Project/Scripts/Gameplay/TrajectoryPredictor.cs` | `StarForger.Gameplay` | 천체 표면 즉시 절단, 최대 호 길이 `8.0` 절단 + 끝단 30%(`0.70→1.00`) 페이드아웃, 사전 할당 Gradient 교체 기반 Zero-GC 황금빛 스윙바이 예고 컬러링 구현 |
 | `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` & `GravityWellVisualizer.cs` | `StarForger.Celestial` | 행성 파괴 히트박스 `85%` 관대화(`_hitboxRadiusRatio = 0.85f`), 스윙바이 반경 시각 반지름 `3.3배` 확장 및 슬림 오라(`alpha 0.21`, 두께 `0.022`) 조정 |
-| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` / `StarStageData.cs` / `StageLoader.cs` / `GameManager.cs` | `StarForger.Gameplay` / `Data` / `Core` | 비선형 저에너지 발사 커브(`_minLaunchSpeed 2.6`, 지수 `1.35`), 연타 방지 장전 쿨타임(`0.65s` + `0→1` 스케일/플래시 연출), 동적 발사대 3모드(`FixedCenter` / `ShiftOnShot` / `PendulumOrbit`) 구현 |
+| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` / `StarStageData.cs` / `StageLoader.cs` / `GameManager.cs` | `StarForger.Gameplay` / `Data` / `Core` | 비선형 저에너지 발사 커브, 연타 방지 장전 쿨타임(`0.65s` + `0→1` 스케일/플래시 연출), 동적 발사대 3모드(`FixedCenter` / `ShiftOnShot` / `PendulumOrbit`) 구현 |
 | `Assets/_Project/Scripts/Editor/AlphaStageGenerator.cs` *(패치 1 리밸런싱)* | `StarForger.Editor` | Stage 1~5 공전 각속도 `1.9~2.0배` 상향(`64~135°/s`, 교차 공전), `3.3x` 스윙바이 비겹침 궤도(`ΔR 1.25~1.35`) 및 스테이지별 동적 발사대 모드 배정 |
+
+### 패치 1.5 — 공전 궤도 트레일 + 동적 발사대 UX 개선 + 발사 힘 세분화 *(방금 완료)*
+| 파일 경로 | 네임스페이스 | 핵심 역할 |
+| :--- | :--- | :--- |
+| `Assets/_Project/Scripts/Celestial/OrbitalTrailEffect.cs` | `StarForger.Celestial` | 쌍성계 등 모든 공전 천체에 독립 부착 가능한 범용 `TrailRenderer` 궤도 잔상 (`110°` 각속도 비례 유지 시간 `0.45~3.2s`, 스케일 `25%` 시작 폭, `0.28→0` 알파, `ClearTrail()` 직선 잔상 차단) |
+| `Assets/_Project/Scripts/Celestial/OrbitingPlanet.cs` *(확장)* | `StarForger.Celestial` | `OrbitalTrailEffect` 자동 탐색/1회 자식 생성, `Configure`/`ResetOrbit`/`OnEnable` 시 위치 배치 직후 `ClearTrail()` 호출 보장 |
+| `Assets/_Project/Scripts/Gameplay/SlingshotController.cs` *(UX·커브 고도화)* | `StarForger.Gameplay` | 단일 진실 공급원 `CalculateLaunchVelocity` 도입, 최대 속도 `-27.4%` 하향(`18.7 → 13.57 u/s`), 드래그 범위 `+35.3%` 확장(`3.4 → 4.6`), 장력 링 색상 피드백(`하늘→노랑→주황/빨강`), 동적 발사대 시선 유도(하단 레일 `alpha 0.15`·SmoothStep `0.62s` 슬라이드·도착 예고 링·이동 트레일·도착 핑), `PendulumOrbit` 속도 완화(`0.85 → 0.48 rad/s`) 및 조준 중 완전 정지(`0.0x`) |
+| `Assets/_Project/Scripts/Core/GravitySimulator.cs` *(보조 보정)* | `StarForger.Core` | 하향된 최대 발사 속도(`13.57 u/s`)에 맞춰 고속 접선 감쇠 보존 구간을 `7.5 ~ 14.0 u/s`로 동기화 |
 
 ---
 
@@ -137,7 +145,7 @@
 | **`GameManager`** | `GameManager` | `_initialStageIndex = 0`, `_upgradeManager`, `_stageLoader`, `_slingshotController`, `_asteroidSpawner`, `_targetStar` |
 | **`StageLoader`** | `StageLoader` | `_stageDatabase` → `StageDatabase.asset`, `_planetPrefab` → `OrbitingPlanet.prefab`, `_targetStar` → `TestStar`, `_gameManager` |
 | **`UpgradeManager`** *(Phase 3-1 추가)* | `UpgradeManager` | 질량(`10`, `+5`, Max `20`, `30`, `1.35x`), 보유량(`+1`, Max `10`, `50`, `1.5x`), 멀티샷(`1~5발`, 발당 `100~38%`, 확산 `8~11°`, `100`, `1.8x`) |
-| **`GameplaySystems`** | `SlingshotController`, `AsteroidSpawner` | `SlingshotController`: 비선형 커브(`2.6~18.7`, 지수 `1.35`), 쿨타임 `0.65s`, 동적 발사대 / `AsteroidSpawner`: `EffectiveMassPerProjectile` 적용 |
+| **`GameplaySystems`** | `SlingshotController`, `AsteroidSpawner` | `SlingshotController`: 비선형 커브(`2.4~13.57`, 드래그 `4.6`, 지수 `1.35`), 장력 링 색상 피드백, 쿨타임 `0.65s`, 동적 발사대 UX(레일·예고 링·트레일·도착 핑, `Pendulum 0.48`) / `AsteroidSpawner`: `EffectiveMassPerProjectile` 적용 |
 | ↳ **`LaunchOrigin`** | `SpriteRenderer` | 발사 기준점 `(0, -5.2, 0)` (동적 발사대 이동 및 장전 `0→1` 스케일/플래시 연출 대상) |
 | ↳ **`TrajectoryLine`** | `LineRenderer`, `TrajectoryPredictor` | `TrajectoryPredictor`: `_stepCount = 55`, `_maxTrajectoryLength = 8.0`, 페이드 `0.70→1.00`, 천체 충돌 절단 및 황금 스윙바이 예고 |
 | **`TestStar`** | `SpriteRenderer`, `GravitySource`, `CircleCollider2D`, `TargetStar` | 위치 `(0, +1.6, 0)`, `StageLoader`가 스테이지별 데이터·아키타입으로 동적 초기화 |
@@ -164,7 +172,14 @@
 
 ---
 
-## 3. 다음 진행 예정 사항 (Next Steps)
+## 3. 향후 작업 로드맵 (Next Steps)
 
-### Phase 4 — 콘텐츠 확장 및 출시 폴리싱
-* 실제 천문 카탈로그 기반 다수 별 스테이지(CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
+### 패치 2 — UI/UX & 대규모 확장 기반
+* 도감/설정 버튼 확대 및 한 손 엄지 영역 재배치
+* 수백 개 실제 항성 스테이지 대응 탭/필터 및 가상화(Virtualized) 천체 도감 UI
+* 첫 실행 로딩 화면(스플래시/부트 시퀀스)
+* 안드로이드 하드웨어 뒤로가기 키 종료/모달 닫기 처리
+
+### 패치 3 — 볼륨 확장 후 엔드게임 과제 & 출시 폴리싱
+* 실제 천문 카탈로그 기반 대규모 별 스테이지(CSV/JSON 임포트 또는 에디터 생성기) 확장, URP 2D Bloom/발광 머티리얼 및 실제 오디오 에셋 연결
+* 업그레이드 만렙 이후 엔드게임 콘텐츠: 스테이지 3성 마스터리 시스템, 신규 천체 기믹(쌍성계·블랙홀·웜홀·아크 실드), 잔여 `StarDust` 영구 소비처 설계

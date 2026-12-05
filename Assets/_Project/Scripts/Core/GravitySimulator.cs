@@ -38,10 +38,10 @@ namespace StarForger.Core
         private const float CoronaOuterRadiusMultiplier = 3.4f;
 
         /// <summary>고속 스윙바이/강타 커브 샷의 에너지 보존이 시작되는 속도 기준 (u/s)</summary>
-        private const float HighSpeedPreserveStart = 9.0f;
+        private const float HighSpeedPreserveStart = 7.5f;
 
         /// <summary>최대 고속 보존 구간 폭 (u/s)</summary>
-        private const float HighSpeedPreserveSpan = 10.0f;
+        private const float HighSpeedPreserveSpan = 6.5f;
 
         /// <summary>고속 커브 샷에서 유지되는 최소 감쇠 비율 (항성 뒤편 선회 허용)</summary>
         private const float HighSpeedMinDecayFactor = 0.36f;
