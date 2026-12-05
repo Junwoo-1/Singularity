@@ -13,11 +13,11 @@ namespace StarForger.Celestial
         private const int RingSegmentCount = 48;
 
         [Header("중력장 링 기본 시각 설정")]
-        [Tooltip("평상시 행성 색상에 적용할 반투명 알파 값 (기본 0.25)")]
-        [SerializeField, Range(0.02f, 1f)] private float _baseAlpha = 0.25f;
+        [Tooltip("평상시 행성 색상에 적용할 반투명 알파 값 (기본 0.21)")]
+        [SerializeField, Range(0.02f, 1f)] private float _baseAlpha = 0.21f;
 
         [Tooltip("평상시 중력장 링의 선 두께 (월드 단위)")]
-        [SerializeField, Min(0.005f)] private float _baseLineWidth = 0.035f;
+        [SerializeField, Min(0.005f)] private float _baseLineWidth = 0.022f;
 
         [Tooltip("2D 씬에서 행성 뒤에 그려지도록 사용할 Z 오프셋")]
         [SerializeField] private float _ringLocalZOffset = 0.05f;
@@ -30,7 +30,7 @@ namespace StarForger.Celestial
         [SerializeField] private Color _pulseHighlightColor = new Color(1f, 0.93f, 0.55f, 1f);
 
         [Tooltip("스윙바이 발동 순간 링 두께가 확장되는 배수")]
-        [SerializeField, Min(1f)] private float _pulseWidthMultiplier = 2.4f;
+        [SerializeField, Min(1f)] private float _pulseWidthMultiplier = 2.2f;
 
         [Tooltip("펄스가 원래 반투명 상태로 복귀하는 데 걸리는 시간(실시간 초)")]
         [SerializeField, Min(0.05f)] private float _pulseDuration = 0.28f;

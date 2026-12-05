@@ -26,27 +26,29 @@ MonoBehaviour:
   archetype: {fileID: 11400000, guid: 9da03483386309940bf1d55df6075dcb, type: 2}
   targetMassScore: 90
   startingAmmo: 11
-  starGravityStrength: 32
-  starInfluenceRadius: 7
+  starGravityStrength: 72
+  starInfluenceRadius: 12
+  launchOriginMode: 1
+  launchArcHalfAngle: 34
   planets:
-  - orbitRadius: 1.55
-    angularSpeed: 55
+  - orbitRadius: 1.75
+    angularSpeed: 102
     initialAngle: 0
-    gravityStrength: 8.5
-    influenceRadius: 2.3
-    planetScale: 0.45
+    gravityStrength: 16
+    influenceRadius: 3.2
+    planetScale: 0.3
     planetColor: {r: 0.52, g: 0.82, b: 0.96, a: 1}
-  - orbitRadius: 1.85
-    angularSpeed: -46
+  - orbitRadius: 3
+    angularSpeed: -82
     initialAngle: 120
-    gravityStrength: 9.5
-    influenceRadius: 2.5
-    planetScale: 0.52
+    gravityStrength: 18
+    influenceRadius: 3.5
+    planetScale: 0.33
     planetColor: {r: 0.75, g: 0.65, b: 0.98, a: 1}
-  - orbitRadius: 2.1
-    angularSpeed: 38
+  - orbitRadius: 4.28
+    angularSpeed: 66
     initialAngle: 240
-    gravityStrength: 10.5
-    influenceRadius: 2.6
-    planetScale: 0.56
+    gravityStrength: 20
+    influenceRadius: 3.7
+    planetScale: 0.35
     planetColor: {r: 0.96, g: 0.58, b: 0.42, a: 1}

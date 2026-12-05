@@ -69,13 +69,13 @@ namespace StarForger.UI
         [SerializeField] private float _textZPosition = -1f;
 
         [Tooltip("충돌 지점 위로 텍스트가 생성될 초기 세로 오프셋 (월드 단위)")]
-        [SerializeField] private float _spawnYOffset = 0.35f;
+        [SerializeField] private float _spawnYOffset = 0.45f;
 
         [Tooltip("플로팅 텍스트가 위로 떠오르며 사라지는 총 지속 시간(실시간 초)")]
         [SerializeField, Min(0.15f)] private float _floatDuration = 0.85f;
 
         [Tooltip("지속 시간 동안 위로 상승하는 총 거리 (월드 단위)")]
-        [SerializeField, Min(0.05f)] private float _riseDistance = 0.75f;
+        [SerializeField, Min(0.05f)] private float _riseDistance = 1.1f;
 
         [Tooltip("투명해지기 시작하는 정규화 진행 비율 (0 ~ 0.95)")]
         [SerializeField, Range(0.1f, 0.95f)] private float _fadeStartNormalized = 0.55f;
@@ -103,7 +103,7 @@ namespace StarForger.UI
         [SerializeField, Min(0.1f)] private float _comboScoreScaleMultiplier = 1.32f;
 
         [Tooltip("_floatingTextPrefab 미할당 시 자동 생성되는 폴백 TextMeshPro의 기본 폰트 크기")]
-        [SerializeField, Min(0.5f)] private float _fallbackFontSize = 3.8f;
+        [SerializeField, Min(0.5f)] private float _fallbackFontSize = 5.2f;
 
         [Tooltip("_floatingTextPrefab 미할당 시 적용할 Sorting Order")]
         [SerializeField] private int _fallbackSortingOrder = 25;

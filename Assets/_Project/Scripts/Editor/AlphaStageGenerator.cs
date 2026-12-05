@@ -24,62 +24,62 @@ namespace StarForger.Editor
             EnsureFolderExists(ArchetypesFolderPath);
             EnsureFolderExists(StagesFolderPath);
 
-            // 1. 천체 유형별 공유 프리셋(Archetype) 생성
+            // 1. 천체 유형별 공유 프리셋(Archetype) 생성 (카메라 가로 폭 10.0 기준 줌아웃 스케일)
             CreateOrUpdateArchetype(
                 "Archetype_Protostar.asset",
                 StarEvolutionTier.Protostar,
                 "원시성",
                 new Color(1f, 0.58f, 0.25f, 1f),
-                0.8f);
+                0.62f);
 
             StarArchetypeData redDwarf = CreateOrUpdateArchetype(
                 "Archetype_RedDwarf.asset",
                 StarEvolutionTier.RedDwarf,
                 "적색왜성",
                 new Color(1f, 0.38f, 0.24f, 1f),
-                0.85f);
+                0.66f);
 
             StarArchetypeData mainSequence = CreateOrUpdateArchetype(
                 "Archetype_MainSequence.asset",
                 StarEvolutionTier.MainSequence,
                 "주계열성",
                 new Color(1f, 0.85f, 0.35f, 1f),
-                1.0f);
+                0.76f);
 
             CreateOrUpdateArchetype(
                 "Archetype_Subgiant.asset",
                 StarEvolutionTier.Subgiant,
                 "준거성",
                 new Color(1f, 0.78f, 0.48f, 1f),
-                1.15f);
+                0.84f);
 
             CreateOrUpdateArchetype(
                 "Archetype_RedGiant.asset",
                 StarEvolutionTier.RedGiant,
                 "적색거성",
                 new Color(1f, 0.34f, 0.16f, 1f),
-                1.35f);
+                0.90f);
 
             StarArchetypeData supergiant = CreateOrUpdateArchetype(
                 "Archetype_Supergiant.asset",
                 StarEvolutionTier.Supergiant,
                 "초거성",
                 new Color(1f, 0.26f, 0.15f, 1f),
-                1.5f);
+                0.96f);
 
             StarArchetypeData whiteDwarf = CreateOrUpdateArchetype(
                 "Archetype_WhiteDwarf.asset",
                 StarEvolutionTier.WhiteDwarf,
                 "백색왜성",
                 new Color(0.75f, 0.92f, 1f, 1f),
-                0.6f);
+                0.46f);
 
             CreateOrUpdateArchetype(
                 "Archetype_NeutronStar.asset",
                 StarEvolutionTier.NeutronStar,
                 "중성자별",
                 new Color(0.55f, 0.82f, 1f, 1f),
-                0.45f);
+                0.38f);
 
             // 2. 실제 우주 유명 별 5종 스테이지 생성
             List<StarStageData> generatedStages = new List<StarStageData>(5)
@@ -128,19 +128,21 @@ namespace StarForger.Editor
             stage.archetype = archetype;
             stage.targetMassScore = 40f;
             stage.startingAmmo = 6;
-            stage.starGravityStrength = 20f;
-            stage.starInfluenceRadius = 6.0f;
+            stage.starGravityStrength = 48f;
+            stage.starInfluenceRadius = 10.5f;
+            stage.launchOriginMode = LaunchOriginMode.FixedCenter;
+            stage.launchArcHalfAngle = 0f;
 
             stage.planets = new List<PlanetOrbitConfig>
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.55f,
-                    angularSpeed = 38f,
-                    initialAngle = 255f,
-                    gravityStrength = 7.5f,
-                    influenceRadius = 2.4f,
-                    planetScale = 0.5f,
+                    orbitRadius = 2.15f,
+                    angularSpeed = 72f,
+                    initialAngle = 250f,
+                    gravityStrength = 14.0f,
+                    influenceRadius = 3.2f,
+                    planetScale = 0.36f,
                     planetColor = new Color(0.52f, 0.78f, 0.96f, 1f)
                 }
             };
@@ -163,29 +165,31 @@ namespace StarForger.Editor
             stage.archetype = archetype;
             stage.targetMassScore = 60f;
             stage.startingAmmo = 8;
-            stage.starGravityStrength = 25f;
-            stage.starInfluenceRadius = 6.2f;
+            stage.starGravityStrength = 60f;
+            stage.starInfluenceRadius = 11.0f;
+            stage.launchOriginMode = LaunchOriginMode.ShiftOnShot;
+            stage.launchArcHalfAngle = 28f;
 
             stage.planets = new List<PlanetOrbitConfig>
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.48f,
-                    angularSpeed = 48f,
-                    initialAngle = 240f,
-                    gravityStrength = 8.0f,
-                    influenceRadius = 2.4f,
-                    planetScale = 0.5f,
+                    orbitRadius = 2.00f,
+                    angularSpeed = 88f,
+                    initialAngle = 235f,
+                    gravityStrength = 15.5f,
+                    influenceRadius = 3.3f,
+                    planetScale = 0.32f,
                     planetColor = new Color(0.42f, 0.72f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.05f,
-                    angularSpeed = -34f,
-                    initialAngle = 60f,
-                    gravityStrength = 9.0f,
-                    influenceRadius = 2.6f,
-                    planetScale = 0.58f,
+                    orbitRadius = 3.35f,
+                    angularSpeed = -64f,
+                    initialAngle = 55f,
+                    gravityStrength = 17.5f,
+                    influenceRadius = 3.6f,
+                    planetScale = 0.36f,
                     planetColor = new Color(0.65f, 0.62f, 0.95f, 1f)
                 }
             };
@@ -208,29 +212,31 @@ namespace StarForger.Editor
             stage.archetype = archetype;
             stage.targetMassScore = 70f;
             stage.startingAmmo = 9;
-            stage.starGravityStrength = 35f;
-            stage.starInfluenceRadius = 6.5f;
+            stage.starGravityStrength = 78f;
+            stage.starInfluenceRadius = 11.5f;
+            stage.launchOriginMode = LaunchOriginMode.ShiftOnShot;
+            stage.launchArcHalfAngle = 32f;
 
             stage.planets = new List<PlanetOrbitConfig>
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.45f,
-                    angularSpeed = 62f,
+                    orbitRadius = 2.00f,
+                    angularSpeed = 112f,
                     initialAngle = 45f,
-                    gravityStrength = 9.5f,
-                    influenceRadius = 2.5f,
-                    planetScale = 0.5f,
+                    gravityStrength = 18.0f,
+                    influenceRadius = 3.4f,
+                    planetScale = 0.32f,
                     planetColor = new Color(0.45f, 0.88f, 0.92f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.0f,
-                    angularSpeed = -52f,
+                    orbitRadius = 3.35f,
+                    angularSpeed = -90f,
                     initialAngle = 225f,
-                    gravityStrength = 10.5f,
-                    influenceRadius = 2.7f,
-                    planetScale = 0.55f,
+                    gravityStrength = 20.0f,
+                    influenceRadius = 3.7f,
+                    planetScale = 0.36f,
                     planetColor = new Color(0.92f, 0.64f, 0.42f, 1f)
                 }
             };
@@ -253,39 +259,41 @@ namespace StarForger.Editor
             stage.archetype = archetype;
             stage.targetMassScore = 90f;
             stage.startingAmmo = 11;
-            stage.starGravityStrength = 32f;
-            stage.starInfluenceRadius = 7.0f;
+            stage.starGravityStrength = 72f;
+            stage.starInfluenceRadius = 12.0f;
+            stage.launchOriginMode = LaunchOriginMode.ShiftOnShot;
+            stage.launchArcHalfAngle = 34f;
 
             stage.planets = new List<PlanetOrbitConfig>
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.55f,
-                    angularSpeed = 55f,
+                    orbitRadius = 1.75f,
+                    angularSpeed = 102f,
                     initialAngle = 0f,
-                    gravityStrength = 8.5f,
-                    influenceRadius = 2.3f,
-                    planetScale = 0.45f,
+                    gravityStrength = 16.0f,
+                    influenceRadius = 3.2f,
+                    planetScale = 0.30f,
                     planetColor = new Color(0.52f, 0.82f, 0.96f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.85f,
-                    angularSpeed = -46f,
+                    orbitRadius = 3.00f,
+                    angularSpeed = -82f,
                     initialAngle = 120f,
-                    gravityStrength = 9.5f,
-                    influenceRadius = 2.5f,
-                    planetScale = 0.52f,
+                    gravityStrength = 18.0f,
+                    influenceRadius = 3.5f,
+                    planetScale = 0.33f,
                     planetColor = new Color(0.75f, 0.65f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 2.10f,
-                    angularSpeed = 38f,
+                    orbitRadius = 4.28f,
+                    angularSpeed = 66f,
                     initialAngle = 240f,
-                    gravityStrength = 10.5f,
-                    influenceRadius = 2.6f,
-                    planetScale = 0.56f,
+                    gravityStrength = 20.0f,
+                    influenceRadius = 3.7f,
+                    planetScale = 0.35f,
                     planetColor = new Color(0.96f, 0.58f, 0.42f, 1f)
                 }
             };
@@ -308,29 +316,31 @@ namespace StarForger.Editor
             stage.archetype = archetype;
             stage.targetMassScore = 80f;
             stage.startingAmmo = 10;
-            stage.starGravityStrength = 55f;
-            stage.starInfluenceRadius = 7.5f;
+            stage.starGravityStrength = 115f;
+            stage.starInfluenceRadius = 12.5f;
+            stage.launchOriginMode = LaunchOriginMode.PendulumOrbit;
+            stage.launchArcHalfAngle = 32f;
 
             stage.planets = new List<PlanetOrbitConfig>
             {
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.45f,
-                    angularSpeed = 75f,
+                    orbitRadius = 2.00f,
+                    angularSpeed = 135f,
                     initialAngle = 90f,
-                    gravityStrength = 11.5f,
-                    influenceRadius = 2.5f,
-                    planetScale = 0.48f,
+                    gravityStrength = 22.0f,
+                    influenceRadius = 3.5f,
+                    planetScale = 0.32f,
                     planetColor = new Color(0.45f, 0.92f, 0.98f, 1f)
                 },
                 new PlanetOrbitConfig
                 {
-                    orbitRadius = 1.98f,
-                    angularSpeed = -62f,
+                    orbitRadius = 3.35f,
+                    angularSpeed = -110f,
                     initialAngle = 270f,
-                    gravityStrength = 12.5f,
-                    influenceRadius = 2.7f,
-                    planetScale = 0.52f,
+                    gravityStrength = 24.0f,
+                    influenceRadius = 3.8f,
+                    planetScale = 0.36f,
                     planetColor = new Color(0.86f, 0.68f, 1f, 1f)
                 }
             };

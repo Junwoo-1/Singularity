@@ -16,4 +16,4 @@ MonoBehaviour:
   tierDisplayName: "\uC900\uAC70\uC131"
   starSprite: {fileID: 0}
   starTintColor: {r: 1, g: 0.78, b: 0.48, a: 1}
-  defaultBaseScale: 1.15
+  defaultBaseScale: 0.84

@@ -18,10 +18,10 @@ namespace StarForger.Celestial
 
         [Header("링 게이지 형태 및 채움 설정")]
         [Tooltip("중심 별 로컬 좌표 기준 에너지 링 반지름 (별 스프라이트 반지름 0.5보다 약간 크게 권장)")]
-        [SerializeField, Min(0.2f)] private float _ringLocalRadius = 0.66f;
+        [SerializeField, Min(0.2f)] private float _ringLocalRadius = 0.65f;
 
         [Tooltip("에너지 링의 기본 선 두께 (월드 단위)")]
-        [SerializeField, Min(0.01f)] private float _baseLineWidth = 0.065f;
+        [SerializeField, Min(0.01f)] private float _baseLineWidth = 0.055f;
 
         [Tooltip("2D 씬에서 별 앞에 렌더링될 로컬 Z 오프셋")]
         [SerializeField] private float _localZOffset = -0.05f;

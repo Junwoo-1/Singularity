@@ -207,6 +207,11 @@ namespace StarForger.Core
             _currentState = _pendingEnterLobbyOnLoad ? GameState.Lobby : GameState.Playing;
             _pendingEnterLobbyOnLoad = true;
 
+            if (_slingshotController != null)
+            {
+                _slingshotController.ResetCooldownImmediate();
+            }
+
             RefreshSlingshotInputState();
 
             OnStageLoaded?.Invoke(_currentStageData, _currentStageIndex);
@@ -308,6 +313,11 @@ namespace StarForger.Core
             _lastEarnedStarDust = 0;
             _currentState = enterLobby ? GameState.Lobby : GameState.Playing;
             _pendingEnterLobbyOnLoad = true;
+
+            if (_slingshotController != null)
+            {
+                _slingshotController.ResetCooldownImmediate();
+            }
 
             RefreshSlingshotInputState();
 

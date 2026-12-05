@@ -14,13 +14,13 @@ namespace StarForger.Celestial
 
         [Header("중력 물리 설정")]
         [Tooltip("중력 세기 (G * 천체 질량에 해당하는 값)")]
-        [SerializeField, Min(0f)] private float _gravityStrength = 25f;
+        [SerializeField, Min(0f)] private float _gravityStrength = 60f;
 
         [Tooltip("중력이 적용되는 최대 영향 반경 (월드 단위)")]
-        [SerializeField, Min(0.1f)] private float _influenceRadius = 6f;
+        [SerializeField, Min(0.1f)] private float _influenceRadius = 10.5f;
 
         [Tooltip("천체 중심 부근 무한 가속을 방지하기 위한 최소 거리 클램핑 값")]
-        [SerializeField, Min(0.05f)] private float _minDistance = 0.5f;
+        [SerializeField, Min(0.05f)] private float _minDistance = 0.4f;
 
         private Transform _cachedTransform;
         private OrbitingPlanet _orbitingPlanet;

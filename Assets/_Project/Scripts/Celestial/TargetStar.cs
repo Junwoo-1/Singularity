@@ -1,4 +1,5 @@
 using System;
+using StarForger.Core;
 using UnityEngine;
 
 namespace StarForger.Celestial
@@ -18,14 +19,14 @@ namespace StarForger.Celestial
         [SerializeField, Min(0.1f)] private float _targetMassScore = 100f;
 
         [Tooltip("질량 0일 때의 중심 별 기본 스케일")]
-        [SerializeField, Min(0.1f)] private float _baseScale = 1f;
+        [SerializeField, Min(0.1f)] private float _baseScale = 0.76f;
 
         [Tooltip("목표 질량 100% 달성 시 기본 스케일 대비 최대 성장 배수")]
-        [SerializeField, Min(1f)] private float _maxScaleMultiplier = 1.5f;
+        [SerializeField, Min(1f)] private float _maxScaleMultiplier = 1.35f;
 
         [Header("흡수 타격감(Hit Juice) 연출")]
         [Tooltip("운석 흡수 순간 일시적으로 팽창하는 추가 스케일 크기")]
-        [SerializeField, Min(0f)] private float _punchScaleAmount = 0.15f;
+        [SerializeField, Min(0f)] private float _punchScaleAmount = 0.12f;
 
         [Tooltip("팽창된 스케일이 목표 스케일로 부드럽게 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
@@ -83,6 +84,19 @@ namespace StarForger.Celestial
             }
         }
 
+        /// <summary>현재 스케일이 반영된 중심 별의 물리 충돌 월드 반경</summary>
+        public float CollisionWorldRadius
+        {
+            get
+            {
+                float colliderLocalRadius = _circleCollider != null ? _circleCollider.radius : 0.5f;
+                float scale = _currentScale > 0f
+                    ? _currentScale
+                    : (_cachedTransform != null ? Mathf.Max(_cachedTransform.localScale.x, _cachedTransform.localScale.y) : _baseScale);
+                return Mathf.Max(0.05f, colliderLocalRadius * Mathf.Max(0.1f, scale));
+            }
+        }
+
         /// <summary>Hit Flash가 적용되지 않은 중심 별의 고유 색상</summary>
         public Color StarColor => _baseStarColor;
 
@@ -108,9 +122,21 @@ namespace StarForger.Celestial
             }
         }
 
+        private void OnEnable()
+        {
+            EnsureComponentsCached();
+            GravitySimulator.RegisterPrimaryStar(this);
+        }
+
         private void OnDisable()
         {
+            GravitySimulator.UnregisterPrimaryStar(this);
             RestoreBaseColorImmediate();
+        }
+
+        private void OnDestroy()
+        {
+            GravitySimulator.UnregisterPrimaryStar(this);
         }
 
         private void Update()

@@ -144,16 +144,20 @@ namespace StarForger.Editor
             DeactivateLegacyHudChildren(canvasTransform, completedItems);
 
             // 4. 신규 하이퍼캐주얼 UI 계층 생성/갱신 (그리기 순서: 뒤 -> 앞)
+            // 4-0. SafeAreaRoot (상단 상태바/노치 및 하단 내비게이션 바 회피용 비차단 Safe Area 컨테이너)
+            RectTransform safeAreaRoot = BuildSafeAreaContainer(canvasTransform, "SafeAreaRoot");
+            completedItems.Add("SafeAreaRoot 생성 및 SafeAreaFitter 부착 (상단 HUD · 하단 운석 바 · 로비 안전 영역 보호)");
+
             // 4-1. TopProgressHUD (우상단 재화/도감/설정 + 상단 중앙 Helix Jump 진행 바 + 별 이름/등급)
-            TopHudRefs topHudRefs = BuildTopProgressHud(canvasTransform, uiPanelSprite, circleSprite, fontAsset, completedItems);
+            TopHudRefs topHudRefs = BuildTopProgressHud(safeAreaRoot, canvasTransform, uiPanelSprite, circleSprite, fontAsset, completedItems);
 
             // 4-2. AmmoIconBar (하단 15개 사전 풀링 운석 아이콘 바)
-            AmmoIconBarUI ammoIconBar = BuildAmmoIconBar(canvasTransform, gameManager, circleSprite, fontAsset, completedItems);
+            AmmoIconBarUI ammoIconBar = BuildAmmoIconBar(safeAreaRoot, canvasTransform, gameManager, circleSprite, fontAsset, completedItems);
 
             // 4-3. LobbyOverlay (심리스 로비: 풀스크린 Raycast 차단 없음, 타이틀 + 드래그 가이드 + 하단 3종 업그레이드)
-            LobbyRefs lobbyRefs = BuildLobbyOverlay(canvasTransform, upgradeManager, uiPanelSprite, fontAsset, completedItems);
+            LobbyRefs lobbyRefs = BuildLobbyOverlay(safeAreaRoot, canvasTransform, upgradeManager, uiPanelSprite, fontAsset, completedItems);
 
-            // 4-4. DopamineResultPanel (클리어 보상 카운팅/대형 NEXT + 실패 진화% 게이지/인라인 업그레이드/RETRY)
+            // 4-4. DopamineResultPanel (풀스크린 어두운 배경 + 내부 SafeAreaContent에 ClearView/FailView 배치)
             ResultPanelUI resultPanel = BuildDopamineResultPanel(
                 canvasTransform,
                 gameManager,
@@ -162,14 +166,20 @@ namespace StarForger.Editor
                 fontAsset,
                 completedItems);
 
-            // 4-5. 기존 EncyclopediaPanel을 결과 패널 위로 이동 (최상위 직전)
-            if (encyclopediaPanel != null && encyclopediaPanel.transform.parent == canvasTransform)
+            // 4-5. 기존 EncyclopediaPanel을 결과 패널 위로 이동 및 SafeAreaFitter 부착
+            if (encyclopediaPanel != null)
             {
-                encyclopediaPanel.transform.SetAsLastSibling();
-                completedItems.Add("EncyclopediaPanel 형제 순서 정렬 (결과 패널 상위)");
+                if (encyclopediaPanel.transform.parent == canvasTransform)
+                {
+                    encyclopediaPanel.transform.SetAsLastSibling();
+                }
+
+                GetOrAddComponent<SafeAreaFitter>(encyclopediaPanel.gameObject);
+                EditorUtility.SetDirty(encyclopediaPanel.gameObject);
+                completedItems.Add("EncyclopediaPanel 형제 순서 정렬 및 SafeAreaFitter 부착");
             }
 
-            // 4-6. SettingsPanel (최상위 모달: 사운드 ON/OFF, 진동 ON/OFF, 2회 클릭 데이터 초기화, 닫기)
+            // 4-6. SettingsPanel (최상위 모달: 풀스크린 배경 + 내부 SafeAreaContent)
             SettingsPanelUI settingsPanel = BuildSettingsPanel(
                 canvasTransform,
                 gameManager,
@@ -265,8 +275,8 @@ namespace StarForger.Editor
             lineRenderer.numCornerVertices = 4;
             lineRenderer.shadowCastingMode = ShadowCastingMode.Off;
             lineRenderer.receiveShadows = false;
-            lineRenderer.startWidth = 0.065f;
-            lineRenderer.endWidth = 0.065f;
+            lineRenderer.startWidth = 0.055f;
+            lineRenderer.endWidth = 0.055f;
 
             SpriteRenderer starSpriteRenderer = targetStar.GetComponent<SpriteRenderer>();
             if (starSpriteRenderer != null)
@@ -377,16 +387,34 @@ namespace StarForger.Editor
             }
         }
 
+        private static RectTransform BuildSafeAreaContainer(Transform parent, string containerName)
+        {
+            RectTransform safeRect = FindOrCreateUIObject(parent, containerName);
+            safeRect.SetAsLastSibling();
+            SetStretchRect(safeRect, Vector2.zero, Vector2.zero);
+
+            Image strayImage = safeRect.GetComponent<Image>();
+            if (strayImage != null)
+            {
+                Undo.DestroyObjectImmediate(strayImage);
+            }
+
+            SafeAreaFitter fitter = GetOrAddComponent<SafeAreaFitter>(safeRect.gameObject);
+            EditorUtility.SetDirty(fitter);
+            return safeRect;
+        }
+
         private static TopHudRefs BuildTopProgressHud(
-            Transform canvasTransform,
+            Transform parentTransform,
+            Transform legacyCanvasTransform,
             Sprite uiPanelSprite,
             Sprite circleSprite,
             TMP_FontAsset fontAsset,
             List<string> completedItems)
         {
-            RectTransform topHud = FindOrCreateUIObject(canvasTransform, "TopProgressHUD");
+            RectTransform topHud = FindOrReparentUIObject(parentTransform, legacyCanvasTransform, "TopProgressHUD");
             topHud.SetAsLastSibling();
-            SetTopStretchRect(topHud, 270f, 36f, 0f, 0f);
+            SetTopStretchRect(topHud, 270f, 16f, 0f, 0f);
 
             // 1. 최상단 우측 액션 바 (StarDust 필 + [도감] + [설정])
             RectTransform actionRow = FindOrCreateUIObject(topHud, "TopActionRow");
@@ -540,15 +568,16 @@ namespace StarForger.Editor
         }
 
         private static AmmoIconBarUI BuildAmmoIconBar(
-            Transform canvasTransform,
+            Transform parentTransform,
+            Transform legacyCanvasTransform,
             GameManager gameManager,
             Sprite circleSprite,
             TMP_FontAsset fontAsset,
             List<string> completedItems)
         {
-            RectTransform barRoot = FindOrCreateUIObject(canvasTransform, "AmmoIconBar");
+            RectTransform barRoot = FindOrReparentUIObject(parentTransform, legacyCanvasTransform, "AmmoIconBar");
             barRoot.SetAsLastSibling();
-            SetAnchoredRect(barRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(860f, 64f));
+            SetAnchoredRect(barRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(860f, 64f));
 
             AmmoIconBarUI ammoIconBar = GetOrAddComponent<AmmoIconBarUI>(barRoot.gameObject);
 
@@ -624,14 +653,15 @@ namespace StarForger.Editor
         }
 
         private static LobbyRefs BuildLobbyOverlay(
-            Transform canvasTransform,
+            Transform parentTransform,
+            Transform legacyCanvasTransform,
             UpgradeManager upgradeManager,
             Sprite uiPanelSprite,
             TMP_FontAsset fontAsset,
             List<string> completedItems)
         {
             // 심리스 로비 핵심: 루트와 컨테이너에는 절대로 raycastTarget Image를 붙이지 않는다!
-            RectTransform lobbyRoot = FindOrCreateUIObject(canvasTransform, "LobbyOverlay");
+            RectTransform lobbyRoot = FindOrReparentUIObject(parentTransform, legacyCanvasTransform, "LobbyOverlay");
             lobbyRoot.SetAsLastSibling();
             SetStretchRect(lobbyRoot, Vector2.zero, Vector2.zero);
 
@@ -652,7 +682,7 @@ namespace StarForger.Editor
 
             // 1. 로비 게임 타이틀 로고 (상단 진행 바 아래, 별 위쪽 여백)
             RectTransform titleGroup = FindOrCreateUIObject(slideContent, "TitleLogoGroup");
-            SetAnchoredRect(titleGroup, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -315f), new Vector2(920f, 146f));
+            SetAnchoredRect(titleGroup, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -300f), new Vector2(920f, 146f));
 
             TMP_Text titleText = CreateOrUpdateText(
                 titleGroup,
@@ -683,7 +713,7 @@ namespace StarForger.Editor
 
             // 2. 드래그 가이드 (하단 업그레이드 위, raycastTarget = false로 어디든 터치 즉시 발사 조준)
             RectTransform dragGuide = FindOrCreateUIObject(slideContent, "DragGuide");
-            SetAnchoredRect(dragGuide, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 435f), new Vector2(720f, 92f));
+            SetAnchoredRect(dragGuide, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 400f), new Vector2(720f, 92f));
 
             TMP_Text dragHeadline = CreateOrUpdateText(
                 dragGuide,
@@ -719,7 +749,7 @@ namespace StarForger.Editor
                 uiPanelSprite,
                 fontAsset);
             RectTransform upgradeRect = lobbyUpgradePanel.GetComponent<RectTransform>();
-            SetAnchoredRect(upgradeRect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 132f), new Vector2(996f, 214f));
+            SetAnchoredRect(upgradeRect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 108f), new Vector2(996f, 214f));
 
             lobbyRoot.gameObject.SetActive(true);
             completedItems.Add("LobbyOverlay 생성 (비차단 심리스 드래그 구조 + 타이틀 + 드래그 가이드 + 3종 업그레이드)");
@@ -754,9 +784,10 @@ namespace StarForger.Editor
             canvasGroup.blocksRaycasts = true;
 
             ResultPanelUI resultPanel = GetOrAddComponent<ResultPanelUI>(root.gameObject);
+            RectTransform safeContent = BuildSafeAreaContainer(root, "SafeAreaContent");
 
             // === 1. 클리어 뷰 (ClearView) ===
-            RectTransform clearGroup = FindOrCreateUIObject(root, "ClearView");
+            RectTransform clearGroup = FindOrReparentUIObject(safeContent, root, "ClearView");
             SetAnchoredRect(clearGroup, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(920f, 940f));
             ConfigureImage(clearGroup.gameObject, uiPanelSprite, ModalCardColor, Image.Type.Sliced, raycastTarget: true);
 
@@ -831,7 +862,7 @@ namespace StarForger.Editor
             SetAnchoredRect(nextButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(660f, 142f));
 
             // === 2. 실패 뷰 (FailView) ===
-            RectTransform failGroup = FindOrCreateUIObject(root, "FailView");
+            RectTransform failGroup = FindOrReparentUIObject(safeContent, root, "FailView");
             SetAnchoredRect(failGroup, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(980f, 1080f));
             ConfigureImage(failGroup.gameObject, uiPanelSprite, ModalCardColor, Image.Type.Sliced, raycastTarget: true);
 
@@ -963,8 +994,9 @@ namespace StarForger.Editor
             ConfigureImage(root.gameObject, null, ModalDimColor, Image.Type.Simple, raycastTarget: true);
 
             SettingsPanelUI settingsPanel = GetOrAddComponent<SettingsPanelUI>(root.gameObject);
+            RectTransform safeContent = BuildSafeAreaContainer(root, "SafeAreaContent");
 
-            RectTransform card = FindOrCreateUIObject(root, "SettingsCard");
+            RectTransform card = FindOrReparentUIObject(safeContent, root, "SettingsCard");
             SetAnchoredRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 760f));
             ConfigureImage(card.gameObject, uiPanelSprite, ModalCardColor, Image.Type.Sliced, raycastTarget: true);
 
@@ -1448,6 +1480,33 @@ namespace StarForger.Editor
             image.raycastTarget = raycastTarget;
             EditorUtility.SetDirty(image);
             return image;
+        }
+
+        private static RectTransform FindOrReparentUIObject(Transform desiredParent, Transform legacyFallbackParent, string objectName)
+        {
+            Transform existing = desiredParent.Find(objectName);
+            if (existing == null && legacyFallbackParent != null && legacyFallbackParent != desiredParent)
+            {
+                Transform legacy = legacyFallbackParent.Find(objectName);
+                if (legacy != null)
+                {
+                    Undo.SetTransformParent(legacy, desiredParent, false, $"Move {objectName} to {desiredParent.name}");
+                    existing = legacy;
+                }
+            }
+
+            if (existing != null)
+            {
+                RectTransform existingRect = GetOrAddComponent<RectTransform>(existing.gameObject);
+                existingRect.localScale = Vector3.one;
+                existingRect.localRotation = Quaternion.identity;
+                Vector3 pos3D = existingRect.anchoredPosition3D;
+                pos3D.z = 0f;
+                existingRect.anchoredPosition3D = pos3D;
+                return existingRect;
+            }
+
+            return FindOrCreateUIObject(desiredParent, objectName);
         }
 
         private static RectTransform FindOrCreateUIObject(Transform parent, string objectName)

@@ -31,7 +31,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.25, y: 0.25, z: 1}
+  m_LocalScale: {x: 0.22, y: 0.22, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -170,8 +170,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 333883e5dc55eb444a361bbeb3a180ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Gameplay.AsteroidProjectile
-  _maxLifetime: 8
-  _outOfBoundsRadius: 15
+  _maxLifetime: 9
+  _outOfBoundsRadius: 22
   _rotationLerpSpeed: 15
   _rotationOffsetDegrees: 0
   _massScore: 10
@@ -224,7 +224,7 @@ TrailRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 4
   m_MaskInteraction: 0
-  m_Time: 0.22
+  m_Time: 0.26
   m_PreviewTimeScale: 1
   m_Parameters:
     serializedVersion: 3
@@ -234,7 +234,7 @@ TrailRenderer:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 0.17985535
+        value: 0.13
         inSlope: 0
         outSlope: 0
         tangentMode: 0

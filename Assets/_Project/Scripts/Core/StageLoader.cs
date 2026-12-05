@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using StarForger.Celestial;
 using StarForger.Data;
+using StarForger.Gameplay;
 using UnityEngine;
 
 namespace StarForger.Core
@@ -27,6 +28,9 @@ namespace StarForger.Core
 
         [Tooltip("스테이지 로드 후 탄약 및 플레이 상태를 초기화할 GameManager")]
         [SerializeField] private GameManager _gameManager = null;
+
+        [Tooltip("스테이지별 동적 발사대 모드를 적용할 SlingshotController (비워 두면 자동 탐색)")]
+        [SerializeField] private SlingshotController _slingshotController = null;
 
         private readonly List<OrbitingPlanet> _planetPool = new List<OrbitingPlanet>(8);
         private readonly List<OrbitingPlanet> _activePlanets = new List<OrbitingPlanet>(8);
@@ -103,6 +107,15 @@ namespace StarForger.Core
             // 스테이지 설정에 맞게 공전 행성 풀에서 활성화 및 초기화
             SpawnConfiguredPlanets(stageData);
 
+            // 스테이지 설정에 맞게 동적 발사대(FixedCenter / ShiftOnShot / PendulumOrbit) 구성
+            if (_slingshotController != null)
+            {
+                _slingshotController.ConfigureLaunchOrigin(
+                    stageData.launchOriginMode,
+                    stageData.launchArcHalfAngle,
+                    _targetStar != null ? _targetStar.transform : null);
+            }
+
             // GameManager 탄약 및 상태 초기화
             if (_gameManager != null)
             {
@@ -122,6 +135,11 @@ namespace StarForger.Core
             if (_gameManager == null)
             {
                 _gameManager = FindFirstObjectByType<GameManager>();
+            }
+
+            if (_slingshotController == null)
+            {
+                _slingshotController = FindFirstObjectByType<SlingshotController>();
             }
 
             if (_planetContainer == null)

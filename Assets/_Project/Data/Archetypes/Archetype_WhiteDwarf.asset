@@ -16,4 +16,4 @@ MonoBehaviour:
   tierDisplayName: "\uBC31\uC0C9\uC65C\uC131"
   starSprite: {fileID: 0}
   starTintColor: {r: 0.75, g: 0.92, b: 1, a: 1}
-  defaultBaseScale: 0.6
+  defaultBaseScale: 0.46

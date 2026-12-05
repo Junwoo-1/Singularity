@@ -25,7 +25,7 @@ namespace StarForger.Celestial
         [SerializeField] private Transform _orbitCenter = null;
 
         [Tooltip("기준점으로부터의 공전 반지름 (월드 단위)")]
-        [SerializeField, Min(0.1f)] private float _orbitRadius = 2.2f;
+        [SerializeField, Min(0.1f)] private float _orbitRadius = 2.15f;
 
         [Tooltip("초당 공전 각속도 (도/초 단위. 양수 = 반시계 방향, 음수 = 시계 방향)")]
         [SerializeField] private float _angularSpeed = 45f;
@@ -40,15 +40,18 @@ namespace StarForger.Celestial
         [Tooltip("팽창된 스케일이 원래 크기로 복귀하는 보간 속도")]
         [SerializeField, Min(0.1f)] private float _scaleLerpSpeed = 12f;
 
-        [Header("스윙바이(Swing-by) 감지 설정")]
-        [Tooltip("스윙바이 감지 반경 직접 지정 값 (0 이하이면 행성 물리 반경 배율 및 중력 영향 반경 기준으로 자동 계산)")]
+        [Header("스윙바이(Swing-by) 감지 및 관대한 히트박스 설정")]
+        [Tooltip("스윙바이 감지 반경 직접 지정 값 (0 이하이면 행성 시각 반지름 배율 및 중력 영향 반경 기준으로 자동 계산)")]
         [SerializeField, Min(0f)] private float _swingByRadius = 0f;
 
-        [Tooltip("_swingByRadius가 0일 때 행성 물리 충돌 반경에 곱할 자동 스윙바이 반경 배수")]
-        [SerializeField, Min(1.2f)] private float _swingByRadiusMultiplier = 2.6f;
+        [Tooltip("_swingByRadius가 0일 때 행성 시각 반지름에 곱할 자동 스윙바이 반경 배수 (권장 3.2 ~ 3.5)")]
+        [SerializeField, Min(1.2f)] private float _swingByRadiusMultiplier = 3.3f;
 
         [Tooltip("_swingByRadius가 0일 때 중력 영향 반경 대비 스윙바이 반경 상한 비율")]
-        [SerializeField, Range(0.2f, 1f)] private float _swingByInfluenceRatio = 0.7f;
+        [SerializeField, Range(0.2f, 1f)] private float _swingByInfluenceRatio = 0.65f;
+
+        [Tooltip("시각적 행성 스프라이트 반지름 대비 실제 파괴 충돌체(CircleCollider2D) 반경 비율 (0.85 = 85% 관대한 피격 판정)")]
+        [SerializeField, Range(0.5f, 1f)] private float _hitboxRadiusRatio = 0.85f;
 
         private Transform _cachedTransform;
         private GravitySource _gravitySource;
@@ -281,23 +284,34 @@ namespace StarForger.Celestial
         private void RecalculateRadii()
         {
             float baseScale = Mathf.Max(0.1f, Mathf.Max(_baseLocalScale.x, _baseLocalScale.y));
-            float colliderLocalRadius = _circleCollider != null ? _circleCollider.radius : 0.5f;
-            _cachedCollisionWorldRadius = Mathf.Max(0.05f, colliderLocalRadius * baseScale);
+            float visualLocalRadius = (_spriteRenderer != null && _spriteRenderer.sprite != null)
+                ? Mathf.Max(0.1f, _spriteRenderer.sprite.bounds.extents.x)
+                : 0.5f;
+
+            // 관대한 피격 판정: 실제 파괴 충돌체를 시각적 행성 반지름의 85% 수준으로 축소
+            float colliderLocalRadius = visualLocalRadius * _hitboxRadiusRatio;
+            if (_circleCollider != null)
+            {
+                _circleCollider.radius = colliderLocalRadius;
+            }
+
+            float visualWorldRadius = Mathf.Max(0.05f, visualLocalRadius * baseScale);
+            _cachedCollisionWorldRadius = Mathf.Max(0.04f, colliderLocalRadius * baseScale);
 
             if (_swingByRadius > 0f)
             {
-                _cachedSwingByWorldRadius = Mathf.Max(_cachedCollisionWorldRadius + 0.1f, _swingByRadius);
+                _cachedSwingByWorldRadius = Mathf.Max(_cachedCollisionWorldRadius + 0.12f, _swingByRadius);
                 return;
             }
 
-            float byPhysicalRadius = _cachedCollisionWorldRadius * _swingByRadiusMultiplier;
+            float byVisualRadius = visualWorldRadius * _swingByRadiusMultiplier;
             float maxByInfluence = _gravitySource != null
                 ? _gravitySource.InfluenceRadius * _swingByInfluenceRatio
-                : byPhysicalRadius;
+                : byVisualRadius;
 
             _cachedSwingByWorldRadius = Mathf.Max(
-                _cachedCollisionWorldRadius + 0.15f,
-                Mathf.Min(byPhysicalRadius, maxByInfluence));
+                _cachedCollisionWorldRadius + 0.18f,
+                Mathf.Min(byVisualRadius, maxByInfluence));
         }
 
         private void ApplyOrbitPosition()
@@ -367,6 +381,7 @@ namespace StarForger.Celestial
             _swingByRadius = Mathf.Max(0f, _swingByRadius);
             _swingByRadiusMultiplier = Mathf.Max(1.2f, _swingByRadiusMultiplier);
             _swingByInfluenceRatio = Mathf.Clamp(_swingByInfluenceRatio, 0.2f, 1f);
+            _hitboxRadiusRatio = Mathf.Clamp(_hitboxRadiusRatio, 0.5f, 1f);
 
             if (Application.isPlaying)
             {

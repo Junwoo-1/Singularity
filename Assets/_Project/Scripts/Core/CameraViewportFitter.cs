@@ -10,8 +10,8 @@ namespace StarForger.Core
     public class CameraViewportFitter : MonoBehaviour
     {
         [Header("뷰포트 설정")]
-        [Tooltip("화면 가로 전체에 표시할 월드 단위 폭 (9:16 세로 화면 기준 기본값: 6)")]
-        [SerializeField, Min(0.1f)] private float _targetWorldWidth = 6f;
+        [Tooltip("화면 가로 전체에 표시할 월드 단위 폭 (9:16 ~ 20:9 세로 화면 줌아웃 기본값: 10)")]
+        [SerializeField, Min(0.1f)] private float _targetWorldWidth = 10f;
 
         private Camera _camera;
         private int _lastPixelWidth;

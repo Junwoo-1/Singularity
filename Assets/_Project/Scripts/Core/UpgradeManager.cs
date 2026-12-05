@@ -50,8 +50,14 @@ namespace StarForger.Core
         [Tooltip("멀티 샷 최대 레벨 (최대 5연발 기준 5)")]
         [SerializeField, Range(1, MaxSupportedMultiShot)] private int _multiShotMaxLevel = 5;
 
-        [Tooltip("멀티 샷 발사체 사이의 확산 각도 간격 (도 단위)")]
-        [SerializeField, Min(0f)] private float _spreadAngleStep = 6f;
+        [Tooltip("멀티 샷 발사체 사이의 기본 확산 각도 간격 (도 단위, 레벨별 테이블 미설정 시 폴백)")]
+        [SerializeField, Min(0f)] private float _spreadAngleStep = 8f;
+
+        [Tooltip("멀티 샷 레벨별 발당 질량 배율 감쇠 테이블 (Lv.1~5: 전탄 명중 시에만 이득, 일부 명중 시 손해)")]
+        [SerializeField] private float[] _multiShotDamageMultipliers = { 1.0f, 0.65f, 0.52f, 0.44f, 0.38f };
+
+        [Tooltip("멀티 샷 레벨별 점진적 확산 각도 테이블 (도 단위, Lv.1~5: 레벨이 오를수록 넓은 부채꼴)")]
+        [SerializeField] private float[] _multiShotSpreadAngles = { 0f, 8.0f, 9.0f, 10.0f, 11.0f };
 
         [Tooltip("멀티 샷 레벨 1→2 기본 업그레이드 비용")]
         [SerializeField, Min(1)] private int _multiShotBaseCost = 100;
@@ -164,8 +170,20 @@ namespace StarForger.Core
         /// <summary>다음 레벨 강화 시 적용될 동시 발사 운석 개수</summary>
         public int NextProjectileCount => GetProjectileCountForLevel(Mathf.Min(MultiShotLevel + 1, _multiShotMaxLevel));
 
-        /// <summary>멀티 샷 발사체 사이의 확산 각도 (도 단위)</summary>
-        public float SpreadAngleStep => _spreadAngleStep;
+        /// <summary>현재 멀티 샷 레벨에 적용되는 발당 질량 배율 (0 ~ 1)</summary>
+        public float CurrentMultiShotDamageMultiplier => GetMultiShotDamageMultiplierForLevel(MultiShotLevel);
+
+        /// <summary>다음 멀티 샷 레벨에 적용될 발당 질량 배율 (0 ~ 1)</summary>
+        public float NextMultiShotDamageMultiplier => GetMultiShotDamageMultiplierForLevel(Mathf.Min(MultiShotLevel + 1, _multiShotMaxLevel));
+
+        /// <summary>질량 강화 × 멀티 샷 발당 배율이 반영된 실제 발사체 1발당 유효 질량 점수</summary>
+        public float EffectiveMassPerProjectile => CurrentAsteroidMass * CurrentMultiShotDamageMultiplier;
+
+        /// <summary>다음 질량 강화 레벨 시 발사체 1발당 유효 질량 점수</summary>
+        public float NextEffectiveMassPerProjectile => NextAsteroidMass * CurrentMultiShotDamageMultiplier;
+
+        /// <summary>현재 멀티 샷 레벨의 발사체 사이 확산 각도 (도 단위)</summary>
+        public float SpreadAngleStep => GetSpreadAngleForLevel(MultiShotLevel);
 
         /// <summary>현재 질량 강화 비용 (최대 레벨이면 0)</summary>
         public int MassUpgradeCost => IsMassMaxLevel
@@ -605,6 +623,36 @@ namespace StarForger.Core
             return Mathf.Clamp(count, 1, MaxSupportedMultiShot);
         }
 
+        /// <summary>
+        /// 지정한 멀티 샷 레벨의 발당 질량 감쇠 배율을 반환합니다.
+        /// </summary>
+        public float GetMultiShotDamageMultiplierForLevel(int level)
+        {
+            int clampedLevel = Mathf.Clamp(level, 1, _multiShotMaxLevel);
+            if (_multiShotDamageMultipliers == null || _multiShotDamageMultipliers.Length == 0)
+            {
+                return 1f;
+            }
+
+            int index = Mathf.Clamp(clampedLevel - 1, 0, _multiShotDamageMultipliers.Length - 1);
+            return Mathf.Clamp(_multiShotDamageMultipliers[index], 0.1f, 2f);
+        }
+
+        /// <summary>
+        /// 지정한 멀티 샷 레벨의 발사체 간 확산 각도(도)를 반환합니다.
+        /// </summary>
+        public float GetSpreadAngleForLevel(int level)
+        {
+            int clampedLevel = Mathf.Clamp(level, 1, _multiShotMaxLevel);
+            if (_multiShotSpreadAngles == null || _multiShotSpreadAngles.Length == 0)
+            {
+                return _spreadAngleStep;
+            }
+
+            int index = Mathf.Clamp(clampedLevel - 1, 0, _multiShotSpreadAngles.Length - 1);
+            return Mathf.Max(0f, _multiShotSpreadAngles[index]);
+        }
+
         private static int CalculateUpgradeCost(int baseCost, float costMultiplier, int currentLevel)
         {
             int exponent = Mathf.Max(0, currentLevel - 1);
@@ -628,6 +676,22 @@ namespace StarForger.Core
             _projectilesPerLevel = Mathf.Max(1, _projectilesPerLevel);
             _multiShotMaxLevel = Mathf.Clamp(_multiShotMaxLevel, 1, MaxSupportedMultiShot);
             _spreadAngleStep = Mathf.Max(0f, _spreadAngleStep);
+            if (_multiShotDamageMultipliers != null)
+            {
+                for (int i = 0; i < _multiShotDamageMultipliers.Length; i++)
+                {
+                    _multiShotDamageMultipliers[i] = Mathf.Clamp(_multiShotDamageMultipliers[i], 0.1f, 2f);
+                }
+            }
+
+            if (_multiShotSpreadAngles != null)
+            {
+                for (int i = 0; i < _multiShotSpreadAngles.Length; i++)
+                {
+                    _multiShotSpreadAngles[i] = Mathf.Max(0f, _multiShotSpreadAngles[i]);
+                }
+            }
+
             _multiShotBaseCost = Mathf.Max(1, _multiShotBaseCost);
             _multiShotCostMultiplier = Mathf.Max(1f, _multiShotCostMultiplier);
         }

@@ -145,7 +145,7 @@ namespace StarForger.UI
                 _ammoPrefix,
                 string.Empty);
 
-            RefreshSlot(
+            RefreshMultiShotSlot(
                 _multiShotSlot,
                 _upgradeManager.MultiShotLevel,
                 _upgradeManager.IsMultiShotMaxLevel,
@@ -153,8 +153,81 @@ namespace StarForger.UI
                 starDust,
                 _upgradeManager.CurrentProjectileCount,
                 _upgradeManager.NextProjectileCount,
-                string.Empty,
-                _multiShotSuffix);
+                Mathf.RoundToInt(_upgradeManager.CurrentMultiShotDamageMultiplier * 100f),
+                Mathf.RoundToInt(_upgradeManager.NextMultiShotDamageMultiplier * 100f));
+        }
+
+        private void RefreshMultiShotSlot(
+            UpgradeSlotUI slot,
+            int level,
+            bool isMax,
+            int cost,
+            int currentStarDust,
+            int currentCount,
+            int nextCount,
+            int currentPercent,
+            int nextPercent)
+        {
+            if (slot.levelText != null)
+            {
+                slot.levelText.SetText(isMax ? _maxLevelFormat : _levelFormat, level);
+            }
+
+            if (slot.effectText != null)
+            {
+                _effectBuilder.Clear();
+                _effectBuilder.Append(currentCount);
+                if (!string.IsNullOrEmpty(_multiShotSuffix))
+                {
+                    _effectBuilder.Append(_multiShotSuffix);
+                }
+
+                if (currentCount > 1)
+                {
+                    _effectBuilder.Append('(');
+                    _effectBuilder.Append(currentPercent);
+                    _effectBuilder.Append("%)");
+                }
+
+                if (isMax)
+                {
+                    _effectBuilder.Append(" (");
+                    _effectBuilder.Append(_maxCostLabel);
+                    _effectBuilder.Append(')');
+                }
+                else
+                {
+                    _effectBuilder.Append(_arrowSeparator);
+                    _effectBuilder.Append(nextCount);
+                    if (!string.IsNullOrEmpty(_multiShotSuffix))
+                    {
+                        _effectBuilder.Append(_multiShotSuffix);
+                    }
+
+                    _effectBuilder.Append('(');
+                    _effectBuilder.Append(nextPercent);
+                    _effectBuilder.Append("%)");
+                }
+
+                slot.effectText.SetText(_effectBuilder);
+            }
+
+            if (slot.costText != null)
+            {
+                if (isMax)
+                {
+                    slot.costText.SetText(_maxCostLabel);
+                }
+                else
+                {
+                    slot.costText.SetText(_costFormat, cost);
+                }
+            }
+
+            if (slot.button != null)
+            {
+                slot.button.interactable = !isMax && currentStarDust >= cost;
+            }
         }
 
         private void RefreshSlot(

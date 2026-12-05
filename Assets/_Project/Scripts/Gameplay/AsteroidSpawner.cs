@@ -60,8 +60,8 @@ namespace StarForger.Gameplay
         /// <summary>현재 스포너가 사용하는 실제 발사 기준 월드 좌표</summary>
         public Vector2 LaunchPosition => ResolveLaunchPosition();
 
-        /// <summary>현재 스포너가 부여하는 운석 1발당 질량 점수</summary>
-        public float CurrentMassScore => _upgradeManager != null ? _upgradeManager.CurrentAsteroidMass : _currentMassScore;
+        /// <summary>현재 스포너가 부여하는 운석 1발당 유효 질량 점수 (질량 강화 × 멀티 샷 발당 배율)</summary>
+        public float CurrentMassScore => _upgradeManager != null ? _upgradeManager.EffectiveMassPerProjectile : _currentMassScore;
 
         /// <summary>활성 운석이 모두 소멸하여 풀로 반환되었을 때 호출됩니다.</summary>
         public event Action OnAllProjectilesCleared;
@@ -151,7 +151,7 @@ namespace StarForger.Gameplay
             Vector2 spawnPosition = ResolveLaunchPosition();
             int projectileCount = _upgradeManager != null ? _upgradeManager.CurrentProjectileCount : 1;
             float spreadAngleStep = _upgradeManager != null ? _upgradeManager.SpreadAngleStep : 0f;
-            float massScore = _upgradeManager != null ? _upgradeManager.CurrentAsteroidMass : _currentMassScore;
+            float massScore = _upgradeManager != null ? _upgradeManager.EffectiveMassPerProjectile : _currentMassScore;
 
             return SpawnMultiShot(spawnPosition, launchVelocity, massScore, projectileCount, spreadAngleStep);
         }

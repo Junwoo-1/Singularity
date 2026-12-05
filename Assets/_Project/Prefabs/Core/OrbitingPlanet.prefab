@@ -32,7 +32,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 1}
+  m_LocalScale: {x: 0.38, y: 0.38, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -131,7 +131,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.49999997
+  m_Radius: 0.425
 --- !u!114 &6299193841492556059
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -144,9 +144,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d177aefce6406bb4ca69e0298df3c8e5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Celestial.GravitySource
-  _gravityStrength: 5
-  _influenceRadius: 2.5
-  _minDistance: 0.35
+  _gravityStrength: 16
+  _influenceRadius: 3.4
+  _minDistance: 0.25
 --- !u!114 &8385389963651934479
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -160,14 +160,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Celestial.OrbitingPlanet
   _orbitCenter: {fileID: 0}
-  _orbitRadius: 2.2
+  _orbitRadius: 2.15
   _angularSpeed: 45
   _initialAngle: 0
   _punchScaleAmount: 0.15
   _scaleLerpSpeed: 12
   _swingByRadius: 0
-  _swingByRadiusMultiplier: 2.6
-  _swingByInfluenceRatio: 0.7
+  _swingByRadiusMultiplier: 3.3
+  _swingByInfluenceRatio: 0.65
 --- !u!120 &9040087225801317039
 LineRenderer:
   serializedVersion: 3
@@ -290,10 +290,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b5ac86249163a5a469036d7faf7043ee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StarForger.Celestial.GravityWellVisualizer
-  _baseAlpha: 0.25
-  _baseLineWidth: 0.035
+  _baseAlpha: 0.21
+  _baseLineWidth: 0.022
   _ringLocalZOffset: 0.05
   _pulseAlpha: 0.92
   _pulseHighlightColor: {r: 1, g: 0.93, b: 0.55, a: 1}
-  _pulseWidthMultiplier: 2.4
+  _pulseWidthMultiplier: 2.2
   _pulseDuration: 0.28

@@ -21,10 +21,10 @@ namespace StarForger.Gameplay
 
         [Header("수명 및 이탈 판정 설정")]
         [Tooltip("발사 후 최대 생존 시간(초). 초과 시 자동으로 풀에 반환됩니다.")]
-        [SerializeField, Min(0.1f)] private float _maxLifetime = 8f;
+        [SerializeField, Min(0.1f)] private float _maxLifetime = 9f;
 
         [Tooltip("월드 원점(0, 0) 기준 최대 이탈 반경. 이 거리를 벗어나면 자동으로 풀에 반환됩니다.")]
-        [SerializeField, Min(1f)] private float _outOfBoundsRadius = 15f;
+        [SerializeField, Min(1f)] private float _outOfBoundsRadius = 22f;
 
         [Header("비행 연출 설정")]
         [Tooltip("이동 속도 방향을 향해 부드럽게 회전하는 보간 속도")]
@@ -112,9 +112,11 @@ namespace StarForger.Gameplay
                 return;
             }
 
-            // TrajectoryPredictor와 동일한 반암시적 오일러(Semi-Implicit Euler) 적분 유지
-            Vector2 acceleration = GravitySimulator.CalculateAcceleration(currentPosition);
-            _rb.linearVelocity += acceleration * Time.fixedDeltaTime;
+            // TrajectoryPredictor와 동일한 GravitySimulator 단일 진실 공급원 적분(중력 + 접선 에너지 감쇠) 유지
+            _rb.linearVelocity = GravitySimulator.IntegrateVelocity(
+                currentPosition,
+                _rb.linearVelocity,
+                Time.fixedDeltaTime);
 
             // 공전 행성 근접 스윙바이(Swing-by) 감지 및 가속·배수 누적 (Zero-GC)
             EvaluateSwingByProximity(currentPosition);
