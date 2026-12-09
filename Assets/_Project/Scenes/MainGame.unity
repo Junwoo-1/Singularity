@@ -20987,16 +20987,16 @@ MonoBehaviour:
   _muteToggleButton: {fileID: 0}
   _bgmSource: {fileID: 0}
   _sfxChannelCount: 6
-  _bgmVolume: 0.5
-  _sfxVolume: 0.85
-  _bgmClip: {fileID: 0}
-  _launchClip: {fileID: 0}
-  _starAbsorbClip: {fileID: 0}
-  _planetHitClip: {fileID: 0}
-  _swingByClip: {fileID: 0}
-  _stageClearClip: {fileID: 0}
-  _stageFailClip: {fileID: 0}
-  _buttonClickClip: {fileID: 0}
+  _bgmVolume: 0.17
+  _sfxVolume: 0.5
+  _bgmClip: {fileID: 8300000, guid: be8e4c53e0d95a54d9a4fb93e967e0c8, type: 3}
+  _launchClip: {fileID: 8300000, guid: 1f83b7f5d0ea4df4fbbb5ea0eaba78a6, type: 3}
+  _starAbsorbClip: {fileID: 8300000, guid: e8e6dc8e7a5eeb840871787aae9de20a, type: 3}
+  _planetHitClip: {fileID: 8300000, guid: b2e47178d85eccd40add39454d80e2b2, type: 3}
+  _swingByClip: {fileID: 8300000, guid: 5f0eb7a760e747145bb462d0b9fba838, type: 3}
+  _stageClearClip: {fileID: 8300000, guid: da91faad6d456b846bc3728fbe0a279d, type: 3}
+  _stageFailClip: {fileID: 8300000, guid: 29c4b2b797618bc47a2f6ceb6b2d3454, type: 3}
+  _buttonClickClip: {fileID: 8300000, guid: 1becdc829f23b63469464c090f827428, type: 3}
   _minRandomPitch: 0.94
   _maxRandomPitch: 1.06
   _scaleAbsorbPitchByProgress: 1
